@@ -24,8 +24,8 @@
 #include "moka_sound_sine_waveform_generator.h"
 #include "moka_sound_square_waveform_generator.h"
 #include "moka_sound_triangle_waveform_generator.h"
+#include "moka_terminal_font.h"
 #include "moka_vga_modelines.h"
-#include "ter_10x18.h"
 
 #include <esp_heap_caps.h>
 #include <freertos/FreeRTOS.h>
@@ -296,8 +296,9 @@ moka::gfx::color color(int index)
  */
 moka::board_test::board_test(moka::sound::sound_generator &sound, std::size_t heap_reserve)
     : _display{nullptr}
-    , _font{ter_10x18::WIDTH,  ter_10x18::HEIGHT, ter_10x18::CODEPOINTS,
-            ter_10x18::GLYPHS, ter_10x18::COUNT,  ter_10x18::FALLBACK}
+    , _font{moka::terminal_font::WIDTH,      moka::terminal_font::HEIGHT,
+            moka::terminal_font::CODEPOINTS, moka::terminal_font::GLYPHS,
+            moka::terminal_font::COUNT,      moka::terminal_font::FALLBACK}
     , _sound{sound}
     , _waveform{0}
     , _paint_color{static_cast<int>(moka::gfx::color::bright_yellow)}

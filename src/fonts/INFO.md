@@ -1,10 +1,13 @@
   * Источник: шрифт консоли Linux Uni2-Terminus18x10.psf.gz из пакета console-setup-linux
-    1.226ubuntu1.1 (/usr/share/consolefonts, набор знаков Uni2)
+    1.226ubuntu1.1 (/usr/share/consolefonts, набор знаков Uni2); его копия —
+    misc/fonts/Uni2-Terminus18x10.psf.gz, так что сборке не нужен шрифт системы
   * Исходный шрифт: Terminus Font, Dimitar Toshkov Zhekov
   * Лицензия шрифта: SIL OFL 1.1 ([LICENSE.terminus](LICENSE.terminus)). Зарезервированное имя
-    «Terminus Font» производные шрифты носить не могут, поэтому таблицы названы ter_10x18.
-  * Таблицы шрифта: ter_10x18.h и ter_10x18.cpp, получены сценарием ttf2font.py
-    (часть проекта, GPL-3.0)
+    «Terminus Font» производные шрифты носить не могут, поэтому таблицы названы
+    moka_terminal_font.
+  * Таблицы шрифта: moka_terminal_font.h и moka_terminal_font.cpp (пространство имён
+    moka::terminal_font); их строит при сборке сценарий ttf2font.py (часть проекта, GPL-3.0)
+    в каталоге сборки, в git их нет
 
 ## Растровый шрифт
 
@@ -27,7 +30,11 @@ U+2580–U+259F в шрифте только █ и штриховки ░ ▒; 
 
 Сценарий преобразует шрифт консоли Linux в формате PSF (--psf) или шрифт TrueType (--font) в
 таблицы для moka::gfx::font. Параметр --bold делает начертание полужирным, --preview <файл.png>
-сохраняет таблицу всех знаков для проверки. Нужны пакеты fontTools и Pillow. Таблицы
-получены командой
+сохраняет таблицу всех знаков для проверки. Шрифт консоли сценарий читает стандартной библиотекой
+Python, поэтому его запускает Python ESP-IDF; шрифту TrueType и --preview нужны пакеты fontTools
+и Pillow. Сборка (src/CMakeLists.txt) строит таблицы командой
 
-    python3 ttf2font.py --psf /usr/share/consolefonts/Uni2-Terminus18x10.psf.gz --name ter_10x18
+    python3 ttf2font.py --psf misc/fonts/Uni2-Terminus18x10.psf.gz \
+        --name moka_terminal_font --namespace moka::terminal_font --output <каталог сборки>/fonts
+
+и строит их заново, когда меняется шрифт или сценарий.

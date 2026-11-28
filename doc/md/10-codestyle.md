@@ -455,7 +455,7 @@ if (count == 0)          // use !count
 
 **Header extension is `.h`.** Source extension is `.cpp`.
 
-**File names include the namespace prefix.** A class `moka::gfx::rect` lives in `moka_gfx_rect.h` / `moka_gfx_rect.cpp`, not in `rect.h` / `gfx_rect.h` / `rect.cpp`. A class `moka::ps2::keyboard` lives in `moka_ps2_keyboard.h`. This means **every project source / header file starts with `moka_`**, since every entity of the firmware is in the `moka` namespace or a namespace nested in it. The only exceptions are the vendored third-party libraries under `src/3rdparty/`, the program entry point `src/main.cpp`, generated sources such as the font tables in `src/fonts`, and build artefacts.
+**File names include the namespace prefix.** A class `moka::gfx::rect` lives in `moka_gfx_rect.h` / `moka_gfx_rect.cpp`, not in `rect.h` / `gfx_rect.h` / `rect.cpp`. A class `moka::ps2::keyboard` lives in `moka_ps2_keyboard.h`. This means **every project source / header file starts with `moka_`**, since every entity of the firmware is in the `moka` namespace or a namespace nested in it. The only exceptions are the vendored third-party libraries under `src/3rdparty/`, the program entry point `src/main.cpp`, and build artefacts, among them the font tables `moka_terminal_font.*` the build generates.
 
 Right
 

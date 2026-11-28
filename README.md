@@ -33,7 +33,9 @@ The whole program is one ESP-IDF component, `src` (see `src/CMakeLists.txt`):
     editor (`moka::vt`); the parts that don't depend on ESP-IDF have host tests in `test`
     (`test/run.sh`).
   * `src/shell`: the Forth shell and its words (`moka::shell`).
-  * `src/fonts`: the Unicode Terminus 10×18 font tables and the script that generates them.
+  * `src/fonts`: the script that builds the Unicode Terminus 10×18 font tables
+    (`moka::terminal_font`); the build runs it on `misc/fonts/Uni2-Terminus18x10.psf.gz` and
+    writes the tables to the build directory.
   * `src/3rdparty`: the yyjson and utf8.h libraries, and the ff submodule, which is built by its
     own `CMakeLists.txt` as a subproject.
 
@@ -49,4 +51,4 @@ its ESP-IDF 6 port (https://github.com/shaeberling/FabGL, branch idf6-port, comm
 ## License
 
 GPL-3.0, see `LICENSE`. The third-party parts keep their own licences: yyjson and ff are MIT,
-utf8.h is public domain, and the Terminus font is SIL OFL 1.1 (`src/fonts/LICENSE.terminus`).
+utf8.h is public domain, and the Terminus font is SIL OFL 1.1 (`misc/fonts/LICENSE.terminus`).

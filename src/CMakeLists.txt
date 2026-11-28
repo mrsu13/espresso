@@ -1,10 +1,11 @@
 # Вся программа — один компонент ESP-IDF: каталог src со всеми
-# подкаталогами, в том числе сторонние библиотеки (3rdparty) и таблицы
-# шрифта (fonts). Каталоги заголовков и исходников собираются по дереву
-# файлов макросами из cmake/tools.cmake, когда CMake настраивает проект;
-# новые файлы подхватываются после idf.py reconfigure. Движок ff
-# (3rdparty/ff) в списки не входит: в его дереве есть тесты, примеры и
-# свои сторонние библиотеки, а собирается он своим CMakeLists.txt (ниже).
+# подкаталогами, в том числе сторонние библиотеки (3rdparty); таблицы
+# шрифта строятся при сборке (ниже). Каталоги заголовков и исходников
+# собираются по дереву файлов макросами из cmake/tools.cmake, когда CMake
+# настраивает проект; новые файлы подхватываются после idf.py
+# reconfigure. Движок ff (3rdparty/ff) в списки не входит: в его дереве
+# есть тесты, примеры и свои сторонние библиотеки, а собирается он своим
+# CMakeLists.txt (ниже).
 include("${CMAKE_CURRENT_LIST_DIR}/../cmake/tools.cmake")
 
 set(moka_ff_dir "${CMAKE_CURRENT_LIST_DIR}/3rdparty/ff")
@@ -52,6 +53,27 @@ set(FF_EVAL_DEPTH 16 CACHE STRING "ff: не больше 16 вычислений
 set(FF_BUILD_SHARED OFF CACHE BOOL "ff: только статическая библиотека." FORCE)
 add_subdirectory("${moka_ff_dir}" ff)
 target_link_libraries(${COMPONENT_LIB} PRIVATE ff::ff)
+
+# Таблицы шрифта терминала, moka::terminal_font, строит при сборке
+# сценарий fonts/ttf2font.py из шрифта консоли
+# misc/fonts/Uni2-Terminus18x10.psf.gz — в каталог сборки, в git их нет.
+# Сценарий запускает Python ESP-IDF: шрифту консоли хватает стандартной
+# библиотеки. Таблицы строятся заново, когда меняется шрифт или сценарий.
+idf_build_get_property(moka_python PYTHON)
+set(moka_font_dir "${CMAKE_CURRENT_BINARY_DIR}/fonts")
+get_filename_component(moka_font_psf "${CMAKE_CURRENT_LIST_DIR}/../misc/fonts/Uni2-Terminus18x10.psf.gz"
+                       ABSOLUTE)
+set(moka_font_script "${CMAKE_CURRENT_LIST_DIR}/fonts/ttf2font.py")
+add_custom_command(
+    OUTPUT "${moka_font_dir}/moka_terminal_font.h" "${moka_font_dir}/moka_terminal_font.cpp"
+    COMMAND "${moka_python}" "${moka_font_script}" --psf "${moka_font_psf}"
+            --name moka_terminal_font --namespace moka::terminal_font --output "${moka_font_dir}"
+    DEPENDS "${moka_font_script}" "${moka_font_psf}"
+    COMMENT "Building the terminal font tables moka_terminal_font"
+    VERBATIM)
+target_sources(${COMPONENT_LIB} PRIVATE "${moka_font_dir}/moka_terminal_font.h"
+                                        "${moka_font_dir}/moka_terminal_font.cpp")
+target_include_directories(${COMPONENT_LIB} PRIVATE "${moka_font_dir}")
 
 # Код, полученный из FabGL (gfx, vga, ps2, sound и в tools — moka_tools,
 # moka_core_usage, moka_current_video_mode), отлажен с оптимизацией по

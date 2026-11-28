@@ -24,9 +24,13 @@ Unicode — из таблицы шрифта. Знак, у которого не
 Параметр --bold делает начертание полужирным: каждая точка знака шрифта
 повторяется правее на одну.
 
-Нужны пакеты fontTools и Pillow. Так получен шрифт ter_10x18 проекта:
+Шрифт консоли сценарий читает стандартной библиотекой Python; шрифту
+TrueType и параметру --preview нужны пакеты fontTools и Pillow. Шрифт
+терминала Moka строит сборка (src/CMakeLists.txt) — таблицы
+moka_terminal_font в каталоге сборки:
 
-    python3 ttf2font.py --psf /usr/share/consolefonts/Uni2-Terminus18x10.psf.gz --name ter_10x18
+    python3 ttf2font.py --psf misc/fonts/Uni2-Terminus18x10.psf.gz \\
+        --name moka_terminal_font --namespace moka::terminal_font --output <каталог>
 
 Шрифт TrueType преобразуется так (пример — шрифт IBM 3270, который
 пробовали раньше):
@@ -42,8 +46,6 @@ import struct
 import sys
 import unicodedata
 
-from fontTools.ttLib import TTFont
-from PIL import Image, ImageDraw, ImageFont
 
 
 # Толщина линий псевдографики.
@@ -356,6 +358,11 @@ def font_codepoints(tt):
 
 def render_ttf(args):
     """Растеризует шрифт TrueType; возвращает параметры и список (код, знакоместо)."""
+    # Пакеты нужны только шрифту TrueType: шрифт консоли сценарий читает
+    # стандартной библиотекой, и сборка Moka обходится без них.
+    from fontTools.ttLib import TTFont
+    from PIL import Image, ImageDraw, ImageFont
+
     tt = TTFont(args.font)
     cmap = tt.getBestCmap()
     upem = tt['head'].unitsPerEm
@@ -392,7 +399,8 @@ def render_ttf(args):
 
     fallback = 0xFFFD if 0xFFFD in cmap else ord('?')
     command = (f'--font {args.font} --width {args.width} --height {args.height} '
-               f'--threshold {args.threshold} --name {args.name}' + (' --bold' if args.bold else ''))
+               f'--threshold {args.threshold} --name {args.name}' + (' --bold' if args.bold else '')
+               + (f' --namespace {args.namespace}' if args.namespace else ''))
     return {
         'width': args.width,
         'height': args.height,
@@ -492,7 +500,8 @@ def render_psf(args):
         'baseline': baseline,
         'fallback': 0xFFFD if 0xFFFD in codepoints else ord('?'),
         'source': f'шрифта консоли Linux {pathlib.Path(args.psf).name}',
-        'command': f'--psf {args.psf} --name {args.name}' + (' --bold' if args.bold else ''),
+        'command': f'--psf {args.psf} --name {args.name}' + (' --bold' if args.bold else '')
+                   + (f' --namespace {args.namespace}' if args.namespace else ''),
         'note': f'{len(data)} glyphs in the PSF file, {drawn} box/block glyphs drawn',
     }, glyphs
 
@@ -511,6 +520,7 @@ def write(args, info, glyphs):
     out = pathlib.Path(args.output)
     out.mkdir(parents=True, exist_ok=True)
     name = args.name
+    namespace = args.namespace or name
     width, height = info['width'], info['height']
     row_bytes = (width + 7) // 8
     origin = (f'// Сгенерировано сценарием ttf2font.py из {info["source"]};\n'
@@ -527,7 +537,7 @@ def write(args, info, glyphs):
 #include <cstdint>
 
 
-namespace {name}
+namespace {namespace}
 {{
 
 /** @brief Ширина знакоместа, точки. */
@@ -557,7 +567,7 @@ extern const std::uint8_t GLYPHS[COUNT * GLYPH_SIZE];
 }}
 '''
 
-    lines = [f'{origin}\n#include "{name}.h"\n\n\nnamespace {name}\n{{\n',
+    lines = [f'{origin}\n#include "{name}.h"\n\n\nnamespace {namespace}\n{{\n',
              'const std::uint16_t CODEPOINTS[COUNT] =\n{']
     for i in range(0, len(glyphs), 12):
         lines.append('    ' + ', '.join(f'0x{c:04X}' for c, _ in glyphs[i:i + 12]) + ',')
@@ -574,6 +584,8 @@ extern const std::uint8_t GLYPHS[COUNT * GLYPH_SIZE];
 
 def preview(path, info, glyphs):
     """Сохраняет таблицу всех знаков в PNG (увеличение ×2) для проверки."""
+    from PIL import Image
+
     width, height = info['width'], info['height']
     columns = 64
     rows = (len(glyphs) + columns - 1) // columns
@@ -592,7 +604,7 @@ def preview(path, info, glyphs):
 def main():
     here = pathlib.Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(
-        description='Convert a TrueType font or a Linux console (PSF) font to an moka::gfx::font bitmap font '
+        description='Convert a TrueType font or a Linux console (PSF) font to a moka::gfx::font bitmap font '
                     'indexed by Unicode code point.')
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument('--font', help='TrueType font file')
@@ -601,7 +613,8 @@ def main():
     parser.add_argument('--height', type=int, help='cell height, pixels (TrueType only)')
     parser.add_argument('--threshold', type=int, default=110, help='brightness threshold, 0-255 (TrueType only, default 110)')
     parser.add_argument('--bold', action='store_true', help='embolden: vertical strokes two pixels wide')
-    parser.add_argument('--name', required=True, help='C++ namespace and file name')
+    parser.add_argument('--name', required=True, help='file name, and the C++ namespace unless --namespace')
+    parser.add_argument('--namespace', help='C++ namespace, such as moka::terminal_font (default: the name)')
     parser.add_argument('--output', default=str(here), help='output directory (default: the directory of this script)')
     parser.add_argument('--preview', help='also save a PNG with all glyphs')
     args = parser.parse_args()

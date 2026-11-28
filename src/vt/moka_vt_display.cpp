@@ -12,9 +12,9 @@
 
 #include "moka_gfx_color.h"
 #include "moka_log.h"
+#include "moka_terminal_font.h"
 #include "moka_vga_modelines.h"
 #include "moka_vt_config.h"
-#include "ter_10x18.h"
 
 
 #include <algorithm>
@@ -177,8 +177,9 @@ moka::vt::display::display()
     : _controller{}
     , _base{nullptr}
     , _canvas{}
-    , _font{ter_10x18::WIDTH,  ter_10x18::HEIGHT, ter_10x18::CODEPOINTS,
-            ter_10x18::GLYPHS, ter_10x18::COUNT,  ter_10x18::FALLBACK}
+    , _font{moka::terminal_font::WIDTH,      moka::terminal_font::HEIGHT,
+            moka::terminal_font::CODEPOINTS, moka::terminal_font::GLYPHS,
+            moka::terminal_font::COUNT,      moka::terminal_font::FALLBACK}
     , _mode{-1}
 {
 }

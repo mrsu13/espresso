@@ -80,7 +80,7 @@ private:
     /** @brief Холст для рисования на экране _display; создаётся заново при смене видеорежима. */
     std::optional<moka::gfx::canvas> _canvas;
 
-    /** @brief Шрифт всего текста на экране: Terminus 10 × 18 (таблицы ter_10x18). */
+    /** @brief Шрифт всего текста на экране: Terminus 10 × 18 (таблицы moka::terminal_font). */
     moka::gfx::font _font;
 
     /**
