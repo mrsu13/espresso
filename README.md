@@ -33,11 +33,12 @@ The whole program is one ESP-IDF component, `src` (see `src/CMakeLists.txt`):
     editor (`moka::vt`); the parts that don't depend on ESP-IDF have host tests in `test`
     (`test/run.sh`).
   * `src/shell`: the Forth shell and its words (`moka::shell`).
-  * `src/fonts`: the script that builds the Unicode Terminus 10×18 font tables
-    (`moka::terminal_font`); the build runs it on `misc/fonts/Uni2-Terminus18x10.psf.gz` and
-    writes the tables to the build directory.
   * `src/3rdparty`: the yyjson and utf8.h libraries, and the ff submodule, which is built by its
     own `CMakeLists.txt` as a subproject.
+
+The Unicode Terminus 10×18 font tables (`moka::terminal_font`) are not in the repository: the
+build generates them in the build directory with `misc/fonts/ttf2font.py` from the console font
+`misc/fonts/Uni2-Terminus18x10.psf.gz`.
 
 ## FabGL
 

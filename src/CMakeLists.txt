@@ -55,7 +55,7 @@ add_subdirectory("${moka_ff_dir}" ff)
 target_link_libraries(${COMPONENT_LIB} PRIVATE ff::ff)
 
 # Таблицы шрифта терминала, moka::terminal_font, строит при сборке
-# сценарий fonts/ttf2font.py из шрифта консоли
+# сценарий misc/fonts/ttf2font.py из шрифта консоли
 # misc/fonts/Uni2-Terminus18x10.psf.gz — в каталог сборки, в git их нет.
 # Сценарий запускает Python ESP-IDF: шрифту консоли хватает стандартной
 # библиотеки. Таблицы строятся заново, когда меняется шрифт или сценарий.
@@ -63,7 +63,7 @@ idf_build_get_property(moka_python PYTHON)
 set(moka_font_dir "${CMAKE_CURRENT_BINARY_DIR}/fonts")
 get_filename_component(moka_font_psf "${CMAKE_CURRENT_LIST_DIR}/../misc/fonts/Uni2-Terminus18x10.psf.gz"
                        ABSOLUTE)
-set(moka_font_script "${CMAKE_CURRENT_LIST_DIR}/fonts/ttf2font.py")
+get_filename_component(moka_font_script "${CMAKE_CURRENT_LIST_DIR}/../misc/fonts/ttf2font.py" ABSOLUTE)
 add_custom_command(
     OUTPUT "${moka_font_dir}/moka_terminal_font.h" "${moka_font_dir}/moka_terminal_font.cpp"
     COMMAND "${moka_python}" "${moka_font_script}" --psf "${moka_font_psf}"

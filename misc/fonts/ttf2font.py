@@ -29,7 +29,7 @@ TrueType и параметру --preview нужны пакеты fontTools и Pi
 терминала Moka строит сборка (src/CMakeLists.txt) — таблицы
 moka_terminal_font в каталоге сборки:
 
-    python3 ttf2font.py --psf misc/fonts/Uni2-Terminus18x10.psf.gz \\
+    python3 misc/fonts/ttf2font.py --psf misc/fonts/Uni2-Terminus18x10.psf.gz \\
         --name moka_terminal_font --namespace moka::terminal_font --output <каталог>
 
 Шрифт TrueType преобразуется так (пример — шрифт IBM 3270, который

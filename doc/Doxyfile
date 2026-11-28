@@ -204,8 +204,7 @@ STRIP_FROM_INC_PATH    = ../src/app \
                          ../src/gfx \
                          ../src/vga \
                          ../src/ps2 \
-                         ../src/sound \
-                         ../src/fonts
+                         ../src/sound
 
 # If the SHORT_NAMES tag is set to YES, Doxygen will generate much shorter (but
 # less readable) file names. This can be useful if your file system doesn't
