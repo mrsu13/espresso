@@ -4,6 +4,7 @@
 #include "esp_vt_config.h"
 #include "esp_vt_key_event.h"
 #include "esp_vt_line_history.h"
+#include "esp_vt_word_source.h"
 #include "esp_vt_writer.h"
 
 #include <array>
@@ -35,7 +36,7 @@ public:
 
     line_edit(esp::vt::writer &output, const esp::vt::line_history &history);
 
-    void set_words(std::span<const std::string_view> words);
+    void set_word_source(esp::vt::word_source *source);
     void start(std::string_view prompt, int columns, int column = 0);
     esp::vt::line_edit::result feed(esp::vt::key_event key);
     inline std::string_view line() const;
@@ -87,8 +88,8 @@ private:
     /** @brief История строк для ↑, ↓ и поиска Ctrl+R; строки в неё добавляет вызывающий. */
     const esp::vt::line_history &_history;
 
-    /** @brief Слова для дополнения по Tab. */
-    std::span<const std::string_view> _words;
+    /** @brief Источник слов для дополнения по Tab; @c nullptr — дополнять нечем. */
+    esp::vt::word_source *_word_source;
 
     /** @brief Приглашение; живёт, пока набирается строка. */
     std::string_view _prompt;

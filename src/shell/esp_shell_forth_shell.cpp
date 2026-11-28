@@ -201,6 +201,9 @@ esp::shell::forth_shell::forth_shell(esp::vt::terminal &terminal, const esp::sd_
     , _is_board_test_running{false}
     , _is_button_pressed{false}
 {
+    // Слова Форта дополняются в строке оболочки; строку слова accept
+    // набирают для программы, и там дополнять нечем.
+    _editor.set_word_source(this);
 }
 
 /**
@@ -252,6 +255,31 @@ bool esp::shell::forth_shell::interrupt()
     _is_interrupted = true;
     ff_request_abort(_ff.get());
     return true;
+}
+
+/**
+ * @brief Перебирает слова Форта для дополнения по Tab (esp::vt::word_source).
+ *
+ * Слова — из словаря ff (ff_word_at()): каждое имя, которое находит
+ * интерпретатор, по одному разу. Слова, которые заслонило новое слово с
+ * тем же именем, и скрытые служебные слова ff пропускаются. Имена живут
+ * в словаре, а пока набирается строка, код Форта не выполняется и
+ * словарь не меняется.
+ *
+ * @param visit Вызывается для каждого слова.
+ */
+void esp::shell::forth_shell::for_each_word(const std::function<void(std::string_view)> &visit)
+{
+    if (!_ff)
+        return;
+    const std::size_t count = ff_word_count(_ff.get());
+    ff_word_info_t info;
+    for (std::size_t index = 0; index < count; ++index)
+    {
+        if (ff_word_at(_ff.get(), index, &info)
+            && (info.flags & (FF_WORD_HIDDEN | FF_WORD_SHADOWED)) == 0 && info.name[0])
+            visit(info.name);
+    }
 }
 
 /**

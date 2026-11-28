@@ -9,6 +9,7 @@
 #include "esp_vt_line_edit.h"
 #include "esp_vt_line_history.h"
 #include "esp_vt_terminal.h"
+#include "esp_vt_word_source.h"
 
 // ff.h есть и у FatFs из ESP-IDF, поэтому главный заголовок ff — по пути
 // от src/3rdparty; остальные заголовки ff находятся по путям ff::ff.
@@ -20,6 +21,7 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -31,7 +33,9 @@
 namespace esp::shell
 {
 
-class forth_shell : esp::non_copyable, public esp::vt::interrupt_handler
+class forth_shell : esp::non_copyable,
+                    public esp::vt::interrupt_handler,
+                    public esp::vt::word_source
 {
 
 public:
@@ -41,6 +45,7 @@ public:
     void start();
     bool button_pressed();
     bool interrupt() override;
+    void for_each_word(const std::function<void(std::string_view)> &visit) override;
 
     inline esp::vt::terminal &terminal();
     inline bool is_interrupted() const;

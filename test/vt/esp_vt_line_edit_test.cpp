@@ -13,11 +13,13 @@
 #include "esp_vt_parser.h"
 #include "esp_vt_screen.h"
 #include "esp_vt_utf8.h"
+#include "esp_vt_word_source.h"
 #include "esp_vt_writer.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -51,6 +53,23 @@ public:
 
 /** @brief Слова для проверки дополнения. */
 constexpr std::string_view COMPLETION_WORDS[] = {"help", "hello", "history", "mode"};
+
+/** @brief Источник слов для проверки дополнения: слова @c COMPLETION_WORDS. */
+class completion_words : public esp::vt::word_source
+{
+
+public:
+
+    /**
+     * @brief Отдаёт слова @c COMPLETION_WORDS по порядку.
+     * @param visit Вызывается для каждого слова.
+     */
+    void for_each_word(const std::function<void(std::string_view)> &visit) override
+    {
+        for (const std::string_view word : COMPLETION_WORDS)
+            visit(word);
+    }
+};
 
 /**
  * @brief Набирает клавиши: байты идут через разборщик ввода, каждое событие — в редактор.
@@ -422,7 +441,8 @@ void esp::vt::test::line_edit_tests(esp::test::context &context)
         esp::vt::test::p::edit_screen out{40, 6};
         esp::vt::line_history history{1024, 32};
         esp::vt::line_edit edit{out, history};
-        edit.set_words(esp::vt::test::p::COMPLETION_WORDS);
+        esp::vt::test::p::completion_words words;
+        edit.set_word_source(&words);
         for (const std::string_view keys : {"mo\t", "help mo\t", "hi\t", "mode\t"})
         {
             edit.start("> ", 40);
@@ -442,7 +462,8 @@ void esp::vt::test::line_edit_tests(esp::test::context &context)
         esp::vt::test::p::edit_screen out{40, 6};
         esp::vt::line_history history{1024, 32};
         esp::vt::line_edit edit{out, history};
-        edit.set_words(esp::vt::test::p::COMPLETION_WORDS);
+        esp::vt::test::p::completion_words words;
+        edit.set_word_source(&words);
         edit.start("> ", 40);
         esp::vt::test::p::type_keys(edit, "HE\t");
         ESP_CHECK_EQUAL(context, std::string{edit.line()}, std::string{"hel"});

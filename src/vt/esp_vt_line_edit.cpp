@@ -156,7 +156,7 @@ bool is_word_before(std::string_view a, std::string_view b)
 esp::vt::line_edit::line_edit(esp::vt::writer &output, const esp::vt::line_history &history)
     : _output{output}
     , _history{history}
-    , _words{}
+    , _word_source{nullptr}
     , _prompt{}
     , _columns{1}
     , _origin{0}
@@ -184,12 +184,17 @@ esp::vt::line_edit::line_edit(esp::vt::writer &output, const esp::vt::line_histo
 }
 
 /**
- * @brief Задаёт слова для дополнения по Tab.
- * @param words Слова; должны жить, пока редактор ими пользуется.
+ * @brief Задаёт источник слов для дополнения по Tab.
+ *
+ * Слова редактор спрашивает у источника при каждом нажатии Tab и не
+ * хранит, поэтому дополняет и только что определённые слова.
+ *
+ * @param source Источник; должен жить, пока редактор им пользуется;
+ *        @c nullptr — дополнять нечем, Tab отвечает звонком.
  */
-void esp::vt::line_edit::set_words(std::span<const std::string_view> words)
+void esp::vt::line_edit::set_word_source(esp::vt::word_source *source)
 {
-    _words = words;
+    _word_source = source;
 }
 
 /**
@@ -609,13 +614,14 @@ void esp::vt::line_edit::recall(int age)
 }
 
 /**
- * @brief Дополняет слово перед курсором по списку слов, как bash.
+ * @brief Дополняет слово перед курсором словами источника, как bash.
  *
- * Варианты — слова, которые начинаются с набранной части слова, без учёта
- * регистра латиницы. Единственный вариант заменяет набранное целиком, и за
- * ним ставится пробел; у нескольких набранное дополняется до общего
- * начала. Если дополнять нечего, звучит звонок; следующий Tab сразу за
- * таким выводит список вариантов — как в readline.
+ * Варианты — слова источника (set_word_source()), которые начинаются с
+ * набранной части слова, без учёта регистра латиницы. Единственный
+ * вариант заменяет набранное целиком, и за ним ставится пробел; у
+ * нескольких набранное дополняется до общего начала. Если дополнять
+ * нечего, звучит звонок; следующий Tab сразу за таким выводит список
+ * вариантов — как в readline.
  *
  * @param was_tab Был ли предыдущей клавишей Tab, который строку не изменил.
  * @return @c true, если строка изменилась.
@@ -626,10 +632,14 @@ bool esp::vt::line_edit::complete(bool was_tab)
     const std::string_view prefix = line().substr(start, _cursor - start);
 
     std::vector<std::string_view> matches;
-    for (const std::string_view word : _words)
+    if (_word_source)
     {
-        if (esp::vt::p::common_prefix_length(word, prefix) == prefix.size())
-            matches.push_back(word);
+        _word_source->for_each_word(
+            [&matches, prefix](std::string_view word)
+            {
+                if (esp::vt::p::common_prefix_length(word, prefix) == prefix.size())
+                    matches.push_back(word);
+            });
     }
     if (matches.empty())
     {
