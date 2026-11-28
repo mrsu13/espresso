@@ -29,10 +29,10 @@ namespace moka::ps2
 struct virtual_key_ascii
 {
     /** @brief Виртуальная клавиша; @c vk_none завершает таблицу. */
-    virtual_key vk;
+    virtual_key vk = moka::ps2::virtual_key::vk_none;
 
     /** @brief Код знака в кодовой странице. */
-    std::uint8_t ascii;
+    std::uint8_t ascii = 0;
 };
 
 }

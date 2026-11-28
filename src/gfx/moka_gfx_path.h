@@ -35,13 +35,13 @@ struct path
      * вызывающему не нужно было хранить вершины до рисования; тогда
      * @c free_points равно @c true.
      */
-    const point *points;
+    const point *points = nullptr;
 
     /** @brief Число вершин. */
-    int points_count;
+    int points_count = 0;
 
     /** @brief Освободить ли вершины в пуле контроллера после рисования. */
-    bool free_points;
+    bool free_points = false;
 } PACKED_ATTR;
 
 }

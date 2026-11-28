@@ -52,16 +52,16 @@ namespace moka::vga::p
 struct apll_params
 {
     /** @brief Дробная часть множителя, младший байт: 0…255. */
-    std::uint8_t sdm0;
+    std::uint8_t sdm0 = 0;
 
     /** @brief Дробная часть множителя, старший байт: 0…255. */
-    std::uint8_t sdm1;
+    std::uint8_t sdm1 = 0;
 
     /** @brief Целая часть множителя сверх 4: 0…63. */
-    std::uint8_t sdm2;
+    std::uint8_t sdm2 = 0;
 
     /** @brief Выходной делитель: 0…31. */
-    std::uint8_t o_div;
+    std::uint8_t o_div = 0;
 };
 
 void apll_calc_params(double freq, apll_params *params, std::uint8_t *a, std::uint8_t *b,

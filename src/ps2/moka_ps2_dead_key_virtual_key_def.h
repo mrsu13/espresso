@@ -27,13 +27,13 @@ namespace moka::ps2
 struct dead_key_virtual_key_def
 {
     /** @brief Нажатая перед этим мёртвая клавиша; @c vk_none завершает таблицу. */
-    moka::ps2::virtual_key dead_key;
+    moka::ps2::virtual_key dead_key = moka::ps2::virtual_key::vk_none;
 
     /** @brief Нажатая за ней клавиша. */
-    moka::ps2::virtual_key req_virtual_key;
+    moka::ps2::virtual_key req_virtual_key = moka::ps2::virtual_key::vk_none;
 
     /** @brief Получающаяся виртуальная клавиша. */
-    moka::ps2::virtual_key virtual_key;
+    moka::ps2::virtual_key virtual_key = moka::ps2::virtual_key::vk_none;
 };
 
 }

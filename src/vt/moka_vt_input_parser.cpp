@@ -44,10 +44,10 @@ namespace moka::vt::p
 struct letter_key
 {
     /** @brief Последний байт последовательности. */
-    char letter;
+    char letter = 0;
 
     /** @brief Клавиша. */
-    moka::vt::special_key key;
+    moka::vt::special_key key = moka::vt::special_key::up;
 };
 
 /** @brief Особые клавиши с буквой в конце; у CSI и SS3 буквы одни и те же. */
@@ -63,10 +63,10 @@ constexpr letter_key LETTER_KEYS[] = {
 struct tilde_key
 {
     /** @brief Номер клавиши — первый параметр последовательности. */
-    int number;
+    int number = 0;
 
     /** @brief Клавиша. */
-    moka::vt::special_key key;
+    moka::vt::special_key key = moka::vt::special_key::up;
 };
 
 /** @brief Особые клавиши с номером, в том числе номера Home, End и F1–F4 у других терминалов. */

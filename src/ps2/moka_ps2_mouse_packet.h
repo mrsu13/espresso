@@ -28,7 +28,7 @@ namespace moka::ps2
 struct mouse_packet
 {
     /** @brief Байты пакета. */
-    std::uint8_t data[4];
+    std::uint8_t data[4]{};
 };
 
 }

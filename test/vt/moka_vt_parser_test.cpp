@@ -39,7 +39,7 @@ public:
     void esc(const moka::vt::command &command) override;
 
     /** @brief Записанные вызовы. */
-    std::string log;
+    std::string log{};
 
 private:
 

@@ -107,10 +107,10 @@ enum class vga_driver
 struct display_mode
 {
     /** @brief Видеоконтроллер. */
-    vga_driver driver;
+    vga_driver driver = moka::p::vga_driver::vga16;
 
     /** @brief Модлайн развёртки (moka_vga_modelines.h). */
-    const char *modeline;
+    const char *modeline = nullptr;
 };
 
 /**

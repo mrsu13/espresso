@@ -30,10 +30,10 @@ namespace moka::gfx
 struct pixel_desc
 {
     /** @brief Положение относительно начала координат холста. */
-    point pos;
+    point pos{};
 
     /** @brief Цвет пикселя. */
-    rgb888 color;
+    rgb888 color{};
 } PACKED_ATTR;
 
 }

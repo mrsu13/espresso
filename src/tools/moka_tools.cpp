@@ -42,22 +42,22 @@ namespace moka::p
 struct intr_alloc_args
 {
     /** @brief Источник прерывания (@c ETS_*_INTR_SOURCE). */
-    int source;
+    int source = 0;
 
     /** @brief Флаги @c ESP_INTR_FLAG_*: уровень прерывания, размещение обработчика в IRAM. */
-    int flags;
+    int flags = 0;
 
     /** @brief Обработчик прерывания. */
-    intr_handler_t handler;
+    intr_handler_t handler = nullptr;
 
     /** @brief Аргумент обработчика. */
-    void *arg;
+    void *arg = nullptr;
 
     /** @brief Куда записать дескриптор прерывания; может быть @c nullptr. */
-    intr_handle_t *ret_handle;
+    intr_handle_t *ret_handle = nullptr;
 
     /** @brief Результат esp_intr_alloc(); его записывает moka::p::intr_alloc(). */
-    esp_err_t result;
+    esp_err_t result = ESP_OK;
 };
 
 void intr_alloc(void *arg);

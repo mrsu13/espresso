@@ -32,13 +32,13 @@ namespace moka::gfx
 struct cursor
 {
     /** @brief Горизонтальное положение горячей точки в изображении; 0 — левый край. */
-    std::int16_t hotspot_x;
+    std::int16_t hotspot_x = 0;
 
     /** @brief Вертикальное положение горячей точки в изображении; 0 — верхний край. */
-    std::int16_t hotspot_y;
+    std::int16_t hotspot_y = 0;
 
     /** @brief Изображение курсора. */
-    moka::gfx::bitmap bitmap;
+    moka::gfx::bitmap bitmap{};
 };
 
 }

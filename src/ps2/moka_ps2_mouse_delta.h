@@ -28,22 +28,22 @@ namespace moka::ps2
 struct mouse_delta
 {
     /** @brief Перемещение по горизонтали; вправо — положительное. */
-    std::int16_t delta_x;
+    std::int16_t delta_x = 0;
 
     /** @brief Перемещение по вертикали; вверх — положительное. */
-    std::int16_t delta_y;
+    std::int16_t delta_y = 0;
 
     /** @brief Поворот колеса; вниз — положительный. */
-    std::int8_t delta_z;
+    std::int8_t delta_z = 0;
 
     /** @brief Кнопки. */
-    mouse_buttons buttons;
+    mouse_buttons buttons{};
 
     /** @brief Переполнение счётчика перемещения по горизонтали: мышь двигалась слишком быстро. */
-    std::uint8_t overflow_x : 1;
+    std::uint8_t overflow_x : 1 = 0;
 
     /** @brief Переполнение счётчика перемещения по вертикали: мышь двигалась слишком быстро. */
-    std::uint8_t overflow_y : 1;
+    std::uint8_t overflow_y : 1 = 0;
 };
 
 }

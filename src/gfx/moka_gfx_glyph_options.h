@@ -97,7 +97,7 @@ union glyph_options
     };
 
     /** @brief Все флаги сразу: 0 — обычные непрозрачные знаки без украшений. */
-    std::uint16_t value;
+    std::uint16_t value = 0;
 } PACKED_ATTR;
 
 }

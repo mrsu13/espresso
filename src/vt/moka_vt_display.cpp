@@ -64,13 +64,13 @@ enum class driver
 struct video_mode
 {
     /** @brief Видеоконтроллер. */
-    moka::vt::p::driver driver;
+    moka::vt::p::driver driver = moka::vt::p::driver::vga16;
 
     /** @brief Модлайн развёртки (moka_vga_modelines.h). */
-    const char *modeline;
+    const char *modeline = nullptr;
 
     /** @brief Название для списка видеорежимов. */
-    const char *label;
+    const char *label = nullptr;
 };
 
 /** @brief Видеорежимы терминала; номер видеорежима — номер в этой таблице. */

@@ -29,10 +29,10 @@ namespace moka::ps2
 struct code_page
 {
     /** @brief Номер кодовой страницы, например 437. */
-    std::uint16_t codepage;
+    std::uint16_t codepage = 0;
 
     /** @brief Таблица перевода; последний элемент — @c vk_none. */
-    const virtual_key_ascii *conv_table;
+    const virtual_key_ascii *conv_table = nullptr;
 };
 
 }

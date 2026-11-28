@@ -32,28 +32,28 @@ namespace moka::ps2
 struct keyboard_layout
 {
     /** @brief Короткое имя раскладки, например «US». */
-    const char *name;
+    const char *name = nullptr;
 
     /** @brief Описание раскладки, например «US English». */
-    const char *desc;
+    const char *desc = nullptr;
 
     /** @brief Унаследованная раскладка или @c nullptr. */
-    const keyboard_layout *inherited;
+    const keyboard_layout *inherited = nullptr;
 
     /** @brief Однобайтовые скан-коды и их виртуальные клавиши. */
-    virtual_key_def scancode_to_vk[86];
+    virtual_key_def scancode_to_vk[86]{};
 
     /** @brief Расширенные скан-коды (с префиксом 0xE0) и их виртуальные клавиши. */
-    virtual_key_def ex_scancode_to_vk[22];
+    virtual_key_def ex_scancode_to_vk[22]{};
 
     /** @brief Виртуальные клавиши, которые получаются из других с модификаторами. */
-    alt_virtual_key_def alternate_vk[73];
+    alt_virtual_key_def alternate_vk[73]{};
 
     /** @brief Мёртвые клавиши раскладки. */
-    virtual_key dead_keys_vk[8];
+    virtual_key dead_keys_vk[8]{};
 
     /** @brief Сочетания мёртвых клавиш со следующей клавишей. */
-    dead_key_virtual_key_def deadkeys_to_vk[60];
+    dead_key_virtual_key_def deadkeys_to_vk[60]{};
 };
 
 }

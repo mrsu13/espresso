@@ -1439,6 +1439,38 @@ std::string path("hello");          // function-call form — use {}
 
 The split is pragmatic: brace init protects against narrowing conversions and uninitialised state for compound types where it matters; `=` is shorter and reads more naturally for plain numbers and booleans.
 
+**A class or struct without constructors initializes every data member where it declares it**, by the same rule: a fundamental type or pointer with `=`, an enumeration with one of its enumerators, a bit-field with `= 0`, an array or a class with `{}`; a union gives one of its members an initializer.  So no member is left indeterminate however the object is made, and an aggregate stays one: braced and designated initializers and constant tables work as before.  A class with constructors initializes its members in their initializer lists (see *Constructor initializer lists*).
+
+Right
+
+```cpp
+class base_display_controller : moka::non_copyable
+{
+    ...
+protected:
+    std::int16_t _screen_width = 0;
+    volatile std::int16_t _view_port_width = 0;
+};
+
+struct virtual_key_item
+{
+    virtual_key vk = moka::ps2::virtual_key::vk_none;
+    std::uint8_t scancode[8]{};
+    std::uint8_t ctrl : 1 = 0;
+};
+```
+
+Wrong
+
+```cpp
+class base_display_controller : moka::non_copyable
+{
+    ...
+protected:
+    std::int16_t _screen_width; // no constructor sets it: indeterminate until set_screen_size()
+};
+```
+
 ## const-correctness
 
 `const` is the default. Apply liberally:

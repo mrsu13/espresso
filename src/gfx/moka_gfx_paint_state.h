@@ -35,28 +35,28 @@ namespace moka::gfx
 struct paint_state
 {
     /** @brief Цвет пера: линии, рамки, точки, знаки. */
-    rgb888 pen_color;
+    rgb888 pen_color{};
 
     /** @brief Цвет кисти: заливки, фон знаков, очистка. */
-    rgb888 brush_color;
+    rgb888 brush_color{};
 
     /** @brief Текущая позиция в абсолютных координатах экрана — начало координат уже прибавлено. */
-    point position;
+    point position{};
 
     /** @brief Параметры рисования знаков. */
-    moka::gfx::glyph_options glyph_options;
+    moka::gfx::glyph_options glyph_options{};
 
     /** @brief Общие параметры рисования: обмен цветов и инверсия. */
-    moka::gfx::paint_options paint_options;
+    moka::gfx::paint_options paint_options{};
 
     /** @brief Область прокрутки в абсолютных координатах; по умолчанию вся область вывода. */
-    rect scrolling_region;
+    rect scrolling_region{};
 
     /** @brief Начало координат: на него сдвигаются координаты всех примитивов. */
-    point origin;
+    point origin{};
 
     /** @brief Область отсечения относительно начала координат, как её задал холст. */
-    rect clipping_rect;
+    rect clipping_rect{};
 
     /**
      * @brief Действующая область отсечения в абсолютных координатах.
@@ -65,13 +65,13 @@ struct paint_state
      * вывода, когда меняется одно из них
      * (moka::gfx::bitmapped_display_controller::update_absolute_clipping_rect()).
      */
-    rect abs_clipping_rect;
+    rect abs_clipping_rect{};
 
     /** @brief Толщина пера, пиксели; не меньше 1. */
-    std::int16_t pen_width;
+    std::int16_t pen_width = 1;
 
     /** @brief Форма концов линий толщиной больше 1. */
-    moka::gfx::line_ends line_ends;
+    moka::gfx::line_ends line_ends = moka::gfx::line_ends::none;
 };
 
 }

@@ -55,10 +55,10 @@ protected:
     inline void set_screen_size(int width, int height);
 
     /** @brief Ширина экрана в текущем режиме, пиксели; задаёт set_screen_size(). */
-    std::int16_t _screen_width;
+    std::int16_t _screen_width = 0;
 
     /** @brief Высота экрана в текущем режиме, пиксели; задаёт set_screen_size(). */
-    std::int16_t _screen_height;
+    std::int16_t _screen_height = 0;
 
     /**
      * @brief Ширина области вывода, пиксели.
@@ -67,14 +67,14 @@ protected:
      * быть меньше экрана. @c volatile: значение читает рисование в
      * обработчике прерывания.
      */
-    volatile std::int16_t _view_port_width;
+    volatile std::int16_t _view_port_width = 0;
 
     /**
      * @brief Высота области вывода, пиксели.
      *
      * @c volatile: значение читает рисование в обработчике прерывания.
      */
-    volatile std::int16_t _view_port_height;
+    volatile std::int16_t _view_port_height = 0;
 };
 
 }

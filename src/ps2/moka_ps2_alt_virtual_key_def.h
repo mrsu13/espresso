@@ -29,7 +29,7 @@ namespace moka::ps2
 struct alt_virtual_key_def
 {
     /** @brief Исходная виртуальная клавиша, полученная из скан-кода; @c vk_none завершает таблицу. */
-    moka::ps2::virtual_key req_virtual_key;
+    moka::ps2::virtual_key req_virtual_key = moka::ps2::virtual_key::vk_none;
 
     struct
     {
@@ -47,7 +47,7 @@ struct alt_virtual_key_def
     };
 
     /** @brief Получающаяся виртуальная клавиша. */
-    moka::ps2::virtual_key virtual_key;
+    moka::ps2::virtual_key virtual_key = moka::ps2::virtual_key::vk_none;
 };
 
 }

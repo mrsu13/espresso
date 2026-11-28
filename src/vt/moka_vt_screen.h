@@ -26,10 +26,10 @@ public:
     struct span
     {
         /** @brief Первый столбец, с 0. */
-        int first;
+        int first = 0;
 
         /** @brief Последний столбец. */
-        int last;
+        int last = 0;
     };
 
     screen(int columns, int rows);
@@ -93,7 +93,7 @@ private:
     struct buffer
     {
         /** @brief Знакоместа по строкам: строка @c r, столбец @c c — элемент @c r × столбцов + @c c. */
-        std::vector<moka::vt::cell> cells;
+        std::vector<moka::vt::cell> cells{};
 
         /** @brief Строка курсора, с 0. */
         int cursor_row = 0;

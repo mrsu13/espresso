@@ -25,16 +25,16 @@ namespace moka::vt::p
 struct special_key
 {
     /** @brief Виртуальная клавиша. */
-    moka::ps2::virtual_key vk;
+    moka::ps2::virtual_key vk = moka::ps2::virtual_key::vk_none;
 
     /** @brief Последний байт: буква (@c A — стрелка вверх, @c P — F1) или @c ~ у клавиш с номером. */
-    char final_byte;
+    char final_byte = 0;
 
     /** @brief Номер клавиши в @c ESC @c [номер~; 0 — у клавиш с буквой. */
-    int number;
+    int number = 0;
 
     /** @brief Без признаков записывается как @c ESC @c O буква (F1–F4), а не @c ESC @c [ буква. */
-    bool is_ss3;
+    bool is_ss3 = false;
 };
 
 /**

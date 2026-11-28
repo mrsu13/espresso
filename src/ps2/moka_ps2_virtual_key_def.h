@@ -26,10 +26,10 @@ namespace moka::ps2
 struct virtual_key_def
 {
     /** @brief Скан-код набора 2, принятый от клавиатуры; 0 завершает таблицу. */
-    std::uint8_t scancode;
+    std::uint8_t scancode = 0;
 
     /** @brief Виртуальная клавиша без SHIFT и других модификаторов. */
-    moka::ps2::virtual_key virtual_key;
+    moka::ps2::virtual_key virtual_key = moka::ps2::virtual_key::vk_none;
 };
 
 }
