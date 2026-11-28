@@ -51,6 +51,7 @@ public:
     int columns();
     int rows();
     int cursor_column();
+    esp::vt::style current_style();
     bool is_wrap_pending();
     void tone(int frequency, int duration_ms);
     void stop_sound();

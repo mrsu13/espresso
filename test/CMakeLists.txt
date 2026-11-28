@@ -28,6 +28,7 @@ add_executable(espresso_tests
                "${esp_src_dir}/vt/esp_vt_parser.cpp"
                "${esp_src_dir}/vt/esp_vt_screen.cpp"
                "${esp_src_dir}/vt/esp_vt_scrollback.cpp"
+               "${esp_src_dir}/vt/esp_vt_style.cpp"
                "${esp_src_dir}/vt/esp_vt_utf8.cpp")
 
 target_include_directories(espresso_tests PRIVATE

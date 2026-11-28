@@ -3,6 +3,7 @@
 #include "esp_non_copyable.h"
 #include "esp_vt_cell.h"
 #include "esp_vt_command.h"
+#include "esp_vt_config.h"
 #include "esp_vt_interpreter.h"
 #include "esp_vt_scrollback.h"
 #include "esp_vt_style.h"
@@ -20,6 +21,16 @@ class screen : public esp::vt::interpreter, esp::non_copyable
 {
 
 public:
+
+    /** @brief Столбцы строки: с @c first по @c last включительно. */
+    struct span
+    {
+        /** @brief Первый столбец, с 0. */
+        int first;
+
+        /** @brief Последний столбец. */
+        int last;
+    };
 
     screen(int columns, int rows);
 
@@ -41,6 +52,8 @@ public:
     esp::vt::cell view_cell(int row, int column) const;
 
     inline std::uint64_t changed_rows() const;
+    inline esp::vt::screen::span changed_columns(int row) const;
+    inline const esp::vt::style &current_style() const;
     inline int pending_scroll() const;
     void clear_changes();
     bool take_bell();
@@ -140,6 +153,7 @@ private:
     void set_style(const esp::vt::command &command);
     int extended_color(const esp::vt::command &command, int &index) const;
     void mark_rows(int first, int last);
+    void mark_cells(int row, int first, int last);
     void mark_all();
 
     /** @brief Число столбцов. */
@@ -182,6 +196,15 @@ private:
      * Рисование перерисовывает отмеченные строки и вызывает clear_changes().
      */
     std::uint64_t _changed_rows;
+
+    /**
+     * @brief Изменённые столбцы строк, отмеченных в @c _changed_rows.
+     *
+     * Рисование перерисовывает только их: выведенная строка меняет в
+     * строке экрана несколько знакомест, а перерисовка всей строки
+     * стоила десятков знаков. Для строки без отметки не значит ничего.
+     */
+    std::array<esp::vt::screen::span, esp::vt::MAX_ROWS> _changed_columns;
 
     /**
      * @brief На сколько строк весь экран прокрутился вверх после clear_changes().
@@ -311,6 +334,25 @@ int esp::vt::screen::view_offset() const
 std::uint64_t esp::vt::screen::changed_rows() const
 {
     return _changed_rows;
+}
+
+/**
+ * @brief Возвращает текущий вид текста: с ним выводятся новые знаки.
+ * @return Вид текста показанной сетки, как его задали последовательности @c SGR.
+ */
+const esp::vt::style &esp::vt::screen::current_style() const
+{
+    return active().style;
+}
+
+/**
+ * @brief Возвращает изменённые столбцы строки.
+ * @param row Строка с 0, отмеченная в changed_rows().
+ * @return Столбцы, которые нужно перерисовать.
+ */
+esp::vt::screen::span esp::vt::screen::changed_columns(int row) const
+{
+    return _changed_columns[static_cast<std::size_t>(row)];
 }
 
 /**

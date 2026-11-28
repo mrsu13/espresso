@@ -61,8 +61,11 @@ public:
 
 private:
 
-    /** @brief Размер приглашения: цвет, приглашение ff, пробел и конец цвета, байты. */
-    static constexpr std::size_t PROMPT_CAPACITY = 32;
+    /**
+     * @brief Размер приглашения: цвет, приглашение ff, возврат прежнего вида
+     *        текста (esp::vt::style::sgr()) и пробел, байты.
+     */
+    static constexpr std::size_t PROMPT_CAPACITY = 64;
 
     static void task(void *arg);
     static int print_callback(void *context, const char *format, va_list args);

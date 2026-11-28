@@ -92,8 +92,11 @@ esp::vt::renderer::renderer(esp::gfx::canvas &canvas, const esp::gfx::font &font
  * @brief Рисует изменения экрана и курсор.
  *
  * Сначала изображение сдвигается на столько строк, на сколько прокрутился
- * весь экран, затем стирается прежний курсор, рисуются изменённые строки и
- * новый курсор. Отметки изменений экрана снимаются.
+ * весь экран, — пришедшие снизу строки холст заливает фоном, — затем
+ * стирается прежний курсор, рисуются изменённые знакоместа строк
+ * (esp::vt::screen::changed_columns()) и новый курсор. Прокрутку на весь
+ * экран и больше холст не повторяет: тогда рисуется весь экран. Отметки
+ * изменений экрана снимаются.
  *
  * @param screen Экран.
  * @param is_cursor_on Фаза мигания: @c true — курсор показан, если он виден
@@ -108,7 +111,10 @@ void esp::vt::renderer::draw(esp::vt::screen &screen, bool is_cursor_on)
 
     std::uint64_t changed = screen.changed_rows();
     const int scroll = screen.pending_scroll();
-    if (_is_invalid)
+    // Прокрутку на весь экран и больше холст не сдвигает: пришедшие снизу
+    // пустые строки экран не отмечает, так что рисуется всё.
+    const bool is_whole = _is_invalid || scroll >= rows;
+    if (is_whole)
     {
         changed = rows >= 64 ? ~std::uint64_t{0} : (std::uint64_t{1} << rows) - 1;
         _cursor_row = -1;
@@ -129,16 +135,27 @@ void esp::vt::renderer::draw(esp::vt::screen &screen, bool is_cursor_on)
         _cursor_row = _cursor_row >= scroll ? _cursor_row - scroll : -1;
     }
 
-    if (_cursor_row >= 0 && (changed & (std::uint64_t{1} << _cursor_row)) == 0)
-        draw_cell(screen.view_cell(_cursor_row, _cursor_column), _cursor_row, _cursor_column,
-                  false);
+    // Изменённые знакоместа строки: вся строка, если рисуется весь экран.
+    const auto columns_of = [&screen, is_whole, columns](int row)
+    { return is_whole ? esp::vt::screen::span{0, columns - 1} : screen.changed_columns(row); };
+
+    // Прежний курсор стирается, если его знакоместо не перерисуется и так.
+    if (_cursor_row >= 0)
+    {
+        const esp::vt::screen::span span = columns_of(_cursor_row);
+        if ((changed & (std::uint64_t{1} << _cursor_row)) == 0 || _cursor_column < span.first
+            || _cursor_column > span.last)
+            draw_cell(screen.view_cell(_cursor_row, _cursor_column), _cursor_row, _cursor_column,
+                      false);
+    }
     _cursor_row = -1;
 
     for (int row = 0; row < rows; ++row)
     {
         if ((changed & (std::uint64_t{1} << row)) == 0)
             continue;
-        for (int column = 0; column < columns; ++column)
+        const esp::vt::screen::span span = columns_of(row);
+        for (int column = span.first; column <= span.last; ++column)
             draw_cell(screen.view_cell(row, column), row, column, false);
     }
 

@@ -9,6 +9,7 @@
 #include "esp_vt_parser.h"
 #include "esp_vt_screen.h"
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -171,6 +172,58 @@ void esp::vt::test::screen_tests(esp::test::context &context)
         t.write("^[[2;1HZ");
         ESP_CHECK_EQUAL(context, t.screen.pending_scroll(), 0);
         ESP_CHECK_EQUAL(context, static_cast<long long>(t.screen.changed_rows()), 0b0010);
+    }
+
+    context.set_case("screen: changed columns");
+    {
+        // Only the cells that changed are marked: rendering redraws just
+        // them. A row a scroll brings in with the default background stays
+        // unmarked — rendering fills it as it shifts the picture — and the
+        // marks move with their rows.
+        esp::vt::test::p::terminal t{10, 4};
+        t.write("1\r\n2\r\n3\r\n4");
+        t.screen.clear_changes();
+        t.write("^[[1;3HAB");
+        ESP_CHECK_EQUAL(context, static_cast<long long>(t.screen.changed_rows()), 0b0001);
+        ESP_CHECK_EQUAL(context, t.screen.changed_columns(0).first, 2);
+        ESP_CHECK_EQUAL(context, t.screen.changed_columns(0).last, 3);
+        t.write("^[[1;8H^[[K");
+        ESP_CHECK_EQUAL(context, t.screen.changed_columns(0).first, 2);
+        ESP_CHECK_EQUAL(context, t.screen.changed_columns(0).last, 9);
+        t.screen.clear_changes();
+        t.write("^[[2;5H^[[2@");
+        ESP_CHECK_EQUAL(context, static_cast<long long>(t.screen.changed_rows()), 0b0010);
+        ESP_CHECK_EQUAL(context, t.screen.changed_columns(1).first, 4);
+        ESP_CHECK_EQUAL(context, t.screen.changed_columns(1).last, 9);
+        t.screen.clear_changes();
+        t.write("^[[4;1HX\r\n");
+        ESP_CHECK_EQUAL(context, t.screen.pending_scroll(), 1);
+        ESP_CHECK_EQUAL(context, static_cast<long long>(t.screen.changed_rows()), 0b0100);
+        ESP_CHECK_EQUAL(context, t.screen.changed_columns(2).first, 0);
+        ESP_CHECK_EQUAL(context, t.screen.changed_columns(2).last, 0);
+        t.screen.clear_changes();
+        t.write("^[[41m\r\n");
+        ESP_CHECK_EQUAL(context, static_cast<long long>(t.screen.changed_rows()), 0b1000);
+        ESP_CHECK_EQUAL(context, t.screen.changed_columns(3).first, 0);
+        ESP_CHECK_EQUAL(context, t.screen.changed_columns(3).last, 9);
+    }
+
+    context.set_case("screen: style as SGR");
+    {
+        // The sequence of a style sets that style whole, whatever was set
+        // before it: the shell puts back a program's colours with it after
+        // its own coloured prompt.
+        esp::vt::test::p::terminal t{10, 2};
+        std::array<char, esp::vt::style::SGR_SIZE> buffer{};
+        ESP_CHECK_EQUAL(context, std::string{t.screen.current_style().sgr(buffer)},
+                        std::string{"\x1b[0m"});
+        t.write("^[[1;3;7;31;104m");
+        const esp::vt::style style = t.screen.current_style();
+        const std::string sgr{style.sgr(buffer)};
+        ESP_CHECK_EQUAL(context, sgr, std::string{"\x1b[0;1;3;7;31;104m"});
+        t.write("^[[0;4;93m");
+        t.write(sgr);
+        ESP_CHECK_EQUAL(context, t.screen.current_style() == style, true);
     }
 
     context.set_case("screen: cursor movement");

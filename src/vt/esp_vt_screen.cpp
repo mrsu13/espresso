@@ -130,6 +130,7 @@ esp::vt::screen::screen(int columns, int rows)
     , _is_cursor_visible{true}
     , _is_autowrap_on{true}
     , _changed_rows{0}
+    , _changed_columns{}
     , _pending_scroll{0}
     , _is_bell_pending{false}
 {
@@ -260,7 +261,7 @@ void esp::vt::screen::print(std::uint32_t code_point)
     target.code_point = static_cast<std::uint16_t>(
         code_point <= 0xFFFF ? code_point : esp::vt::REPLACEMENT_CHARACTER);
     target.style = buffer.style;
-    mark_rows(buffer.cursor_row, buffer.cursor_row);
+    mark_cells(buffer.cursor_row, buffer.cursor_column, buffer.cursor_column);
 
     if (buffer.cursor_column + 1 < _columns)
         ++buffer.cursor_column;
@@ -585,7 +586,9 @@ void esp::vt::screen::reverse_index()
  * @brief Прокручивает строки @p top–@p bottom вверх: верхние уходят, снизу появляются пустые.
  *
  * Прокрутка всего экрана учитывается в @c _pending_scroll, а отметки
- * изменённых строк сдвигаются вместе со строками; прокрутка части экрана
+ * изменённых строк сдвигаются вместе со строками. Пришедшие снизу пустые
+ * строки не отмечаются, если их фон — фон по умолчанию: рисование сдвигает
+ * изображение и само заливает их этим фоном. Прокрутка части экрана
  * отмечает её строки изменёнными.
  *
  * @param top Верхняя строка, с 0.
@@ -607,7 +610,10 @@ void esp::vt::screen::scroll_up(int top, int bottom, int count)
     {
         _pending_scroll = std::min(_pending_scroll + count, _rows);
         _changed_rows = count < 64 ? _changed_rows >> count : 0;
-        mark_rows(bottom - count + 1, bottom);
+        std::copy(_changed_columns.begin() + count, _changed_columns.begin() + _rows,
+                  _changed_columns.begin());
+        if (blank().style.background != esp::vt::DEFAULT_BACKGROUND)
+            mark_rows(bottom - count + 1, bottom);
     }
     else
         mark_rows(top, bottom);
@@ -646,7 +652,7 @@ void esp::vt::screen::erase(int row, int first, int last)
         return;
 
     std::fill(cell_at(row, first), cell_at(row, last) + 1, blank());
-    mark_rows(row, row);
+    mark_cells(row, first, last);
 }
 
 /**
@@ -732,7 +738,7 @@ void esp::vt::screen::insert_characters(int count)
     esp::vt::cell *const end = cell_at(buffer.cursor_row, 0) + _columns;
     std::copy_backward(first, end - count, end);
     std::fill(first, first + count, blank());
-    mark_rows(buffer.cursor_row, buffer.cursor_row);
+    mark_cells(buffer.cursor_row, column, _columns - 1);
 }
 
 /**
@@ -752,7 +758,7 @@ void esp::vt::screen::delete_characters(int count)
     esp::vt::cell *const end = cell_at(buffer.cursor_row, 0) + _columns;
     std::copy(first + count, end, first);
     std::fill(end - count, end, blank());
-    mark_rows(buffer.cursor_row, buffer.cursor_row);
+    mark_cells(buffer.cursor_row, column, _columns - 1);
 }
 
 /**
@@ -1065,7 +1071,32 @@ int esp::vt::screen::extended_color(const esp::vt::command &command, int &index)
 void esp::vt::screen::mark_rows(int first, int last)
 {
     for (int row = std::max(first, 0); row <= std::min(last, _rows - 1); ++row)
+    {
         _changed_rows |= std::uint64_t{1} << row;
+        _changed_columns[static_cast<std::size_t>(row)] = {0, _columns - 1};
+    }
+}
+
+/**
+ * @brief Отмечает изменёнными знакоместа строки @p row со столбца @p first по @p last.
+ *
+ * Если в строке уже есть отметка, она расширяется до этих столбцов.
+ *
+ * @param row Строка, с 0.
+ * @param first Первый столбец.
+ * @param last Последний столбец, включительно.
+ */
+void esp::vt::screen::mark_cells(int row, int first, int last)
+{
+    const std::uint64_t bit = std::uint64_t{1} << row;
+    esp::vt::screen::span &columns = _changed_columns[static_cast<std::size_t>(row)];
+    if (_changed_rows & bit)
+        columns = {std::min(columns.first, first), std::max(columns.last, last)};
+    else
+    {
+        _changed_rows |= bit;
+        columns = {first, last};
+    }
 }
 
 /**

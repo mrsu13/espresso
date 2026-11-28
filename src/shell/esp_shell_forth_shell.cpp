@@ -140,8 +140,6 @@ constexpr std::string_view WARNING_COLOUR = "\x1b[93m";
 /** @brief Цвет ошибок — красный: он есть и в 4-цветной палитре. */
 constexpr std::string_view ERROR_COLOUR = "\x1b[31m";
 
-/** @brief Возврат к цвету по умолчанию. */
-constexpr std::string_view NORMAL_COLOUR = "\x1b[0m";
 
 /** @brief Тег журнала модуля. */
 const char *const TAG = "shell";
@@ -560,6 +558,8 @@ int esp::shell::forth_shell::trace_callback(void *context, ff_error_t error, con
     // ещё нет: тогда — по-английски.
     const char *const language = shell._ff ? ff_lang(shell._ff.get()) : nullptr;
     const bool is_warning = FF_ERR_SEV(error) == FF_SEV_WARNING;
+    std::array<char, esp::vt::style::SGR_SIZE> sgr{};
+    const std::string_view restore = shell._terminal.current_style().sgr(sgr);
     if (is_warning)
     {
         shell.write(esp::shell::p::WARNING_COLOUR);
@@ -567,7 +567,7 @@ int esp::shell::forth_shell::trace_callback(void *context, ff_error_t error, con
     }
     const int length = shell.print(format, args);
     if (is_warning)
-        shell.write(esp::shell::p::NORMAL_COLOUR);
+        shell.write(restore);
     shell.write("\n");
     return length;
 }
@@ -643,9 +643,11 @@ void esp::shell::forth_shell::run()
     _history_file.load(_history);
     if (!create_engine())
     {
+        std::array<char, esp::vt::style::SGR_SIZE> sgr{};
+        const std::string_view restore = _terminal.current_style().sgr(sgr);
         write(esp::shell::p::ERROR_COLOUR);
         write("Not enough memory for the Forth engine.");
-        write(esp::shell::p::NORMAL_COLOUR);
+        write(restore);
         write("\n");
         _task = nullptr;
         vTaskDelete(nullptr);
@@ -754,6 +756,10 @@ void esp::shell::forth_shell::report_error(std::string_view line, ff_error_t err
         && static_cast<std::size_t>(position) <= line.size())
         mark_error(line, static_cast<std::size_t>(position));
     start_line();
+    // Цвет сообщения — только на сообщение: потом возвращается вид текста,
+    // который оставила программа.
+    std::array<char, esp::vt::style::SGR_SIZE> sgr{};
+    const std::string_view restore = _terminal.current_style().sgr(sgr);
     // После ff_request_abort() у ff своё сообщение, с числом выполненных
     // операций, а у ждущих слов — своё; для пользователя это одно прерывание.
     if (_is_interrupted && error == FF_ERR_ABORTED)
@@ -767,7 +773,7 @@ void esp::shell::forth_shell::report_error(std::string_view line, ff_error_t err
         write(FF_TR(_ff.get(), FF_TR_EN("Error: "), FF_TR_RU("Ошибка: ")));
         write(ff_strerror(_ff.get()));
     }
-    write(esp::shell::p::NORMAL_COLOUR);
+    write(restore);
     write("\n");
 }
 
@@ -826,13 +832,20 @@ bool esp::shell::forth_shell::is_top_level() const
 
 /**
  * @brief Собирает приглашение для редактора строки из приглашения ff.
+ *
+ * Приглашение — своим цветом, а после него возвращается вид текста,
+ * который оставила программа (esp::vt::style::sgr()): после @c 1 @c bg
+ * и приглашение, и набираемая строка — на красном фоне, как в
+ * терминале Unix.
  */
 void esp::shell::forth_shell::update_prompt()
 {
     const std::string_view prompt = ff_prompt(_ff.get());
+    std::array<char, esp::vt::style::SGR_SIZE> sgr{};
+    const std::string_view restore = _terminal.current_style().sgr(sgr);
     std::size_t length = 0;
-    for (const std::string_view part : {esp::shell::p::PROMPT_COLOUR, prompt,
-                                        esp::shell::p::NORMAL_COLOUR, std::string_view{" "}})
+    for (const std::string_view part :
+         {esp::shell::p::PROMPT_COLOUR, prompt, restore, std::string_view{" "}})
     {
         const std::size_t size = std::min(part.size(), _prompt.size() - length);
         std::copy_n(part.data(), size, _prompt.data() + length);

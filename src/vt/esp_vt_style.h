@@ -9,7 +9,10 @@
 
 #include "esp_vt_config.h"
 
+#include <cstddef>
 #include <cstdint>
+#include <span>
+#include <string_view>
 
 
 namespace esp::vt
@@ -29,7 +32,11 @@ namespace esp::vt
  */
 struct style
 {
+    /** @brief Размер буфера для sgr(), байты; последовательность занимает самое большее 24. */
+    static constexpr std::size_t SGR_SIZE = 32;
+
     bool operator==(const esp::vt::style &other) const = default;
+    std::string_view sgr(std::span<char, SGR_SIZE> buffer) const;
 
     /** @brief Цвет текста — номер цвета ANSI, 0–15; по умолчанию @c esp::vt::DEFAULT_FOREGROUND. */
     std::uint8_t foreground : 4 = esp::vt::DEFAULT_FOREGROUND;
