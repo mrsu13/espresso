@@ -1,4 +1,4 @@
-# Настройки clang-format для espresso: правила из doc/md/10-codestyle.md.
+# Настройки clang-format для moka: правила из doc/md/10-codestyle.md.
 # Взяты из .clang-format проекта arTcl, который кодирует то же
 # руководство. Отличия: база — стиль LLVM (при BasedOnStyle: None
 # clang-format не форматирует ничего: стиль none означает

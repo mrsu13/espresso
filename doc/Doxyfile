@@ -42,13 +42,13 @@ DOXYFILE_ENCODING      = UTF-8
 # title of most generated pages and in a few other places.
 # The default value is: My Project.
 
-PROJECT_NAME           = Espresso
+PROJECT_NAME           = Moka
 
 # The PROJECT_NUMBER tag can be used to enter a project or revision number. This
 # could be handy for archiving the generated documentation or if some version
 # control system is used.
 
-PROJECT_NUMBER         = $(ESP_VERSION)
+PROJECT_NUMBER         = $(MOKA_VERSION)
 
 # Using the PROJECT_BRIEF tag one can provide an optional one line description
 # for a project that appears at the top of each page and should give viewers a
@@ -1343,8 +1343,8 @@ ALPHABETICAL_INDEX     = YES
 # This tag requires that the tag ALPHABETICAL_INDEX is set to YES.
 
 IGNORE_PREFIX          = ESP \
-                         esp_ \
-                         ESP_ \
+                         moka_ \
+                         MOKA_ \
                          _esp
 
 #---------------------------------------------------------------------------
@@ -2531,7 +2531,7 @@ INCLUDE_FILE_PATTERNS  =
 PREDEFINED             = IRAM_ATTR= \
                          PACKED_ATTR= \
                          FORCE_INLINE_ATTR= \
-                         ESP_ALWAYS_INLINE_ATTR=
+                         MOKA_ALWAYS_INLINE_ATTR=
 
 # If the MACRO_EXPANSION and EXPAND_ONLY_PREDEF tags are set to YES then this
 # tag can be used to specify a list of macro names that should be expanded. The

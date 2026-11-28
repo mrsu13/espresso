@@ -7,14 +7,14 @@
 # свои сторонние библиотеки, а собирается он своим CMakeLists.txt (ниже).
 include("${CMAKE_CURRENT_LIST_DIR}/../cmake/tools.cmake")
 
-set(esp_ff_dir "${CMAKE_CURRENT_LIST_DIR}/3rdparty/ff")
-esp_inc_dirs("${CMAKE_CURRENT_LIST_DIR}" esp_inc_dir_list "${esp_ff_dir}")
-esp_src_dirs("${CMAKE_CURRENT_LIST_DIR}" esp_src_dir_list "${esp_ff_dir}")
+set(moka_ff_dir "${CMAKE_CURRENT_LIST_DIR}/3rdparty/ff")
+moka_inc_dirs("${CMAKE_CURRENT_LIST_DIR}" moka_inc_dir_list "${moka_ff_dir}")
+moka_src_dirs("${CMAKE_CURRENT_LIST_DIR}" moka_src_dir_list "${moka_ff_dir}")
 
 # Компоненты ESP-IDF, которыми пользуется программа. Каталога main в
 # проекте нет, поэтому ESP-IDF не подключает их сам.
-idf_component_register(INCLUDE_DIRS ${esp_inc_dir_list}
-                       SRC_DIRS ${esp_src_dir_list}
+idf_component_register(INCLUDE_DIRS ${moka_inc_dir_list}
+                       SRC_DIRS ${moka_src_dir_list}
                        PRIV_REQUIRES efuse
                                      esp_app_format
                                      esp_driver_gpio
@@ -29,7 +29,7 @@ idf_component_register(INCLUDE_DIRS ${esp_inc_dir_list}
                                      ulp)
 
 # Отладочный вывод: вызовы ESP_LOGD компилируются при любом значении
-# CONFIG_LOG_MAXIMUM_LEVEL, а включает их во время работы app/esp_app.cpp —
+# CONFIG_LOG_MAXIMUM_LEVEL, а включает их во время работы app/moka_app.cpp —
 # в сборках с проверками (без NDEBUG).
 target_compile_definitions(${COMPONENT_LIB} PRIVATE LOG_LOCAL_LEVEL=ESP_LOG_DEBUG)
 
@@ -50,25 +50,25 @@ set(FF_PAD_INIT_SIZE 2048 CACHE STRING "ff: кусок временной обл
 set(FF_DICT_ARENA_SLAB 4096 CACHE STRING "ff: кусок памяти слов — 4 КБ: кусок в 64 КБ занял бы всю память Форта, и одним куском его в куче нет." FORCE)
 set(FF_EVAL_DEPTH 16 CACHE STRING "ff: не больше 16 вычислений разом — evaluate и load на стеке оболочки; дальше ff даёт ошибку −5." FORCE)
 set(FF_BUILD_SHARED OFF CACHE BOOL "ff: только статическая библиотека." FORCE)
-add_subdirectory("${esp_ff_dir}" ff)
+add_subdirectory("${moka_ff_dir}" ff)
 target_link_libraries(${COMPONENT_LIB} PRIVATE ff::ff)
 
-# Код, полученный из FabGL (gfx, vga, ps2, sound и в tools — esp_tools,
-# esp_core_usage, esp_current_video_mode), отлажен с оптимизацией по
+# Код, полученный из FabGL (gfx, vga, ps2, sound и в tools — moka_tools,
+# moka_core_usage, moka_current_video_mode), отлажен с оптимизацией по
 # размеру (-Os), как в ядре Arduino и в порте FabGL; самые нагруженные
 # файлы к тому же сами включают -O2 или -O3.
 # Обработчики прерываний видеовывода должны успевать подготовить строки к
 # выводу, поэтому этот код собирается с -Os и при отладочной сборке
 # проекта (-Og).
-file(GLOB esp_size_optimized_sources
+file(GLOB moka_size_optimized_sources
      "${CMAKE_CURRENT_LIST_DIR}/gfx/*.cpp"
      "${CMAKE_CURRENT_LIST_DIR}/vga/*.cpp"
      "${CMAKE_CURRENT_LIST_DIR}/ps2/*.cpp"
      "${CMAKE_CURRENT_LIST_DIR}/sound/*.cpp"
-     "${CMAKE_CURRENT_LIST_DIR}/tools/esp_core_usage.cpp"
-     "${CMAKE_CURRENT_LIST_DIR}/tools/esp_current_video_mode.cpp"
-     "${CMAKE_CURRENT_LIST_DIR}/tools/esp_tools.cpp")
-set_source_files_properties(${esp_size_optimized_sources} PROPERTIES COMPILE_OPTIONS -Os)
+     "${CMAKE_CURRENT_LIST_DIR}/tools/moka_core_usage.cpp"
+     "${CMAKE_CURRENT_LIST_DIR}/tools/moka_current_video_mode.cpp"
+     "${CMAKE_CURRENT_LIST_DIR}/tools/moka_tools.cpp")
+set_source_files_properties(${moka_size_optimized_sources} PROPERTIES COMPILE_OPTIONS -Os)
 
 # yyjson (проверено на версиях 0.9.0 и 0.13.0) вызывает у GCC 15 при -Og
 # ложные предупреждения -Wmaybe-uninitialized, а ESP-IDF собирает

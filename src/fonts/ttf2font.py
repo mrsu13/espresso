@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Преобразует шрифт TrueType или шрифт консоли Linux (PSF) в растровый
-шрифт для esp::gfx::font.
+шрифт для moka::gfx::font.
 
 Из шрифта берутся все знаки базовой многоязычной плоскости Unicode, кроме
 управляющих, форматирующих и комбинируемых знаков и области для частного
@@ -100,7 +100,7 @@ class Cell:
             self.hline(y, x0, x1)
 
     def to_bytes(self):
-        """Изображение в формате esp::gfx: строки по целому числу байтов,
+        """Изображение в формате moka::gfx: строки по целому числу байтов,
         старший бит — левая точка."""
         data = []
         for row in self.pixels:
@@ -409,7 +409,7 @@ def load_psf(path):
     """Читает шрифт консоли Linux в формате PSF1 или PSF2.
 
     Возвращает ширину и высоту знакоместа, изображения знаков (байты в
-    формате esp::gfx) и словарь «код Unicode → номер знака». Из таблицы
+    формате moka::gfx) и словарь «код Unicode → номер знака». Из таблицы
     Unicode берутся только одиночные коды; последовательности кодов
     (буква с комбинируемым знаком) пропускаются.
     """
@@ -519,7 +519,7 @@ def write(args, info, glyphs):
     header = f'''#pragma once
 
 {origin}
-// Растровый шрифт для esp::gfx::font: знакоместо
+// Растровый шрифт для moka::gfx::font: знакоместо
 // {width} × {height} точек, число знаков Unicode — {len(glyphs)}. Строка
 // точек занимает целое число байтов ({row_bytes}), старший бит — левая точка.
 
@@ -592,7 +592,7 @@ def preview(path, info, glyphs):
 def main():
     here = pathlib.Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(
-        description='Convert a TrueType font or a Linux console (PSF) font to an esp::gfx::font bitmap font '
+        description='Convert a TrueType font or a Linux console (PSF) font to an moka::gfx::font bitmap font '
                     'indexed by Unicode code point.')
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument('--font', help='TrueType font file')

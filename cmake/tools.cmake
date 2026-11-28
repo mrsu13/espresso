@@ -2,9 +2,9 @@
 # дереву файлов. Списки строятся, когда CMake настраивает проект, поэтому
 # после добавления файлов нужно выполнить idf.py reconfigure.
 
-# esp_is_excluded(path result [exclude ...]): result — TRUE, если path —
+# moka_is_excluded(path result [exclude ...]): result — TRUE, если path —
 # один из каталогов exclude или лежит внутри него.
-function(esp_is_excluded path result)
+function(moka_is_excluded path result)
     set(${result} FALSE PARENT_SCOPE)
     foreach(excluded ${ARGN})
         string(FIND "${path}/" "${excluded}/" position)
@@ -15,10 +15,10 @@ function(esp_is_excluded path result)
     endforeach()
 endfunction()
 
-# esp_inc_dirs(root return_list [exclude ...]): каталог root и все его
+# moka_inc_dirs(root return_list [exclude ...]): каталог root и все его
 # непустые подкаталоги, кроме каталогов exclude и всего, что внутри них, —
 # для параметра INCLUDE_DIRS.
-macro(esp_inc_dirs root return_list)
+macro(moka_inc_dirs root return_list)
     unset(file_list)
     unset(dir_list)
     file(
@@ -28,7 +28,7 @@ macro(esp_inc_dirs root return_list)
     )
     foreach (file_path ${file_list})
         get_filename_component(dir_path ${file_path} DIRECTORY)
-        esp_is_excluded("${dir_path}" is_excluded ${ARGN})
+        moka_is_excluded("${dir_path}" is_excluded ${ARGN})
         if(NOT is_excluded)
             set(dir_list ${dir_list} ${dir_path})
         endif()
@@ -37,10 +37,10 @@ macro(esp_inc_dirs root return_list)
     set(${return_list} ${dir_list})
 endmacro()
 
-# esp_src_dirs(root return_list [exclude ...]): каталоги внутри root, в
+# moka_src_dirs(root return_list [exclude ...]): каталоги внутри root, в
 # которых есть файлы .c, .cpp или .cxx, кроме каталогов exclude и всего,
 # что внутри них, — для параметра SRC_DIRS.
-macro(esp_src_dirs root return_list)
+macro(moka_src_dirs root return_list)
     unset(file_list)
     unset(dir_list)
     file(
@@ -52,7 +52,7 @@ macro(esp_src_dirs root return_list)
         get_filename_component(ext ${file_path} LAST_EXT)
         if(ext STREQUAL ".c" OR ext STREQUAL ".cpp" OR ext STREQUAL ".cxx")
             get_filename_component(dir_path ${file_path} DIRECTORY)
-            esp_is_excluded("${dir_path}" is_excluded ${ARGN})
+            moka_is_excluded("${dir_path}" is_excluded ${ARGN})
             if(NOT is_excluded)
                 set(dir_list ${dir_list} ${dir_path})
             endif()

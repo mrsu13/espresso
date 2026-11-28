@@ -5,9 +5,9 @@
 # совпадали с уже сгенерированными артефактами.
 timestamp := $(shell TZ=PST git log -1 --remove-empty --no-merges --format='%cd' --date="format-local:%Y%m%d" .)
 
-# Версия Espresso из файла VERSION в корне проекта подставляется в Doxyfile
-# как $(ESP_VERSION).
-export ESP_VERSION := $(shell tr -d '" \n' < ../VERSION)
+# Версия Moka из файла VERSION в корне проекта подставляется в Doxyfile
+# как $(MOKA_VERSION).
+export MOKA_VERSION := $(shell tr -d '" \n' < ../VERSION)
 
 # PlantUML: команда из пакета (apt install plantuml). Можно переопределить
 # через `make puml PLANTUML='java -jar /path/to/plantuml.jar'`.
@@ -44,7 +44,7 @@ doxygen:
 	doxygen
 
 pdf-pandoc:	changelog dots puml
-	pandoc -F pandoc-plantuml --resource-path=md -f markdown+smart md/*.md -o espresso-$(timestamp).pdf
+	pandoc -F pandoc-plantuml --resource-path=md -f markdown+smart md/*.md -o moka-$(timestamp).pdf
 
 # Doxygen готовит latex/ (графы — в PDF, USE_PDFLATEX = YES), затем XeLaTeX
 # собирает refman.pdf.
@@ -52,11 +52,11 @@ pdf: changelog last-modified
 	@rm -rf html latex
 	$(MAKE) dots puml copy-img
 	doxygen
-	cp tex/espresso.sty latex/
-	cd latex && $(MAKE) LATEX_CMD=xelatex && mv refman.pdf ../espresso-$(timestamp).pdf
+	cp tex/moka.sty latex/
+	cd latex && $(MAKE) LATEX_CMD=xelatex && mv refman.pdf ../moka-$(timestamp).pdf
 
 docx:	changelog dots puml
-	pandoc -F pandoc-plantuml --resource-path=md -f markdown+smart md/*.md -o espresso-$(timestamp).docx
+	pandoc -F pandoc-plantuml --resource-path=md -f markdown+smart md/*.md -o moka-$(timestamp).docx
 
 last-modified:
 	$(shell env TZ=Europe/Moscow git log -1 --remove-empty --no-merges --format='%cd' --date="format:%B %d %Y" . > last-modified.tex)

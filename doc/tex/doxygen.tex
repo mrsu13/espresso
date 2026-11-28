@@ -1,9 +1,9 @@
-\usepackage{espresso}
+\usepackage{moka}
 
 % Значения перечислений (DoxyEnumFields) набираются таблицей longtable, а
-% не longtblr из tabularray, как в espresso.sty (копии doxygen.sty из
+% не longtblr из tabularray, как в moka.sty (копии doxygen.sty из
 % Doxygen). Doxygen набирает такую таблицу дважды, чтобы узнать её ширину,
-% и на длинном перечислении (у esp::ps2::virtual_key около двухсот
+% и на длинном перечислении (у moka::ps2::virtual_key около двухсот
 % значений) tabularray 2023A из TeX Live 2023 исчерпывает память и
 % регистры XeTeX. longtable набирает строки по мере чтения, без таких
 % пределов, и переносит длинную таблицу на следующие страницы.

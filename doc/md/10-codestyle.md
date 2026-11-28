@@ -297,19 +297,19 @@ Right
 
 ```cpp
 std::snprintf(text, sizeof(text), "Sound:    %s; F1-F8 play notes, F9 changes the waveform",
-              esp::p::WAVEFORMS[_waveform]);
+              moka::p::WAVEFORMS[_waveform]);
 ```
 
 Wrong
 
 ```cpp
 std::snprintf(text, sizeof(text), "Sound:    %s; F1-F8 play notes, F9 changes the waveform",
-    esp::p::WAVEFORMS[_waveform]); // indented one level instead of aligned
+    moka::p::WAVEFORMS[_waveform]); // indented one level instead of aligned
 
 std::snprintf(text,
               sizeof(text), // one argument per line although more fit
               "Sound:    %s; F1-F8 play notes, F9 changes the waveform",
-              esp::p::WAVEFORMS[_waveform]);
+              moka::p::WAVEFORMS[_waveform]);
 ```
 
 
@@ -455,41 +455,41 @@ if (count == 0)          // use !count
 
 **Header extension is `.h`.** Source extension is `.cpp`.
 
-**File names include the namespace prefix.** A class `esp::gfx::rect` lives in `esp_gfx_rect.h` / `esp_gfx_rect.cpp`, not in `rect.h` / `gfx_rect.h` / `rect.cpp`. A class `esp::ps2::keyboard` lives in `esp_ps2_keyboard.h`. This means **every project source / header file starts with `esp_`**, since every entity of the firmware is in the `esp` namespace or a namespace nested in it. The only exceptions are the vendored third-party libraries under `src/3rdparty/`, the program entry point `src/main.cpp`, generated sources such as the font tables in `src/fonts`, and build artefacts.
+**File names include the namespace prefix.** A class `moka::gfx::rect` lives in `moka_gfx_rect.h` / `moka_gfx_rect.cpp`, not in `rect.h` / `gfx_rect.h` / `rect.cpp`. A class `moka::ps2::keyboard` lives in `moka_ps2_keyboard.h`. This means **every project source / header file starts with `moka_`**, since every entity of the firmware is in the `moka` namespace or a namespace nested in it. The only exceptions are the vendored third-party libraries under `src/3rdparty/`, the program entry point `src/main.cpp`, generated sources such as the font tables in `src/fonts`, and build artefacts.
 
 Right
 
 ```
-src/gfx/esp_gfx_rect.h // class esp::gfx::rect
-src/ps2/esp_ps2_keyboard.h // class esp::ps2::keyboard
+src/gfx/moka_gfx_rect.h // class moka::gfx::rect
+src/ps2/moka_ps2_keyboard.h // class moka::ps2::keyboard
 ```
 
 Wrong
 
 ```
-src/gfx/rect.h // missing esp_gfx_ prefix
-src/ps2/esp_keyboard.h // missing the ps2_ part of the prefix
+src/gfx/rect.h // missing moka_gfx_ prefix
+src/ps2/moka_keyboard.h // missing the ps2_ part of the prefix
 ```
 
-**One class, enum, or struct per file.** If the type is `esp::sound::sound_generator`, the declaration goes in `esp_sound_sound_generator.h`, the implementation in `esp_sound_sound_generator.cpp`.  A module whose `.cpp` files share internal declarations (types, constants, lookup tables) also has a private `_p.h` header for them -- `esp_vga_utils_p.h`, `esp_gfx_bitmapped_display_controller_p.h`; it is included only by the module's own `.cpp` files, never from a public header.  Even tiny helper types — the value type `esp::gfx::point`, the enum `esp::vga::vga_scan_start` — each live in their own header (and `.cpp`, when they have one).  When two types are tightly coupled (for example, a rectangle type built on a point type), the consumer header `#include`s the dependency header.
+**One class, enum, or struct per file.** If the type is `moka::sound::sound_generator`, the declaration goes in `moka_sound_sound_generator.h`, the implementation in `moka_sound_sound_generator.cpp`.  A module whose `.cpp` files share internal declarations (types, constants, lookup tables) also has a private `_p.h` header for them -- `moka_vga_utils_p.h`, `moka_gfx_bitmapped_display_controller_p.h`; it is included only by the module's own `.cpp` files, never from a public header.  Even tiny helper types — the value type `moka::gfx::point`, the enum `moka::vga::vga_scan_start` — each live in their own header (and `.cpp`, when they have one).  When two types are tightly coupled (for example, a rectangle type built on a point type), the consumer header `#include`s the dependency header.
 
 The file name matches the primary class name. One class per file is the default; small tightly-coupled helper classes may share a file with their primary class.
 
-Free functions and constants are grouped by purpose rather than one per file: a module's settings in `esp_<module>_config.h` (`esp_vga_config.h`), its helpers in `esp_<module>_utils.h` (`esp_gfx_utils.h`), the helpers shared by all modules in `src/tools/esp_tools.h`.
+Free functions and constants are grouped by purpose rather than one per file: a module's settings in `moka_<module>_config.h` (`moka_vga_config.h`), its helpers in `moka_<module>_utils.h` (`moka_gfx_utils.h`), the helpers shared by all modules in `src/tools/moka_tools.h`.
 
-**The `::p` namespace.** Every type and helper private to a module — internal state types, helper structs and functions, constants and lookup tables that only the module's own files use — lives in the owning namespace's `::p` sub-namespace: `esp::p` for code in plain `esp`, `esp::gfx::p` for `esp::gfx`, and so on.  Public callers do not use `p::` names.
+**The `::p` namespace.** Every type and helper private to a module — internal state types, helper structs and functions, constants and lookup tables that only the module's own files use — lives in the owning namespace's `::p` sub-namespace: `moka::p` for code in plain `moka`, `moka::gfx::p` for `moka::gfx`, and so on.  Public callers do not use `p::` names.
 
-**Cross-namespace references are always fully qualified from the root.** Inside `namespace esp::vga { ... }`, write `esp::vga::p::apll_params` — not the shorter `p::apll_params` that namespace nesting would also accept. Inside `namespace esp::sound { ... }`, write `esp::non_copyable` — not `non_copyable`. The goal is that any single line of code identifies the namespace of every type it touches without the reader having to find the enclosing `namespace` brace.
+**Cross-namespace references are always fully qualified from the root.** Inside `namespace moka::vga { ... }`, write `moka::vga::p::apll_params` — not the shorter `p::apll_params` that namespace nesting would also accept. Inside `namespace moka::sound { ... }`, write `moka::non_copyable` — not `non_copyable`. The goal is that any single line of code identifies the namespace of every type it touches without the reader having to find the enclosing `namespace` brace.
 
 **Licence notice.** Files derived from FabGL start with a three-line notice, kept through every later change:
 
 ```cpp
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2019-2022 Fabrizio Di Vittorio.
-// Изменено для Espresso в 2026 г.
+// Изменено для Moka в 2026 г.
 ```
 
-Code taken from ESP-IDF keeps Espressif's own Apache-2.0 header and its own coding style (`esp_ps2_ulp_macro_ex.cpp`); only notes and documentation change there. The project's own files carry no notice; the repository's `LICENSE` covers them.
+Code taken from ESP-IDF keeps Espressif's own Apache-2.0 header and its own coding style (`moka_ps2_ulp_macro_ex.cpp`); only notes and documentation change there. The project's own files carry no notice; the repository's `LICENSE` covers them.
 
 ### Layout rules for namespaces, classes, and includes
 
@@ -499,12 +499,12 @@ These rules apply to every C++ header and source file in the codebase. The compa
 
 **One blank line after the opening `{` of a namespace; one blank line before the closing `}`.** The closing `}` stands alone — **no `// namespace <name>` trailing comment** (the brace is unambiguous and the comment drifts when files are edited). `.clang-format` enforces this with `FixNamespaceComments: false`.
 
-**Nested namespaces use the C++17 syntax** `namespace esp::gfx`.  Avoid stacking `namespace esp { namespace gfx { ... } }` — one namespace open / close per file is the simplest reading of the "no indent" rule.
+**Nested namespaces use the C++17 syntax** `namespace moka::gfx`.  Avoid stacking `namespace moka { namespace gfx { ... } }` — one namespace open / close per file is the simplest reading of the "no indent" rule.
 
 **Braces always sit on their own lines, even for tiny namespace blocks.**  The "Place each brace on its own line" rule from *Braces* applies uniformly: forward-declaration namespace blocks, `p`-namespace blocks wrapping a single data constant, and one-line `namespace ns { decl; }` shapes are all written in the expanded form:
 
 ```cpp
-namespace esp::ps2
+namespace moka::ps2
 {
 
 class keyboard;
@@ -515,8 +515,8 @@ class keyboard;
 never:
 
 ```cpp
-namespace esp::ps2 { class keyboard; } // braces inline -- forbidden
-namespace esp::ps2 { class keyboard; class mouse; } // even worse: multiple decls
+namespace moka::ps2 { class keyboard; } // braces inline -- forbidden
+namespace moka::ps2 { class keyboard; class mouse; } // even worse: multiple decls
 ```
 
 The blank-line-after-`{` / before-`}` rule applies here too -- the namespace body sits surrounded by blank lines regardless of how few lines it carries.  Gives the eye a consistent silhouette for every namespace in the project.
@@ -541,7 +541,7 @@ public:
 
 private:
 
-    static esp::ps2::keyboard *_keyboard;
+    static moka::ps2::keyboard *_keyboard;
     static bool _port_enabled[2];
 };
 ```
@@ -562,23 +562,23 @@ public:
 
 private:
 
-    static esp::ps2::keyboard *_keyboard;
+    static moka::ps2::keyboard *_keyboard;
     static bool                _port_enabled[2];          // padded to match the line above
 };
 ```
 
 Column alignment is brittle — adding a longer-typed member or method forces a re-indent of every neighbour. The companion `.clang-format` disables `AlignConsecutive*` options to keep this enforced mechanically.
 
-The one exception is the formatter's own: a braced list that does not fit on one line is laid out in columns by `.clang-format` — the sine table of `esp::sound::sine_waveform_generator`, the keyboard layouts, a long constructor argument list in braces.  That layout is kept as the formatter writes it.
+The one exception is the formatter's own: a braced list that does not fit on one line is laid out in columns by `.clang-format` — the sine table of `moka::sound::sine_waveform_generator`, the keyboard layouts, a long constructor argument list in braces.  That layout is kept as the formatter writes it.
 
 **Constructor initializer lists: one member per line, leading comma.** Each member-initializer occupies its own line. The first line starts with a colon (`:`); every subsequent line starts with a comma (leading-comma / "comma-first" style). Indent the colon and the commas by one level (4 spaces) past the function-definition column.
 
-Each member is initialised with braces, fundamental types included (`_volume{100}`): `=` is not available in the list, and braces reject narrowing conversions.  The examples are shortened from the constructor of `esp::sound::sound_generator`.
+Each member is initialised with braces, fundamental types included (`_volume{100}`): `=` is not available in the list, and braces reject narrowing conversions.  The examples are shortened from the constructor of `moka::sound::sound_generator`.
 
 Right
 
 ```cpp
-esp::sound::sound_generator::sound_generator(int sample_rate, gpio_num_t gpio,
+moka::sound::sound_generator::sound_generator(int sample_rate, gpio_num_t gpio,
                                              sound_gen_method gen_method)
     : _channels{nullptr}
     , _volume{100}
@@ -591,13 +591,13 @@ esp::sound::sound_generator::sound_generator(int sample_rate, gpio_num_t gpio,
 Wrong
 
 ```cpp
-esp::sound::sound_generator::sound_generator(int sample_rate, gpio_num_t gpio,
+moka::sound::sound_generator::sound_generator(int sample_rate, gpio_num_t gpio,
                                              sound_gen_method gen_method)
     : _channels{nullptr}, _volume{100}, _gpio{gpio} // several members on one line
 {
 }
 
-esp::sound::sound_generator::sound_generator(int sample_rate, gpio_num_t gpio,
+moka::sound::sound_generator::sound_generator(int sample_rate, gpio_num_t gpio,
                                              sound_gen_method gen_method) :
     _channels{nullptr}, // colon at end of signature, trailing-comma style
     _volume(100) // parentheses instead of braces
@@ -609,9 +609,9 @@ Leading-comma + one-per-line makes diffs surgical (adding a member adds exactly 
 
 **Two blank lines after the last `#include` directive.** Single blank lines between include groups (own header → project headers → C++ standard headers → ESP-IDF headers; see *`#include` statements*). Two blank lines mark the transition from "includes block" to "actual code."
 
-**Doxygen documentation lives in the `.cpp`, not the `.h`** when both files exist. Header declarations stay clean for at-a-glance overview; the implementation file carries the full prose. **Header-only types (no companion `.cpp`) keep their docs in the `.h`** since there is nowhere else to put them — `esp::ps2::ps2_device_lock` is an example.
+**Doxygen documentation lives in the `.cpp`, not the `.h`** when both files exist. Header declarations stay clean for at-a-glance overview; the implementation file carries the full prose. **Header-only types (no companion `.cpp`) keep their docs in the `.h`** since there is nowhere else to put them — `moka::ps2::ps2_device_lock` is an example.
 
-**Definitions live OUTSIDE the namespace block, using fully-qualified names.** Inside `namespace esp::gfx { ... }`: only declarations. After the namespace's closing `}`: definitions written as `esp::gfx::canvas::clear(...)` (or, for free functions, `esp::gfx::clip_line(...)`).
+**Definitions live OUTSIDE the namespace block, using fully-qualified names.** Inside `namespace moka::gfx { ... }`: only declarations. After the namespace's closing `}`: definitions written as `moka::gfx::canvas::clear(...)` (or, for free functions, `moka::gfx::clip_line(...)`).
 
 This rule applies to **all** definitions — inline methods in a header-only class, non-inline methods in a `.cpp`, free functions, static member-variable definitions, nested-class definitions. The class body in the header stays a pure interface; the definition surface is grouped together below it. Class declarations remain inside the namespace.
 
@@ -622,8 +622,8 @@ This rule applies to **all** definitions — inline methods in a header-only cla
   * **Deduction guides** and other free declarations (not definitions) stay inside the namespace block.
   * **Template member functions** use the stacked `template<...>` syntax when defined outside the class.
   * **Doxygen comments live at the definition**, regardless of file. In a `.cpp`-paired class the docs sit with the `.cpp` definitions; in a header-only class the docs sit with the inline definitions in the `.h` (below the namespace block). The class body — the prototype-overview surface — stays free of Doxygen noise in both cases.
-  * **The type's own `@brief` block goes to the `.cpp` too**, as a `@class esp::foo` / `@struct esp::p::bar` block placed after the includes and the `p` declarations, above the first definition in the file. The class declaration in the `.h` stays Doxygen-free; the `@class`-prefixed block in the `.cpp` is the canonical type docstring. Header-only types still carry their `@brief` in the `.h` above the type declaration since there is no `.cpp` to host it.
-  * **File documentation.** A `.cpp` with a companion header starts (after the licence notice) with two `@file` blocks: `@file esp_foo.h` with a one-line `@brief` saying what the header declares, then `@file esp_foo.cpp` saying what the file implements. A header-only file carries its own `@file` block right after `#pragma once`.
+  * **The type's own `@brief` block goes to the `.cpp` too**, as a `@class moka::foo` / `@struct moka::p::bar` block placed after the includes and the `p` declarations, above the first definition in the file. The class declaration in the `.h` stays Doxygen-free; the `@class`-prefixed block in the `.cpp` is the canonical type docstring. Header-only types still carry their `@brief` in the `.h` above the type declaration since there is no `.cpp` to host it.
+  * **File documentation.** A `.cpp` with a companion header starts (after the licence notice) with two `@file` blocks: `@file moka_foo.h` with a one-line `@brief` saying what the header declares, then `@file moka_foo.cpp` saying what the file implements. A header-only file carries its own `@file` block right after `#pragma once`.
   * **`override` method declarations** that don't add anything to the base's contract (no extra params, no special behaviour, no relaxed / strengthened invariants) carry **no Doxygen block at all** — Doxygen's `@copydoc` chain picks up the base's docs automatically. Add a fresh block (and a corresponding `.cpp`-side definition block) only when the override genuinely has something to say.
   * **Data-type Doxygen: enums, structs, classes, and their entries.** Every `enum class`, `struct`, and `class` declaration carries (in the `.cpp` as `@class`/`@struct`, or in the `.h` for header-only types) a `/** @brief ... */` block. **Every enum member, every struct field, and every class data member carries its own Doxygen block** above the entry **in the `.h`** — fields and enumerators only exist at the declaration so the block has nowhere else to live. Do not use trailing `// short note` comments on these — they get truncated by terminal width and don't show up in generated documentation.  Pure virtual methods of a header-only class have no definition to carry their docs; they are documented with `@fn` blocks in the header's `// Реализация` section.
   * **Doxygen comments are comprehensive, not telegraphic.** Each block explains what the entry is *for*, what invariant it carries, and how callers / readers interact with it — not just a restated name. "Cursor fill colour" is not enough; "Cursor fill colour painted over the cell underneath; alpha channel doubles as the overlay opacity (0xFF for an opaque block, lower for translucent overlays)" is the target. One sentence is usually too few; three is usually right; a paragraph is fine when the field is load-bearing.
@@ -637,14 +637,14 @@ This rule applies to **all** definitions — inline methods in a header-only cla
 The reference layout, with all rules applied:
 
 ```cpp
-// esp_entity.h
+// moka_entity.h
 
 #pragma once
 
 #include <cstddef>
 
 
-namespace esp
+namespace moka
 {
 
 class entity
@@ -667,23 +667,23 @@ private:
 ```
 
 ```cpp
-// esp_entity.cpp
+// moka_entity.cpp
 
 /**
- * @file esp_entity.h
- * @brief Объявление счётчика esp::entity.
+ * @file moka_entity.h
+ * @brief Объявление счётчика moka::entity.
  */
 
 /**
- * @file esp_entity.cpp
- * @brief Счётчик элементов esp::entity.
+ * @file moka_entity.cpp
+ * @brief Счётчик элементов moka::entity.
  */
 
-#include "esp_entity.h"
+#include "moka_entity.h"
 
 
 /**
- * @class esp::entity
+ * @class moka::entity
  * @brief Хранит число элементов.
  */
 
@@ -693,7 +693,7 @@ private:
 /**
  * @brief Создаёт счётчик без элементов.
  */
-esp::entity::entity()
+moka::entity::entity()
     : _count{0}
 {
 }
@@ -702,7 +702,7 @@ esp::entity::entity()
  * @brief Заменяет число элементов.
  * @param count Новое число элементов; проверять его — забота вызывающего.
  */
-void esp::entity::set_count(std::size_t count)
+void moka::entity::set_count(std::size_t count)
 {
     _count = count;
 }
@@ -711,7 +711,7 @@ void esp::entity::set_count(std::size_t count)
  * @brief Возвращает число элементов.
  * @return Число элементов.
  */
-std::size_t esp::entity::count() const
+std::size_t moka::entity::count() const
 {
     return _count;
 }
@@ -719,25 +719,25 @@ std::size_t esp::entity::count() const
 
 Note in the `.h`:
 
-  * `class entity { ... }` lives inside `namespace esp { ... }`. No 4-space indent.
-  * Blank line after `namespace esp\n{` and before the bare closing `}`.
+  * `class entity { ... }` lives inside `namespace moka { ... }`. No 4-space indent.
+  * Blank line after `namespace moka\n{` and before the bare closing `}`.
   * Blank line above `public:` and `private:` (including the first one).
-  * Two blank lines between `#include <cstddef>` and `namespace esp`.
+  * Two blank lines between `#include <cstddef>` and `namespace moka`.
   * No Doxygen comments on the methods — the header is a prototype-overview surface.  Data members are the exception: their blocks sit at the declaration, the only place they exist.
 
 Note in the `.cpp`:
 
-  * **No `namespace esp { ... }` block.** Every definition uses the fully-qualified name `esp::entity::method`.
+  * **No `namespace moka { ... }` block.** Every definition uses the fully-qualified name `moka::entity::method`.
   * The two `@file` blocks open the file, the `@class` block follows the includes.
   * Doxygen comments on every definition, in Russian.
   * Definitions separated by single blank lines; trivial defaulted special members are grouped without blank lines.
 
-For a **header-only class** (no companion `.cpp`), the same rule applies — definitions go outside the namespace block, in the same `.h` file.  `esp::ps2::ps2_device_lock` in full:
+For a **header-only class** (no companion `.cpp`), the same rule applies — definitions go outside the namespace block, in the same `.h` file.  `moka::ps2::ps2_device_lock` in full:
 
 ```cpp
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2019-2022 Fabrizio Di Vittorio.
-// Изменено для Espresso в 2026 г.
+// Изменено для Moka в 2026 г.
 
 
 #pragma once
@@ -745,15 +745,15 @@ For a **header-only class** (no companion `.cpp`), the same rule applies — def
 
 /**
  * @file
- * @brief Захват устройства PS/2 на время блока esp::ps2::ps2_device_lock.
+ * @brief Захват устройства PS/2 на время блока moka::ps2::ps2_device_lock.
  */
 
 
-#include "esp_non_copyable.h"
-#include "esp_ps2_ps2_device.h"
+#include "moka_non_copyable.h"
+#include "moka_ps2_ps2_device.h"
 
 
-namespace esp::ps2
+namespace moka::ps2
 {
 
 /**
@@ -763,18 +763,18 @@ namespace esp::ps2
  * устройство — так последовательность команд не перемешается с командами
  * других задач.
  */
-class ps2_device_lock : esp::non_copyable
+class ps2_device_lock : moka::non_copyable
 {
 
 public:
 
-    inline explicit ps2_device_lock(esp::ps2::ps2_device *device);
+    inline explicit ps2_device_lock(moka::ps2::ps2_device *device);
     inline ~ps2_device_lock();
 
 private:
 
     /** @brief Захваченное устройство. */
-    esp::ps2::ps2_device *_device;
+    moka::ps2::ps2_device *_device;
 };
 
 }
@@ -788,7 +788,7 @@ private:
  * @brief Захватывает устройство, ожидая сколько потребуется.
  * @param device Устройство; должно существовать дольше объекта захвата.
  */
-esp::ps2::ps2_device_lock::ps2_device_lock(esp::ps2::ps2_device *device)
+moka::ps2::ps2_device_lock::ps2_device_lock(moka::ps2::ps2_device *device)
     : _device{device}
 {
     _device->lock(-1);
@@ -797,7 +797,7 @@ esp::ps2::ps2_device_lock::ps2_device_lock(esp::ps2::ps2_device *device)
 /**
  * @brief Освобождает устройство.
  */
-esp::ps2::ps2_device_lock::~ps2_device_lock()
+moka::ps2::ps2_device_lock::~ps2_device_lock()
 {
     _device->unlock();
 }
@@ -825,7 +825,7 @@ Free functions follow the same rule. The class body and any free-declaration blo
 Right
 
 ```cpp
-namespace esp::sound
+namespace moka::sound
 {
 
 enum class sound_gen_method
@@ -835,7 +835,7 @@ enum class sound_gen_method
     automatic,
 };
 
-class sound_generator : esp::non_copyable
+class sound_generator : moka::non_copyable
 {
 
 public:
@@ -928,7 +928,7 @@ bool sent_data; // reads as "the data that was sent"
 bool check; // a verb
 ```
 
-**Enum values** are snake_case like every other name.  A value keeps a prefix only where the bare name would not be a valid identifier or would be a keyword: `esp::ps2::virtual_key::vk_0`, `vk_delete`.  Where letter case is the only difference between two names, it stays (`vk_a` / `vk_A`).
+**Enum values** are snake_case like every other name.  A value keeps a prefix only where the bare name would not be a valid identifier or would be a keyword: `moka::ps2::virtual_key::vk_0`, `vk_delete`.  Where letter case is the only difference between two names, it stays (`vk_a` / `vk_A`).
 
 Precede setters with the word "set". Use bare words for getters. Setter and getter names should match the names of the variables being set/gotten.
 
@@ -1011,22 +1011,22 @@ set_resizable(NOT_RESIZABLE);
 
 `#defined` constants should use all uppercase names with words separated by underscores.
 
-**Constants are `constexpr` variables, not macros.**  Settings and other constants live as `constexpr` variables in their module's namespace -- `esp::vga::PRIMITIVE_TASK_STACK_SIZE` in `esp_vga_config.h`, `esp::GPIO_UNUSED` in `esp_tools.h`.  A macro is used only where the preprocessor has to see the value: a switch tested by `#if` (`ESP_VGA_USE_APLL_AB_COEF`), an attribute wrapper (`ESP_ALWAYS_INLINE_ATTR`), the ULP instruction macros (which follow the naming of Espressif's `ulp.h`).  Project macros carry the `ESP_` prefix, followed by the module name when they belong to a module (`ESP_VGA_`, `ESP_PS2_`).
+**Constants are `constexpr` variables, not macros.**  Settings and other constants live as `constexpr` variables in their module's namespace -- `moka::vga::PRIMITIVE_TASK_STACK_SIZE` in `moka_vga_config.h`, `moka::GPIO_UNUSED` in `moka_tools.h`.  A macro is used only where the preprocessor has to see the value: a switch tested by `#if` (`MOKA_VGA_USE_APLL_AB_COEF`), an attribute wrapper (`MOKA_ALWAYS_INLINE_ATTR`), the ULP instruction macros (which follow the naming of Espressif's `ulp.h`).  Project macros carry the `MOKA_` prefix, followed by the module name when they belong to a module (`MOKA_VGA_`, `MOKA_PS2_`).
 
 Macros that expand to function calls or other non-constant computation: these should be named like functions, and should have parentheses at the end, even if they take no arguments (with the exception of some special macros). Note that usually it is preferable to use an inline function in such cases instead of a macro.
 
 Right
 
 ```c
-#define ESP_VGA_PSRAM_HACK() asm(" nop")
+#define MOKA_VGA_PSRAM_HACK() asm(" nop")
 ```
 
 Wrong
 
 ```c
-#define esp_vga_psram_hack() asm(" nop")
+#define moka_vga_psram_hack() asm(" nop")
 
-#define ESP_VGA_PSRAM_HACK asm(" nop")
+#define MOKA_VGA_PSRAM_HACK asm(" nop")
 ```
 
 `#pragma once` should be used instead of `#define` -- `#ifdef` "header guards".
@@ -1130,23 +1130,23 @@ private:
 
 ## `#include` statements
 
-Every implementation file includes its primary header first: `esp_gfx_rect.cpp` starts with `#include "esp_gfx_rect.h"`. This guarantees that each header's completeness is tested, so each header compiles without requiring any other header to be included first. A module's private header comes next (`esp_vga_utils_p.h`).
+Every implementation file includes its primary header first: `moka_gfx_rect.cpp` starts with `#include "moka_gfx_rect.h"`. This guarantees that each header's completeness is tested, so each header compiles without requiring any other header to be included first. A module's private header comes next (`moka_vga_utils_p.h`).
 
 Then come these groups, separated by one blank line and each sorted (case-sensitive; `.clang-format` sorts within a group but does not move lines between groups):
 
-  1. Other project headers, in quotes: `"esp_tools.h"`, `"esp_gfx_canvas.h"`, and the vendored libraries under `src/3rdparty` (`"utf8.h"`, `"yyjson.h"`).
+  1. Other project headers, in quotes: `"moka_tools.h"`, `"moka_gfx_canvas.h"`, and the vendored libraries under `src/3rdparty` (`"utf8.h"`, `"yyjson.h"`).
   2. C++ standard library headers, in angle brackets: `<cstdint>`, `<memory>`.
   3. ESP-IDF and FreeRTOS headers, in angle brackets: `<driver/gpio.h>`, `<esp_log.h>`, `<freertos/queue.h>`, `<sdkconfig.h>`.
 
 Right
 
 ```cpp
-// esp_ps2_ps2_controller.cpp
-#include "esp_ps2_ps2_controller.h"
+// moka_ps2_ps2_controller.cpp
+#include "moka_ps2_ps2_controller.h"
 
-#include "esp_ps2_keyboard.h"
-#include "esp_ps2_mouse.h"
-#include "esp_tools.h"
+#include "moka_ps2_keyboard.h"
+#include "moka_ps2_mouse.h"
+#include "moka_tools.h"
 
 #include <cassert>
 #include <cstdint>
@@ -1161,12 +1161,12 @@ Right
 Wrong
 
 ```cpp
-// esp_ps2_ps2_controller.cpp
-#include "esp_ps2_keyboard.h" // primary header not first
-#include "esp_ps2_ps2_controller.h"
+// moka_ps2_ps2_controller.cpp
+#include "moka_ps2_keyboard.h" // primary header not first
+#include "moka_ps2_ps2_controller.h"
 #include "esp_log.h" // ESP-IDF header in quotes
 #include <memory>
-#include "esp_tools.h" // groups mixed
+#include "moka_tools.h" // groups mixed
 ```
 
 A file that tests a configuration macro (`CONFIG_*`) includes `<sdkconfig.h>` itself.  Through a transitive include that later disappears, the `#if` would silently read the macro as undefined and take the wrong branch without any diagnostic.
@@ -1275,12 +1275,12 @@ Where the rules in this section extend or override the language-agnostic rules a
 
 A constrained subset of C++ is used. The constraints exist to keep the binary small, the compile times short, and the codebase legible.
 
-**One target, one compiler.**  The firmware is built only by ESP-IDF's GCC for the ESP32 (Xtensa), so there are no compiler or operating-system branches.  What varies is the ESP-IDF configuration: code branches on the `CONFIG_*` macros of `<sdkconfig.h>` (see *`#include` statements*), or on `__has_include` where a header moves between ESP-IDF versions.  GNU attributes go through the ESP-IDF attribute macros (`IRAM_ATTR`, `DRAM_ATTR`, `FORCE_INLINE_ATTR`, ...) or a project wrapper such as `ESP_ALWAYS_INLINE_ATTR` in `src/tools/esp_attributes.h`; `__attribute__` itself is never written bare.  See *Embedded specifics*.
+**One target, one compiler.**  The firmware is built only by ESP-IDF's GCC for the ESP32 (Xtensa), so there are no compiler or operating-system branches.  What varies is the ESP-IDF configuration: code branches on the `CONFIG_*` macros of `<sdkconfig.h>` (see *`#include` statements*), or on `__has_include` where a header moves between ESP-IDF versions.  GNU attributes go through the ESP-IDF attribute macros (`IRAM_ATTR`, `DRAM_ATTR`, `FORCE_INLINE_ATTR`, ...) or a project wrapper such as `MOKA_ALWAYS_INLINE_ATTR` in `src/tools/moka_attributes.h`; `__attribute__` itself is never written bare.  See *Embedded specifics*.
 
 **Forbidden:**
 
   * **Exceptions.** ESP-IDF compiles C++ without exceptions (`CONFIG_COMPILER_CXX_EXCEPTIONS` is off). Errors are returned — see *Error handling*. Rationale: binary size, control-flow opacity, and the cost of unwind tables.
-  * **RTTI** (`dynamic_cast`, `typeid`). Compiled without it (`CONFIG_COMPILER_CXX_RTTI` is off).  Where type identity is genuinely needed, use an explicit discriminator enum, as `esp::gfx::primitive_cmd` does for drawing primitives.
+  * **RTTI** (`dynamic_cast`, `typeid`). Compiled without it (`CONFIG_COMPILER_CXX_RTTI` is off).  Where type identity is genuinely needed, use an explicit discriminator enum, as `moka::gfx::primitive_cmd` does for drawing primitives.
   * **`std::regex`.** Notoriously slow and binary-heavy. Use a small focused matcher where matching matters.
   * **Heavy template metaprogramming.** Concepts and simple templates are encouraged; SFINAE forests and recursive template instantiation chains are not.
   * **Bare `new` / `delete`.** Objects are static, or created with `std::make_unique<T>(...)` / `std::make_shared<T>(...)`.  Memory with ESP-IDF capability flags comes from `heap_caps_malloc` and is owned by a `std::unique_ptr` whose deleter calls `heap_caps_free` — see *Memory* in *Embedded specifics*.
@@ -1295,7 +1295,7 @@ A constrained subset of C++ is used. The constraints exist to keep the binary sm
   * **RAII** for every owned resource: DMA buffers, interrupt handles, FreeRTOS queues and tasks, allocations.
   * `std::array`, `std::span`, `std::string_view`, `std::optional`, `std::variant`; outside interrupt handlers and hot paths also `std::vector`, `std::string` and `std::unordered_map` (see *Memory*).
   * `std::unique_ptr<T>` for sole ownership.
-  * **Standard algorithms instead of home-made helpers**: `std::min`, `std::max`, `std::clamp`, `std::swap`, `std::fill`, `std::copy`.  `std::clamp(value, low, high)` requires `low <= high` and is undefined otherwise.  Where the range can be empty — an empty clipping rectangle, for example — test for that first, or intersect with `std::max` / `std::min` after an explicit "outside" check, as the drawing functions of `esp::gfx` do.
+  * **Standard algorithms instead of home-made helpers**: `std::min`, `std::max`, `std::clamp`, `std::swap`, `std::fill`, `std::copy`.  `std::clamp(value, low, high)` requires `low <= high` and is undefined otherwise.  Where the range can be empty — an empty clipping rectangle, for example — test for that first, or intersect with `std::max` / `std::min` after an explicit "outside" check, as the drawing functions of `moka::gfx` do.
   * **`constexpr`** for compile-time tables and pure functions.
   * **`consteval`** for functions that must run at compile time.
   * **Concepts (C++20)** to constrain templates — replaces SFINAE.
@@ -1315,7 +1315,7 @@ A constrained subset of C++ is used. The constraints exist to keep the binary sm
 Order inside a class declaration: public special members → public methods → public data (only in plain data types) → protected → private methods → private data. Within a section, group related members.
 
 ```cpp
-class scrollback : esp::non_copyable
+class scrollback : moka::non_copyable
 {
 
 public:
@@ -1338,9 +1338,9 @@ private:
 
 Every class with non-trivial resources declares all five special members explicitly — either `= default`, `= delete`, or user-defined.
 
-  * **Value types** (`esp::gfx::point`, `esp::gfx::rgb888`) follow the rule of zero: they declare no destructor, copy or move members and get the implicit ones.  A hand-written one needs a reason in its Doxygen block: `esp::gfx::rect` keeps a user-defined copy constructor because a trivially copyable packed `rect` is returned in registers and unpacked byte by byte at every call.
-  * **Non-copyable / non-movable resources** inherit from `esp::non_copyable` (defined in `src/tools/esp_non_copyable.h`).  The base privately deletes both copy operations and both move operations; deriving from it deletes the 4 special members on the derived class with one short `: esp::non_copyable` instead of four `= delete` lines spread across the class body.  The owning classes — the display controllers, `esp::gfx::bitmap`, `esp::gfx::sprite`, `esp::sound::sound_generator` — are non-copyable.  When a class genuinely needs movable semantics it does *not* inherit `esp::non_copyable` and instead declares `= default` for the move special members directly.
-  * **Classes with only static members** (`esp::ps2::ps2_controller`, `esp::core_usage`) declare `name() = delete;` instead: no object of them exists, so there is nothing to copy.
+  * **Value types** (`moka::gfx::point`, `moka::gfx::rgb888`) follow the rule of zero: they declare no destructor, copy or move members and get the implicit ones.  A hand-written one needs a reason in its Doxygen block: `moka::gfx::rect` keeps a user-defined copy constructor because a trivially copyable packed `rect` is returned in registers and unpacked byte by byte at every call.
+  * **Non-copyable / non-movable resources** inherit from `moka::non_copyable` (defined in `src/tools/moka_non_copyable.h`).  The base privately deletes both copy operations and both move operations; deriving from it deletes the 4 special members on the derived class with one short `: moka::non_copyable` instead of four `= delete` lines spread across the class body.  The owning classes — the display controllers, `moka::gfx::bitmap`, `moka::gfx::sprite`, `moka::sound::sound_generator` — are non-copyable.  When a class genuinely needs movable semantics it does *not* inherit `moka::non_copyable` and instead declares `= default` for the move special members directly.
+  * **Classes with only static members** (`moka::ps2::ps2_controller`, `moka::core_usage`) declare `name() = delete;` instead: no object of them exists, so there is nothing to copy.
   * **Move operations are `noexcept`.** This is mandatory for the class to be usable inside `std::vector` without falling back to slower copies.
 
 ### Methods belong with their data
@@ -1350,7 +1350,7 @@ Every class with non-trivial resources declares all five special members explici
 
 ### Member access
 
-  * Member variables are `private` unless the class is an explicit plain data type (small value types: `esp::gfx::rect`, `esp::gfx::rgb888`).
+  * Member variables are `private` unless the class is an explicit plain data type (small value types: `moka::gfx::rect`, `moka::gfx::rgb888`).
   * Public access goes through methods (`set_count` / `count`, per the existing naming rules).
   * Friend declarations are rare and require a comment explaining why.
 
@@ -1362,37 +1362,37 @@ Every class with non-trivial resources declares all five special members explici
 
 ### `explicit`
 
-Single-argument constructors are `explicit` unless implicit conversion is genuinely the design intent: `esp::gfx::rgb222` converts implicitly from `esp::gfx::rgb888` because the VGA drivers rely on it.
+Single-argument constructors are `explicit` unless implicit conversion is genuinely the design intent: `moka::gfx::rgb222` converts implicitly from `moka::gfx::rgb888` because the VGA drivers rely on it.
 
 ## Error handling
 
 ### Return values, not exceptions
 
-  * **Functions that wrap ESP-IDF calls return `esp_err_t`** — `ESP_OK` or the ESP-IDF error code — and are `[[nodiscard]]`.  `esp::esp_intr_alloc_pinned_to_core()` passes on the results of `esp_ipc_call_blocking()` and `esp_intr_alloc()` that way.
+  * **Functions that wrap ESP-IDF calls return `esp_err_t`** — `ESP_OK` or the ESP-IDF error code — and are `[[nodiscard]]`.  `moka::esp_intr_alloc_pinned_to_core()` passes on the results of `esp_ipc_call_blocking()` and `esp_intr_alloc()` that way.
   * **Fallible operations that return a payload return `std::expected<T, E>`** (C++23, available in ESP-IDF's GNU C++26 mode); `std::unexpected<E>` constructs the error state, callers check via the explicit-bool conversion and read the payload through `operator*`.  `E` is `esp_err_t` where the errors come from ESP-IDF, otherwise a per-module `enum class` defined next to the function.  These functions are `[[nodiscard]]` too.
-  * **A `bool` result** is enough where the caller only needs to know whether it worked: `esp::ps2::keyboard::reset()` answers whether the keyboard passed its self-test.
+  * **A `bool` result** is enough where the caller only needs to know whether it worked: `moka::ps2::keyboard::reset()` answers whether the keyboard passed its self-test.
 
 ### Checking at start-up
 
 Initialisation that the program cannot run without is checked with `ESP_ERROR_CHECK`: on failure it prints the error, the file, the line and the expression, and stops the program.
 
 ```cpp
-ESP_ERROR_CHECK(esp::esp_intr_alloc_pinned_to_core(
+ESP_ERROR_CHECK(moka::esp_intr_alloc_pinned_to_core(
     ETS_I2S1_INTR_SOURCE, ESP_INTR_FLAG_LEVEL1 | ESP_INTR_FLAG_IRAM, isr_handler, this,
-    &_isr_handle, esp::VIDEO_TASKS_CORE));
+    &_isr_handle, moka::VIDEO_TASKS_CORE));
 ```
 
 With assertions disabled (`NDEBUG`, which `CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_DISABLE` sets), `ESP_ERROR_CHECK` only evaluates its argument; an error that must be handled in every build is checked explicitly.  Where the program can go on — a missing SD card, an absent keyboard — the error is logged and handled, not checked.
 
 ### Logging
 
-Diagnostics go to the serial console through `ESP_LOGE` / `ESP_LOGW` / `ESP_LOGI` / `ESP_LOGD` / `ESP_LOGV`, with a `TAG` constant in the `p` namespace of each module or file (`esp::ps2::p::TAG` is `"ps2"`).  Messages are English sentences ending with a period; an ESP-IDF error code is shown with `esp_err_to_name()`:
+Diagnostics go to the serial console through `ESP_LOGE` / `ESP_LOGW` / `ESP_LOGI` / `ESP_LOGD` / `ESP_LOGV`, with a `TAG` constant in the `p` namespace of each module or file (`moka::ps2::p::TAG` is `"ps2"`).  Messages are English sentences ending with a period; an ESP-IDF error code is shown with `esp_err_to_name()`:
 
 ```cpp
-ESP_LOGE(esp::p::TAG, "Failed to mount filesystem: %s.", esp_err_to_name(ret));
+ESP_LOGE(moka::p::TAG, "Failed to mount filesystem: %s.", esp_err_to_name(ret));
 ```
 
-`LOG_LOCAL_LEVEL` is `ESP_LOG_DEBUG` for the whole program (`src/CMakeLists.txt`), so `ESP_LOGD` lines are compiled in; `esp::app` turns them on at run time for its list of tags in builds with assertions.  Interrupt handlers do not log (see *Embedded specifics*).
+`LOG_LOCAL_LEVEL` is `ESP_LOG_DEBUG` for the whole program (`src/CMakeLists.txt`), so `ESP_LOGD` lines are compiled in; `moka::app` turns them on at run time for its list of tags in builds with assertions.  Interrupt handlers do not log (see *Embedded specifics*).
 
 ### `noexcept`
 
@@ -1415,14 +1415,14 @@ bool is_open = false;
 const char *name = nullptr;
 std::size_t count = 0;                          // size_t is fundamental — use =
 std::uint32_t flags = 0;
-esp::gfx::canvas *canvas = nullptr;            // pointers are fundamental — use =
+moka::gfx::canvas *canvas = nullptr;            // pointers are fundamental — use =
 
 std::vector<int> v{1, 2, 3};                    // non-fundamental — use {}
 std::string path{"hello"};
 std::unique_ptr<atlas> a{std::make_unique<atlas>("ship")};
-esp::gfx::rect clip{0, 0, 639, 479};
-esp::p::intr_alloc_args args{.source = source, .flags = flags}; // designated initializers
-esp::vga::p::apll_params params{};             // value-initialise an aggregate — use {}
+moka::gfx::rect clip{0, 0, 639, 479};
+moka::p::intr_alloc_args args{.source = source, .flags = flags}; // designated initializers
+moka::vga::p::apll_params params{};             // value-initialise an aggregate — use {}
 ```
 
 Wrong
@@ -1459,7 +1459,7 @@ public:
     bool is_empty() const;
 };
 
-void render(const scrollback &sb, esp::gfx::rect bounds)
+void render(const scrollback &sb, moka::gfx::rect bounds)
 {
     const std::size_t count = sb.line_count();
     for (std::size_t i = 0; i < count; ++i)
@@ -1540,7 +1540,7 @@ T clamp_in_range(T value, T low, T high)                               // SFINAE
 }
 ```
 
-Concept definitions live in the module that uses them; when several files of a module share them, in an `esp_<module>_concepts.h` header.
+Concept definitions live in the module that uses them; when several files of a module share them, in a `moka_<module>_concepts.h` header.
 
 Avoid:
 
@@ -1552,13 +1552,13 @@ Avoid:
 ## Lambdas
 
   * **Capture explicitly when the lambda outlives the call** — when it is stored, handed to a task, or kept as a callback: `[this]`, `[value]`, and a reference capture only of an object that outlives the lambda.  `[=]` is not used: it captures `this` implicitly, which C++20 deprecates.
-  * **`[&]` is allowed for a lambda that is used before the enclosing function returns** — passed straight to an algorithm or to a template that calls it, as the VGA drivers pass their pixel operations to the drawing templates of `esp::gfx::generic_bitmapped_display_controller` (C++ Core Guidelines F.52).
+  * **`[&]` is allowed for a lambda that is used before the enclosing function returns** — passed straight to an algorithm or to a template that calls it, as the VGA drivers pass their pixel operations to the drawing templates of `moka::gfx::generic_bitmapped_display_controller` (C++ Core Guidelines F.52).
   * **Spell out the parameter list** unless the lambda is a one-line `std::ranges`-style helper.
 
 Right
 
 ```cpp
-const auto corner = [this](int x, int y, esp::gfx::color color)
+const auto corner = [this](int x, int y, moka::gfx::color color)
 {
     _canvas.set_brush_color(color);
     _canvas.fill_rectangle(x - 24, y - 12, x + 23, y + 11);
@@ -1619,12 +1619,12 @@ std::vector<std::string> build_lines()
 
 ## Namespaces
 
-  * **Snake_case namespace names.** `namespace esp::gfx { ... }`.
-  * **C++17 nested-namespace syntax** for multi-level declarations: `namespace esp::gfx { ... }`, not the older nested `namespace esp { namespace gfx { ... } }`.
+  * **Snake_case namespace names.** `namespace moka::gfx { ... }`.
+  * **C++17 nested-namespace syntax** for multi-level declarations: `namespace moka::gfx { ... }`, not the older nested `namespace moka { namespace gfx { ... } }`.
   * **No `using namespace`** at any scope — file, function, or block.
   * **No namespace aliases** (`namespace fs = std::filesystem;` is forbidden; spell out `std::filesystem` at every use site).
   * **No renaming aliases.** A type alias names a new type (`using foo_fn = int (*)(int);` — allowed and preferred over `typedef`, see the language subset); an alias that only shortens an existing name (`using string_view = std::string_view;`) is forbidden — spell out `std::string_view` at every use site.
-  * **No anonymous namespaces, period.**  Everything private to a file — helper functions, mutable data, constants, lookup tables, local structs — goes in the owning namespace's `::p` sub-namespace inside the `.cpp` (`esp::p` for files whose primary namespace is plain `esp`, such as `esp_app.cpp`; `esp::gfx::p`, `esp::vga::p`, `esp::ps2::p`, `esp::sound::p` in the modules), or in the module's `_p.h` when other files of the module need it.  Call sites outside the `p` block use the full `esp::vga::p::helper_name(...)` qualification; sibling blocks of the same `p` namespace may stay unqualified.  Rationale: a qualified name tells the reader AT THE USE SITE that the thing is private and where it lives -- anonymous namespaces hide exactly that, and "private" gets a single greppable home.  One consequence to mind: unlike anonymous-namespace entities, functions, types and non-const data in a `p` namespace have external linkage, so their names must stay unique across the files of that namespace.  `const` and `constexpr` variables keep internal linkage, so every file may have its own `esp::p::TAG`.
+  * **No anonymous namespaces, period.**  Everything private to a file — helper functions, mutable data, constants, lookup tables, local structs — goes in the owning namespace's `::p` sub-namespace inside the `.cpp` (`moka::p` for files whose primary namespace is plain `moka`, such as `moka_app.cpp`; `moka::gfx::p`, `moka::vga::p`, `moka::ps2::p`, `moka::sound::p` in the modules), or in the module's `_p.h` when other files of the module need it.  Call sites outside the `p` block use the full `moka::vga::p::helper_name(...)` qualification; sibling blocks of the same `p` namespace may stay unqualified.  Rationale: a qualified name tells the reader AT THE USE SITE that the thing is private and where it lives -- anonymous namespaces hide exactly that, and "private" gets a single greppable home.  One consequence to mind: unlike anonymous-namespace entities, functions, types and non-const data in a `p` namespace have external linkage, so their names must stay unique across the files of that namespace.  `const` and `constexpr` variables keep internal linkage, so every file may have its own `moka::p::TAG`.
 
 `using` *declarations* (bringing a name into scope, `using std::swap;`) are allowed only in one tightly-scoped case: **inheriting constructors** in a derived class (`using base::base;`). Type-alias declarations follow the rule above.
 
@@ -1632,7 +1632,7 @@ std::vector<std::string> build_lines()
 
   * **`clang-format`.**  `.clang-format` at the repository root codifies brace placement, indentation, spacing, pointer alignment, line wrapping and include sorting; `.clang-format-ignore` leaves out the vendored libraries (`src/3rdparty`), the generated font tables and the build directory.  Every changed file is formatted with it.
   * **Build.**  `./build.sh` builds with ESP-IDF's warning flags, which treat warnings as errors; the build stays free of warnings.  `idf.py reconfigure` is needed after adding or removing source files, because the source lists are collected when CMake configures the project.  `build/compile_commands.json` serves IDEs.
-  * **Doxygen.**  `doc/Doxyfile` builds the documentation (`make -C doc`); a change adds no Doxygen warnings.  Attribute macros that stand between a declaration and its name are listed in `PREDEFINED` (`IRAM_ATTR=`, `ESP_ALWAYS_INLINE_ATTR=`, ...), otherwise Doxygen cannot match declarations with their definitions.
+  * **Doxygen.**  `doc/Doxyfile` builds the documentation (`make -C doc`); a change adds no Doxygen warnings.  Attribute macros that stand between a declaration and its name are listed in `PREDEFINED` (`IRAM_ATTR=`, `MOKA_ALWAYS_INLINE_ATTR=`, ...), otherwise Doxygen cannot match declarations with their definitions.
   * **`clang-tidy`** is not part of the build: the host's clang cannot compile for the Xtensa toolchain directly.
 
 
@@ -1645,14 +1645,14 @@ The firmware runs on an ESP32 under ESP-IDF: two cores, about 300 KB of heap, sm
   * **Static first.**  Long-lived objects — drivers, the application, buffers that live as long as the program — are static, or are allocated once at start-up.  Allocating and freeing while the program runs fragments the heap, and the VGA frame buffer needs large contiguous blocks.
   * **Capability memory through `heap_caps_malloc`.**  Buffers that need ESP-IDF memory capabilities — DMA-capable, internal, 32-bit accessible, PSRAM — come from `heap_caps_malloc` with the matching `MALLOC_CAP_*` flags and are released with `heap_caps_free`.  The pointer is owned by a `std::unique_ptr` whose deleter calls `heap_caps_free`; it is never kept bare.
   * **No allocation in interrupt handlers, per-frame or per-key code.**  These paths use fixed-size buffers sized by named constants.  `std::string`, `std::vector` and other allocating containers are used only outside them, with capacity reserved up front where the size is known.
-  * **`alloca` is forbidden**, like variable-length arrays, and large local arrays are avoided: task stacks are small (the VGA primitive task has 1200 bytes, `esp::vga::PRIMITIVE_TASK_STACK_SIZE`) and an overflow corrupts memory silently.
+  * **`alloca` is forbidden**, like variable-length arrays, and large local arrays are avoided: task stacks are small (the VGA primitive task has 1200 bytes, `moka::vga::PRIMITIVE_TASK_STACK_SIZE`) and an overflow corrupts memory silently.
 
 ## Interrupt handlers and timing-critical code
 
-  * **ESP-IDF attribute macros and optimisation pragmas are allowed where the code needs them**: `IRAM_ATTR`, `DRAM_ATTR`, `FORCE_INLINE_ATTR`, `NOINLINE_ATTR`, `WORD_ALIGNED_ATTR` and the like, and a per-file `#pragma GCC optimize` for drivers whose speed matters even in a debug build.  `__attribute__` itself is never written bare: an attribute ESP-IDF has no macro for gets one in a project header.  `FORCE_INLINE_ATTR` contains `static` and suits free functions only; methods use `ESP_ALWAYS_INLINE_ATTR` from `src/tools/esp_attributes.h`.
+  * **ESP-IDF attribute macros and optimisation pragmas are allowed where the code needs them**: `IRAM_ATTR`, `DRAM_ATTR`, `FORCE_INLINE_ATTR`, `NOINLINE_ATTR`, `WORD_ALIGNED_ATTR` and the like, and a per-file `#pragma GCC optimize` for drivers whose speed matters even in a debug build.  `__attribute__` itself is never written bare: an attribute ESP-IDF has no macro for gets one in a project header.  `FORCE_INLINE_ATTR` contains `static` and suits free functions only; methods use `MOKA_ALWAYS_INLINE_ATTR` from `src/tools/moka_attributes.h`.
   * **Everything an interrupt handler calls is in IRAM or force-inlined.**  A function in flash crashes the handler whenever the flash cache is disabled — during a flash write, for example.  Moving such a function out of a header into a `.cpp` file therefore needs `IRAM_ATTR` on it, and splitting a file must keep every function under the same optimisation pragma it had.
-  * **`#pragma GCC optimize` applies only to functions defined after it.**  Inline functions from headers included above the pragma keep the file's command-line level, and GCC does not inline a function with different optimisation options into the faster code.  Helpers that the hot code must inline are therefore `FORCE_INLINE_ATTR` or `ESP_ALWAYS_INLINE_ATTR`.
-  * **The drivers derived from FabGL build with `-Os` even in a debug build**, so that the interrupt handlers keep up; their files are listed in `esp_size_optimized_sources` in `src/CMakeLists.txt`, and a new file of these modules (or of their helpers in `src/tools`) goes on the list.
+  * **`#pragma GCC optimize` applies only to functions defined after it.**  Inline functions from headers included above the pragma keep the file's command-line level, and GCC does not inline a function with different optimisation options into the faster code.  Helpers that the hot code must inline are therefore `FORCE_INLINE_ATTR` or `MOKA_ALWAYS_INLINE_ATTR`.
+  * **The drivers derived from FabGL build with `-Os` even in a debug build**, so that the interrupt handlers keep up; their files are listed in `moka_size_optimized_sources` in `src/CMakeLists.txt`, and a new file of these modules (or of their helpers in `src/tools`) goes on the list.
   * **Data an interrupt handler reads while the flash cache may be disabled is in RAM**: `DRAM_ATTR` on constants, which the compiler would otherwise place in flash.
   * **No logging, allocation or blocking calls in interrupt handlers.**  `ESP_LOGx`, `printf`, `malloc`, `new`, mutexes and FreeRTOS calls without the `FromISR` suffix are not used there; `ESP_DRAM_LOGx` serves rare diagnostics.
   * **Data shared with interrupt handlers is `volatile` or `std::atomic`**, and updates of several related fields happen inside `portENTER_CRITICAL` / `portEXIT_CRITICAL` (the `_ISR` variants in the handlers themselves).

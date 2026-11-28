@@ -32,7 +32,7 @@ TEXT_BG_GRAY="[47m"
 
 TEXT_NORM="[0m" # Возврат к обычному тексту
 
-TT_MSG_PREFIX="$TEXT_BG_GREEN$TEXT_FG_YELLOW esp> $TEXT_NORM"
+TT_MSG_PREFIX="$TEXT_BG_GREEN$TEXT_FG_YELLOW moka> $TEXT_NORM"
 
 _banner()
 {

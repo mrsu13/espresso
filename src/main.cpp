@@ -4,11 +4,11 @@
  */
 
 /**
- * @namespace esp
- * @brief Классы и функции прошивки Espresso.
+ * @namespace moka
+ * @brief Классы и функции прошивки Moka.
  */
 
-#include "esp_app.h"
+#include "moka_app.h"
 
 
 /**
@@ -22,6 +22,6 @@ extern "C" void app_main()
     // Приложение размещается в статической памяти, а не на стеке главной
     // задачи: один видеоконтроллер занимает около килобайта, а весь этот
     // стек — 3,5 КБ. exec() не возвращает управление.
-    static esp::app app;
+    static moka::app app;
     app.exec();
 }

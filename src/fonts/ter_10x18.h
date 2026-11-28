@@ -3,7 +3,7 @@
 // Сгенерировано сценарием ttf2font.py из шрифта консоли Linux Uni2-Terminus18x10.psf.gz;
 // не редактировать. Команда: python3 ttf2font.py --psf /usr/share/consolefonts/Uni2-Terminus18x10.psf.gz --name ter_10x18
 
-// Растровый шрифт для esp::gfx::font: знакоместо
+// Растровый шрифт для moka::gfx::font: знакоместо
 // 10 × 18 точек, число знаков Unicode — 819. Строка
 // точек занимает целое число байтов (2), старший бит — левая точка.
 
