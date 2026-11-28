@@ -10,9 +10,9 @@
 
 #include "moka_shell_history_file.h"
 
+#include "moka_log.h"
 #include "moka_vt_config.h"
 
-#include <esp_log.h>
 
 #include <cerrno>
 #include <cstdio>
@@ -35,6 +35,15 @@
  * предупреждает об этом, и дальше история тоже живёт только в памяти.
  * Карту, вставленную после запуска, программа не видит до перезапуска.
  */
+
+
+namespace
+{
+
+/** @brief Метка журнала файла: её берут макросы MOKA_LOGE … MOKA_LOGV (moka_log.h). */
+constexpr const char *MOKA_LOG_TAG = "shell";
+
+}
 
 
 namespace moka::shell::p
@@ -66,8 +75,6 @@ const char *const HISTORY_FILE_NAME = "history.ff";
 /** @brief Размер файла, при котором load() его переписывает: вдвое больше истории строк, байты. */
 constexpr long HISTORY_FILE_COMPACT_SIZE = 2L * moka::vt::HISTORY_BYTES;
 
-/** @brief Тег журнала модуля. */
-const char *const TAG = "shell";
 
 }
 
@@ -129,7 +136,7 @@ void moka::shell::history_file::load(moka::vt::line_history &history)
             ++count;
     }
     file.close();
-    ESP_LOGD(moka::shell::p::TAG, "History: %d lines from %s.", count, _path.data());
+    MOKA_LOGD("History: %d lines from %s.", count, _path.data());
 
     if (size > moka::shell::p::HISTORY_FILE_COMPACT_SIZE)
         rewrite(history);
@@ -174,7 +181,7 @@ void moka::shell::history_file::rewrite(const moka::vt::line_history &history)
     if (!file.close() || !is_written)
         fail("rewrite");
     else
-        ESP_LOGD(moka::shell::p::TAG, "History file %s rewritten.", _path.data());
+        MOKA_LOGD("History file %s rewritten.", _path.data());
 }
 
 /**
@@ -183,8 +190,8 @@ void moka::shell::history_file::rewrite(const moka::vt::line_history &history)
  */
 void moka::shell::history_file::fail(const char *action)
 {
-    ESP_LOGW(moka::shell::p::TAG, "Cannot %s %s: %s. The history is kept in memory only.", action,
-             _path.data(), std::strerror(errno));
+    MOKA_LOGW("Cannot %s %s: %s. The history is kept in memory only.", action, _path.data(),
+              std::strerror(errno));
     _is_writable = false;
 }
 

@@ -11,6 +11,7 @@
 #include "moka_vt_terminal.h"
 
 #include "moka_core_usage.h"
+#include "moka_log.h"
 #include "moka_ps2_keyboard.h"
 #include "moka_ps2_keyboard_layouts.h"
 #include "moka_ps2_mouse.h"
@@ -67,6 +68,15 @@
  */
 
 
+namespace
+{
+
+/** @brief Метка журнала файла: её берут макросы MOKA_LOGE … MOKA_LOGV (moka_log.h). */
+constexpr const char *MOKA_LOG_TAG = "vt";
+
+}
+
+
 namespace moka::vt::p
 {
 
@@ -93,8 +103,6 @@ constexpr uart_port_t UART_PORT = UART_NUM_0;
 /** @brief Терминал, через который идёт журнал ESP-IDF; @c nullptr — журнал идёт мимо. */
 moka::vt::terminal *log_terminal = nullptr;
 
-/** @brief Тег журнала модуля. */
-const char *const TAG = "vt";
 
 }
 
@@ -447,14 +455,14 @@ void moka::vt::terminal::check_devices()
         const bool is_found = keyboard->reset();
         // Сброс ставит раскладку US; здесь она та же, но задаётся явно.
         keyboard->set_layout(&moka::ps2::US_LAYOUT);
-        ESP_LOGI(moka::vt::p::TAG, "Keyboard %s.", is_found ? "found" : "not found");
+        MOKA_LOGI("Keyboard %s.", is_found ? "found" : "not found");
     }
 
     moka::ps2::mouse *const mouse = moka::ps2::ps2_controller::mouse();
     if (mouse && !mouse->is_mouse_available())
     {
         const bool is_found = mouse->reset();
-        ESP_LOGI(moka::vt::p::TAG, "Mouse %s.", is_found ? "found" : "not found");
+        MOKA_LOGI("Mouse %s.", is_found ? "found" : "not found");
     }
 }
 
@@ -679,8 +687,8 @@ void moka::vt::terminal::start_display(int mode)
     _display.set_mode(mode, _heap_reserve);
     if (_display.rows() < 1 && mode != moka::vt::DEFAULT_MODE)
     {
-        ESP_LOGW(moka::vt::p::TAG, "Not enough memory for video mode %d; mode %d instead.", mode,
-                 moka::vt::DEFAULT_MODE);
+        MOKA_LOGW("Not enough memory for video mode %d; mode %d instead.", mode,
+                  moka::vt::DEFAULT_MODE);
         _parser.reset();
         _screen.reset();
         mode = moka::vt::DEFAULT_MODE;

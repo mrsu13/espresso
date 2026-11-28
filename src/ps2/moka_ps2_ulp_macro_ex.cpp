@@ -29,9 +29,10 @@
 
 #include "moka_ps2_ulp_macro_ex.h"
 
+#include "moka_log.h"
+
 #include <esp_attr.h>
 #include <esp_err.h>
-#include <esp_log.h>
 #include <sdkconfig.h>
 #include <soc/rtc_cntl_reg.h>
 #include <soc/sens_reg.h>
@@ -55,8 +56,14 @@ namespace moka::ps2
  */
 #define CONFIG_ULP_COPROC_RESERVE_MEM 2048
 
-/** @brief Тег журнала загрузчика. */
-static const char *TAG = "ulp";
+namespace
+{
+
+/** @brief Метка журнала файла: её берут макросы MOKA_LOGE … MOKA_LOGV (moka_log.h). */
+constexpr const char *MOKA_LOG_TAG = "ulp";
+
+}
+
 
 /** @brief Запись о метке или переходе (relocation) в программе ULP. */
 typedef struct
@@ -192,13 +199,13 @@ static esp_err_t do_single_reloc(ulp_insn_t *program, uint32_t load_addr, reloc_
         case SUB_OPCODE_B:
         {
             int32_t offset = ((int32_t)label_info.addr) - ((int32_t)branch_info.addr);
-            ESP_LOGD(TAG, "branch offset %d", (int)offset);
+            MOKA_LOGD("branch offset %d", (int)offset);
             uint32_t abs_offset = abs(offset);
             uint32_t sign = (offset >= 0) ? 0 : 1;
             if (abs_offset > 127)
             {
-                ESP_LOGE(TAG, "target out of range: branch from %x to %x", branch_info.addr,
-                         label_info.addr);
+                MOKA_LOGE("target out of range: branch from %x to %x", branch_info.addr,
+                          label_info.addr);
                 return ESP_ERR_ULP_BRANCH_OUT_OF_RANGE;
             }
             insn->b.offset = abs_offset;
@@ -251,12 +258,12 @@ esp_err_t ulp_process_macros_and_load_ex(std::uint32_t load_addr, const ulp_insn
     const size_t ulp_mem_end = CONFIG_ULP_COPROC_RESERVE_MEM / sizeof(ulp_insn_t);
     if (load_addr > ulp_mem_end)
     {
-        ESP_LOGE(TAG, "invalid load address %x, max is %x", load_addr, ulp_mem_end);
+        MOKA_LOGE("invalid load address %x, max is %x", load_addr, ulp_mem_end);
         return ESP_ERR_ULP_INVALID_LOAD_ADDR;
     }
     if (real_program_size + load_addr > ulp_mem_end)
     {
-        ESP_LOGE(TAG, "program too big: %d words, max is %d words", real_program_size, ulp_mem_end);
+        MOKA_LOGE("program too big: %d words, max is %d words", real_program_size, ulp_mem_end);
         return ESP_ERR_ULP_SIZE_TOO_BIG;
     }
     // If no macros found, copy the program and return.
@@ -325,7 +332,7 @@ esp_err_t ulp_process_macros_and_load_ex(std::uint32_t load_addr, const ulp_insn
             {
                 if (cur_reloc->label == label_info.label)
                 {
-                    ESP_LOGE(TAG, "duplicate label definition: %d", label_info.label);
+                    MOKA_LOGE("duplicate label definition: %d", label_info.label);
                     free(reloc_info);
                     return ESP_ERR_ULP_DUPLICATE_LABEL;
                 }
@@ -333,7 +340,7 @@ esp_err_t ulp_process_macros_and_load_ex(std::uint32_t load_addr, const ulp_insn
             }
             if (cur_reloc->label != label_info.label)
             {
-                ESP_LOGE(TAG, "branch to an inexistent label: %d", cur_reloc->label);
+                MOKA_LOGE("branch to an inexistent label: %d", cur_reloc->label);
                 free(reloc_info);
                 return ESP_ERR_ULP_UNDEFINED_LABEL;
             }

@@ -15,6 +15,7 @@
 
 #include "moka_ps2_ps2_controller.h"
 
+#include "moka_log.h"
 #include "moka_ps2_keyboard.h"
 #include "moka_ps2_mouse.h"
 #include "moka_ps2_ulp_macro_ex.h"
@@ -23,7 +24,6 @@
 
 #include <driver/rtc_io.h>
 #include <esp_err.h>
-#include <esp_log.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 #include <freertos/semphr.h>
@@ -383,11 +383,18 @@
 //      смены CLK.
 // STAGE — счётчик разрядов при приёме и передаче.
 
+namespace
+{
+
+/** @brief Метка журнала файла: её берут макросы MOKA_LOGE … MOKA_LOGV (moka_log.h). */
+constexpr const char *MOKA_LOG_TAG = "ps2";
+
+}
+
+
 namespace moka::ps2::p
 {
 
-/** @brief Тег журнала модуля. */
-constexpr const char *TAG = "ps2";
 
 /**
  * @brief Программа сопроцессора ULP; команды работы с выводами в ней — заглушки.
@@ -1029,7 +1036,7 @@ void moka::ps2::ps2_controller::begin(gpio_num_t port_0_clk_gpio, gpio_num_t por
             if (!rtc_gpio_is_valid_gpio(port_0_clk_gpio)
                 || !rtc_gpio_is_valid_gpio(port_0_dat_gpio))
             {
-                ESP_LOGE(moka::ps2::p::TAG, "Invalid PS/2 port 0 pins.");
+                MOKA_LOGE("Invalid PS/2 port 0 pins.");
                 _port_enabled[0] = false;
             }
             else
@@ -1044,7 +1051,7 @@ void moka::ps2::ps2_controller::begin(gpio_num_t port_0_clk_gpio, gpio_num_t por
             if (!rtc_gpio_is_valid_gpio(port_1_clk_gpio)
                 || !rtc_gpio_is_valid_gpio(port_1_dat_gpio))
             {
-                ESP_LOGE(moka::ps2::p::TAG, "Invalid PS/2 port 1 pins.");
+                MOKA_LOGE("Invalid PS/2 port 1 pins.");
                 _port_enabled[1] = false;
             }
             else

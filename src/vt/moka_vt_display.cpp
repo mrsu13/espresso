@@ -11,11 +11,11 @@
 #include "moka_vt_display.h"
 
 #include "moka_gfx_color.h"
+#include "moka_log.h"
 #include "moka_vga_modelines.h"
 #include "moka_vt_config.h"
 #include "ter_10x18.h"
 
-#include <esp_log.h>
 
 #include <algorithm>
 #include <array>
@@ -39,6 +39,15 @@
  * 64 × 26 знакомест, а под последней строкой остаются 12 неиспользуемых
  * точек.
  */
+
+
+namespace
+{
+
+/** @brief Метка журнала файла: её берут макросы MOKA_LOGE … MOKA_LOGV (moka_log.h). */
+constexpr const char *MOKA_LOG_TAG = "vt";
+
+}
 
 
 namespace moka::vt::p
@@ -131,8 +140,6 @@ constexpr std::array<moka::gfx::rgb888, 2> PALETTE_2{
     moka::gfx::rgb888(0xAA, 0xAA, 0xAA),
 };
 
-/** @brief Тег журнала модуля. */
-const char *const TAG = "vt";
 
 /**
  * @brief Возвращает палитру видеоконтроллера.
@@ -230,8 +237,8 @@ void moka::vt::display::set_mode(int mode, std::size_t heap_reserve)
     _canvas->set_brush_color(moka::gfx::color::black);
     _canvas->clear();
 
-    ESP_LOGD(moka::vt::p::TAG, "VGA %s: %dx%d, %d colours.", video_mode.label, _canvas->width(),
-             _canvas->height(), _base->colors_count());
+    MOKA_LOGD("VGA %s: %dx%d, %d colours.", video_mode.label, _canvas->width(), _canvas->height(),
+              _base->colors_count());
 }
 
 /**

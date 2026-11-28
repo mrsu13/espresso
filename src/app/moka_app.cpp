@@ -11,6 +11,7 @@
 #include "moka_app.h"
 
 #include "moka_esp32.h"
+#include "moka_log.h"
 
 // ff.h есть и у FatFs из ESP-IDF, поэтому главный заголовок ff — по пути
 // от src/3rdparty.
@@ -48,11 +49,18 @@
  */
 
 
+namespace
+{
+
+/** @brief Метка журнала файла: её берут макросы MOKA_LOGE … MOKA_LOGV (moka_log.h). */
+constexpr const char *MOKA_LOG_TAG = "app";
+
+}
+
+
 namespace moka::p
 {
 
-/** @brief Тег журнала модуля. */
-const char *const TAG = "app";
 
 /**
  * @brief Модули, отладочные сообщения которых выводятся в сборках
@@ -109,7 +117,7 @@ moka::app::app()
     // терминала: без карты ESP-IDF сообщает в журнал об ошибках, а до
     // запуска терминала журнал идёт только в UART0, мимо экрана.
     if (!_sd_card.mount())
-        ESP_LOGW(moka::p::TAG, "No SD card.");
+        MOKA_LOGW("No SD card.");
 
     _terminal.begin();
     hello();
@@ -125,8 +133,8 @@ moka::app::app()
         esp_log_level_set(tag, ESP_LOG_DEBUG);
 #endif
 
-    ESP_LOGD(moka::p::TAG, "Pins: button K1 GPIO%d.", static_cast<int>(moka::p::BUTTON_GPIO));
-    ESP_LOGD(moka::p::TAG, "Application initialized.");
+    MOKA_LOGD("Pins: button K1 GPIO%d.", static_cast<int>(moka::p::BUTTON_GPIO));
+    MOKA_LOGD("Application initialized.");
     _shell.start();
 }
 
@@ -137,7 +145,7 @@ moka::app::app()
  */
 moka::app::~app()
 {
-    ESP_LOGD(moka::p::TAG, "Application finished.");
+    MOKA_LOGD("Application finished.");
 }
 
 /**
@@ -317,7 +325,7 @@ void moka::app::hello()
                   mac[3], mac[4], mac[5], esp_get_idf_version(), ff_version());
     _terminal.write(text.data());
 
-    ESP_LOGD(moka::p::TAG, "Package %s, features 0x%08" PRIx32 ", largest free block %zu bytes.",
-             moka::chip_package_name(package), info.features,
-             heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+    MOKA_LOGD("Package %s, features 0x%08" PRIx32 ", largest free block %zu bytes.",
+              moka::chip_package_name(package), info.features,
+              heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
 }

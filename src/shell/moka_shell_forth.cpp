@@ -12,6 +12,7 @@
 
 #include "moka_board_test.h"
 #include "moka_core_usage.h"
+#include "moka_log.h"
 #include "moka_shell_terminal_words.h"
 #include "moka_vt_controls.h"
 #include "moka_vt_display.h"
@@ -19,7 +20,6 @@
 #include "moka_vt_utf8.h"
 
 #include <esp_heap_caps.h>
-#include <esp_log.h>
 #include <esp_timer.h>
 #include <sys/stat.h>
 
@@ -75,6 +75,15 @@
  * Словарь, сохранённый словом @c save, — файл @c moka.ff на SD-карте —
  * оболочка загружает при запуске (раздел 7.7).
  */
+
+
+namespace
+{
+
+/** @brief Метка журнала файла: её берут макросы MOKA_LOGE … MOKA_LOGV (moka_log.h). */
+constexpr const char *MOKA_LOG_TAG = "shell";
+
+}
 
 
 namespace moka::shell::p
@@ -159,9 +168,6 @@ constexpr std::string_view NEW_WORDS_FILE = "moka.new";
 /** @brief Прежний файл словаря: им становится @c WORDS_FILE, когда @c save записал новый. */
 constexpr std::string_view OLD_WORDS_FILE = "moka.bak";
 
-
-/** @brief Тег журнала модуля. */
-const char *const TAG = "shell";
 
 /**
  * @brief Возвращает сообщение о прерывании.
@@ -814,9 +820,9 @@ bool moka::shell::forth::create_engine()
     if (!_ff)
         return false;
     if (moka::shell::terminal_words::register_words(_ff.get()) != FF_OK)
-        ESP_LOGW(moka::shell::p::TAG, "Shell words not registered: %s.", ff_strerror(_ff.get()));
-    ESP_LOGD(moka::shell::p::TAG, "Forth engine created; free memory %zu kB.",
-             heap_caps_get_free_size(MALLOC_CAP_8BIT) / 1024);
+        MOKA_LOGW("Shell words not registered: %s.", ff_strerror(_ff.get()));
+    MOKA_LOGD("Forth engine created; free memory %zu kB.",
+              heap_caps_get_free_size(MALLOC_CAP_8BIT) / 1024);
     return true;
 }
 

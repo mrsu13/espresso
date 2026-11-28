@@ -1389,13 +1389,21 @@ With assertions disabled (`NDEBUG`, which `CONFIG_COMPILER_OPTIMIZATION_ASSERTIO
 
 ### Logging
 
-Diagnostics go to the serial console through `ESP_LOGE` / `ESP_LOGW` / `ESP_LOGI` / `ESP_LOGD` / `ESP_LOGV`, with a `TAG` constant in the `p` namespace of each module or file (`moka::ps2::p::TAG` is `"ps2"`).  Messages are English sentences ending with a period; an ESP-IDF error code is shown with `esp_err_to_name()`:
+Diagnostics go to the serial console and the terminal through `MOKA_LOGE` / `MOKA_LOGW` / `MOKA_LOGI` / `MOKA_LOGD` / `MOKA_LOGV` from `src/tools/moka_log.h`.  They call `ESP_LOGE` … `ESP_LOGV` with the tag of the file: each `.cpp` that logs defines `MOKA_LOG_TAG` in an anonymous namespace (`"ps2"` in the PS/2 controller, `"vt"` in the terminal's files), the one thing that goes in one (see *Namespaces*).  The macros are for `.cpp` files only: an inline function in a header would log with the tag of whichever file included it.  Messages are English sentences ending with a period; an ESP-IDF error code is shown with `esp_err_to_name()`:
 
 ```cpp
-ESP_LOGE(moka::p::TAG, "Failed to mount filesystem: %s.", esp_err_to_name(ret));
+namespace
+{
+
+/** @brief Метка журнала файла: её берут макросы MOKA_LOGE … MOKA_LOGV (moka_log.h). */
+constexpr const char *MOKA_LOG_TAG = "sdcard";
+
+}
+
+MOKA_LOGE("Failed to mount filesystem: %s.", esp_err_to_name(ret));
 ```
 
-`LOG_LOCAL_LEVEL` is `ESP_LOG_DEBUG` for the whole program (`src/CMakeLists.txt`), so `ESP_LOGD` lines are compiled in; `moka::app` turns them on at run time for its list of tags in builds with assertions.  Interrupt handlers do not log (see *Embedded specifics*).
+`LOG_LOCAL_LEVEL` is `ESP_LOG_DEBUG` for the whole program (`src/CMakeLists.txt`), so `MOKA_LOGD` lines are compiled in; `moka::app` turns them on at run time for its list of tags in builds with assertions, so a tag there must match the files' `MOKA_LOG_TAG`.  Interrupt handlers do not log (see *Embedded specifics*).
 
 ### `noexcept`
 
@@ -1659,7 +1667,7 @@ std::vector<std::string> build_lines()
   * **No `using namespace`** at any scope — file, function, or block.
   * **No namespace aliases** (`namespace fs = std::filesystem;` is forbidden; spell out `std::filesystem` at every use site).
   * **No renaming aliases.** A type alias names a new type (`using foo_fn = int (*)(int);` — allowed and preferred over `typedef`, see the language subset); an alias that only shortens an existing name (`using string_view = std::string_view;`) is forbidden — spell out `std::string_view` at every use site.
-  * **No anonymous namespaces, period.**  Everything private to a file — helper functions, mutable data, constants, lookup tables, local structs — goes in the owning namespace's `::p` sub-namespace inside the `.cpp` (`moka::p` for files whose primary namespace is plain `moka`, such as `moka_app.cpp`; `moka::gfx::p`, `moka::vga::p`, `moka::ps2::p`, `moka::sound::p` in the modules), or in the module's `_p.h` when other files of the module need it.  Call sites outside the `p` block use the full `moka::vga::p::helper_name(...)` qualification; sibling blocks of the same `p` namespace may stay unqualified.  Rationale: a qualified name tells the reader AT THE USE SITE that the thing is private and where it lives -- anonymous namespaces hide exactly that, and "private" gets a single greppable home.  One consequence to mind: unlike anonymous-namespace entities, functions, types and non-const data in a `p` namespace have external linkage, so their names must stay unique across the files of that namespace.  `const` and `constexpr` variables keep internal linkage, so every file may have its own `moka::p::TAG`.
+  * **No anonymous namespaces, but for the log tag.**  Everything private to a file — helper functions, mutable data, constants, lookup tables, local structs — goes in the owning namespace's `::p` sub-namespace inside the `.cpp` (`moka::p` for files whose primary namespace is plain `moka`, such as `moka_app.cpp`; `moka::gfx::p`, `moka::vga::p`, `moka::ps2::p`, `moka::sound::p` in the modules), or in the module's `_p.h` when other files of the module need it.  Call sites outside the `p` block use the full `moka::vga::p::helper_name(...)` qualification; sibling blocks of the same `p` namespace may stay unqualified.  Rationale: a qualified name tells the reader AT THE USE SITE that the thing is private and where it lives -- anonymous namespaces hide exactly that, and "private" gets a single greppable home.  One consequence to mind: unlike anonymous-namespace entities, functions, types and non-const data in a `p` namespace have external linkage, so their names must stay unique across the files of that namespace.  `const` and `constexpr` variables keep internal linkage.  The one exception is `MOKA_LOG_TAG` (see *Logging*): the logging macros name it unqualified, in whatever namespace they are called, and only an anonymous namespace makes one name every file's own.
 
 `using` *declarations* (bringing a name into scope, `using std::swap;`) are allowed only in one tightly-scoped case: **inheriting constructors** in a derived class (`using base::base;`). Type-alias declarations follow the rule above.
 
@@ -1689,5 +1697,5 @@ The firmware runs on an ESP32 under ESP-IDF: two cores, about 300 KB of heap, sm
   * **`#pragma GCC optimize` applies only to functions defined after it.**  Inline functions from headers included above the pragma keep the file's command-line level, and GCC does not inline a function with different optimisation options into the faster code.  Helpers that the hot code must inline are therefore `FORCE_INLINE_ATTR` or `MOKA_ALWAYS_INLINE_ATTR`.
   * **The drivers derived from FabGL build with `-Os` even in a debug build**, so that the interrupt handlers keep up; their files are listed in `moka_size_optimized_sources` in `src/CMakeLists.txt`, and a new file of these modules (or of their helpers in `src/tools`) goes on the list.
   * **Data an interrupt handler reads while the flash cache may be disabled is in RAM**: `DRAM_ATTR` on constants, which the compiler would otherwise place in flash.
-  * **No logging, allocation or blocking calls in interrupt handlers.**  `ESP_LOGx`, `printf`, `malloc`, `new`, mutexes and FreeRTOS calls without the `FromISR` suffix are not used there; `ESP_DRAM_LOGx` serves rare diagnostics.
+  * **No logging, allocation or blocking calls in interrupt handlers.**  `MOKA_LOGx` (and the `ESP_LOGx` under them), `printf`, `malloc`, `new`, mutexes and FreeRTOS calls without the `FromISR` suffix are not used there; `ESP_DRAM_LOGx` serves rare diagnostics.
   * **Data shared with interrupt handlers is `volatile` or `std::atomic`**, and updates of several related fields happen inside `portENTER_CRITICAL` / `portEXIT_CRITICAL` (the `_ISR` variants in the handlers themselves).

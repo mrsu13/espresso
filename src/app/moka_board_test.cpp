@@ -14,6 +14,7 @@
 #include "moka_gfx_color.h"
 #include "moka_gfx_cursor_name.h"
 #include "moka_gfx_rect.h"
+#include "moka_log.h"
 #include "moka_ps2_keyboard.h"
 #include "moka_ps2_keyboard_layouts.h"
 #include "moka_ps2_mouse.h"
@@ -27,7 +28,6 @@
 #include "ter_10x18.h"
 
 #include <esp_heap_caps.h>
-#include <esp_log.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
@@ -78,11 +78,18 @@
  */
 
 
+namespace
+{
+
+/** @brief Метка журнала файла: её берут макросы MOKA_LOGE … MOKA_LOGV (moka_log.h). */
+constexpr const char *MOKA_LOG_TAG = "test";
+
+}
+
+
 namespace moka::p
 {
 
-/** @brief Тег журнала модуля. */
-const char *const TAG = "test";
 
 /** @brief Видеоконтроллер, которым выводится видеорежим проверки. */
 enum class vga_driver
@@ -314,8 +321,8 @@ moka::board_test::board_test(moka::sound::sound_generator &sound, std::size_t he
     }
     _keyboard_found = moka::ps2::ps2_controller::keyboard()->is_keyboard_available();
     _mouse_found = moka::ps2::ps2_controller::mouse()->is_mouse_available();
-    ESP_LOGI(moka::p::TAG, "Keyboard %s, mouse %s.", _keyboard_found ? "found" : "not found",
-             _mouse_found ? "found" : "not found");
+    MOKA_LOGI("Keyboard %s, mouse %s.", _keyboard_found ? "found" : "not found",
+              _mouse_found ? "found" : "not found");
 
     // Видеорежим — после PS/2: set_video_mode() отдаёт мышь новому
     // видеоконтроллеру.
@@ -327,9 +334,9 @@ moka::board_test::board_test(moka::sound::sound_generator &sound, std::size_t he
     vTaskDelay(pdMS_TO_TICKS(150));
     play(moka::p::NOTES[7], 200);
 
-    ESP_LOGI(moka::p::TAG, "Free memory %zu kB, largest block %zu kB.",
-             heap_caps_get_free_size(MALLOC_CAP_8BIT) / 1024,
-             heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) / 1024);
+    MOKA_LOGI("Free memory %zu kB, largest block %zu kB.",
+              heap_caps_get_free_size(MALLOC_CAP_8BIT) / 1024,
+              heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) / 1024);
 }
 
 /**
@@ -523,8 +530,8 @@ void moka::board_test::set_video_mode(int index)
 
     attach_mouse();
 
-    ESP_LOGI(moka::p::TAG, "VGA %s: %dx%d, %d colours.", _display->resolution_timings()->label,
-             _canvas->width(), _canvas->height(), _display->colors_count());
+    MOKA_LOGI("VGA %s: %dx%d, %d colours.", _display->resolution_timings()->label, _canvas->width(),
+              _canvas->height(), _display->colors_count());
 }
 
 /**
@@ -988,11 +995,11 @@ void moka::board_test::on_key(const moka::ps2::virtual_key_item &item)
     const char *const name = moka::ps2::keyboard::virtual_key_to_string(item.vk);
     if (!item.down)
     {
-        ESP_LOGD(moka::p::TAG, "Key %s up.", name);
+        MOKA_LOGD("Key %s up.", name);
         return;
     }
 
-    ESP_LOGI(moka::p::TAG, "Key %s down, ASCII 0x%02x.", name, item.ascii);
+    MOKA_LOGI("Key %s down, ASCII 0x%02x.", name, item.ascii);
 
     // Коды F1–F8 в перечислении moka::ps2::virtual_key идут подряд.
     if (item.vk >= moka::ps2::virtual_key::vk_f1 && item.vk <= moka::ps2::virtual_key::vk_f8)
@@ -1008,7 +1015,7 @@ void moka::board_test::on_key(const moka::ps2::virtual_key_item &item)
         case moka::ps2::virtual_key::vk_f9:
             _waveform = (_waveform + 1) % static_cast<int>(std::size(moka::p::WAVEFORMS));
             show_sound();
-            ESP_LOGI(moka::p::TAG, "Waveform %s.", moka::p::WAVEFORMS[_waveform]);
+            MOKA_LOGI("Waveform %s.", moka::p::WAVEFORMS[_waveform]);
             play(moka::p::NOTES[0], moka::p::NOTE_MS);
             return;
 
@@ -1036,7 +1043,7 @@ void moka::board_test::on_key(const moka::ps2::virtual_key_item &item)
 
         case moka::ps2::virtual_key::vk_return:
         case moka::ps2::virtual_key::vk_kp_enter:
-            ESP_LOGI(moka::p::TAG, "Input: \"%s\".", _input.c_str());
+            MOKA_LOGI("Input: \"%s\".", _input.c_str());
             _input.clear();
             show_input();
             return;
@@ -1091,14 +1098,14 @@ void moka::board_test::on_mouse(const moka::ps2::mouse_status &status)
         _paint_color =
             (_paint_color + (status.wheel_delta > 0 ? 1 : moka::p::COLORS - 1)) % moka::p::COLORS;
         show_paint_color();
-        ESP_LOGD(moka::p::TAG, "Paint colour %d.", _paint_color);
+        MOKA_LOGD("Paint colour %d.", _paint_color);
     }
 
     const auto report = [&status](bool now, bool before, const char *name)
     {
         if (now != before)
-            ESP_LOGI(moka::p::TAG, "Mouse %s button %s at %d, %d.", name,
-                     now ? "pressed" : "released", status.x, status.y);
+            MOKA_LOGI("Mouse %s button %s at %d, %d.", name, now ? "pressed" : "released", status.x,
+                      status.y);
     };
     report(status.buttons.left, previous.buttons.left, "left");
     report(status.buttons.middle, previous.buttons.middle, "middle");
@@ -1120,7 +1127,7 @@ void moka::board_test::check_devices()
         _keyboard_found = keyboard->reset();
         // Сброс ставит раскладку US; здесь она та же, но задаётся явно.
         keyboard->set_layout(&moka::ps2::US_LAYOUT);
-        ESP_LOGI(moka::p::TAG, "Keyboard %s.", _keyboard_found ? "found" : "not found");
+        MOKA_LOGI("Keyboard %s.", _keyboard_found ? "found" : "not found");
         show_keyboard();
     }
 
@@ -1130,7 +1137,7 @@ void moka::board_test::check_devices()
         _mouse_found = moka::ps2::ps2_controller::mouse()->reset();
         if (_mouse_found)
             _display->set_mouse_cursor(moka::p::CURSOR);
-        ESP_LOGI(moka::p::TAG, "Mouse %s.", _mouse_found ? "found" : "not found");
+        MOKA_LOGI("Mouse %s.", _mouse_found ? "found" : "not found");
         show_mouse();
     }
 }

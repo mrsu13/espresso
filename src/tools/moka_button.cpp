@@ -10,8 +10,9 @@
 
 #include "moka_button.h"
 
+#include "moka_log.h"
+
 #include <esp_err.h>
-#include <esp_log.h>
 
 
 /**
@@ -24,11 +25,11 @@
  */
 
 
-namespace moka::p
+namespace
 {
 
-/** @brief Тег журнала модуля. */
-const char *const TAG = "button";
+/** @brief Метка журнала файла: её берут макросы MOKA_LOGE … MOKA_LOGV (moka_log.h). */
+constexpr const char *MOKA_LOG_TAG = "button";
 
 }
 
@@ -61,8 +62,7 @@ moka::button::button(gpio_num_t gpio, const char *name)
 
     const esp_err_t ret = gpio_config(&config);
     if (ret != ESP_OK)
-        ESP_LOGE(moka::p::TAG, "Failed to configure GPIO%d: %s.", static_cast<int>(gpio),
-                 esp_err_to_name(ret));
+        MOKA_LOGE("Failed to configure GPIO%d: %s.", static_cast<int>(gpio), esp_err_to_name(ret));
 
     // Кнопка, нажатая при запуске, — ещё не нажатие: сначала её нужно отпустить.
     _down = gpio_get_level(gpio) == 0;
@@ -97,8 +97,8 @@ bool moka::button::pressed()
     _down = down;
     _count = 0;
 
-    ESP_LOGI(moka::p::TAG, "%s button (GPIO%d) %s.", _name, static_cast<int>(_gpio),
-             down ? "pressed" : "released");
+    MOKA_LOGI("%s button (GPIO%d) %s.", _name, static_cast<int>(_gpio),
+              down ? "pressed" : "released");
 
     return down;
 }
