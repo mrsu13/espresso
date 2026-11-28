@@ -22,6 +22,7 @@
 #include <cassert>
 #include <cerrno>
 #include <cstddef>
+#include <cstring>
 #include <initializer_list>
 #include <new>
 #include <optional>
@@ -29,6 +30,7 @@
 #include <esp_heap_caps.h>
 #include <esp_log.h>
 #include <esp_timer.h>
+#include <sys/stat.h>
 
 
 /**
@@ -65,9 +67,13 @@
  *
  * Слова терминала (раздел 7.5) добавляет в словарь ff
  * esp::shell::terminal_words; им оболочка даёт терминал, вывод, чтение
- * строки (@c accept), смену видеорежима и проверку платы. Слово @c accept
- * набирает строку своим редактором строки со своей историей, начиная с
- * места курсора — после вопроса, который вывела программа.
+ * строки (@c accept), смену видеорежима, проверку платы и сохранение
+ * словаря (@c save). Слово @c accept набирает строку своим редактором
+ * строки со своей историей, начиная с места курсора — после вопроса,
+ * который вывела программа.
+ *
+ * Словарь, сохранённый словом @c save, — файл @c espresso.ff на SD-карте —
+ * оболочка загружает при запуске (раздел 7.7).
  */
 
 
@@ -125,6 +131,9 @@ constexpr int WAIT_STEP_MS = 50;
 /** @brief Код исключения «прерывание пользователем» по стандарту Forth: Ctrl+C или K1. */
 constexpr std::int64_t USER_INTERRUPT = -28;
 
+/** @brief Код исключения «ошибка ввода-вывода файла» по стандарту Forth. */
+constexpr std::int64_t FILE_IO_ERROR = -37;
+
 /** @brief Сколько байтов строк помнит история слова @c accept. */
 constexpr int INPUT_HISTORY_BYTES = 1024;
 
@@ -141,6 +150,16 @@ constexpr std::string_view WARNING_COLOUR = "\x1b[93m";
 constexpr std::string_view ERROR_COLOUR = "\x1b[31m";
 
 
+/** @brief Файл словаря на SD-карте: его пишет @c save, а оболочка загружает при запуске. */
+constexpr std::string_view WORDS_FILE = "espresso.ff";
+
+/** @brief Новый файл словаря: @c save пишет его и, записав целиком, ставит на место прежнего. */
+constexpr std::string_view NEW_WORDS_FILE = "espresso.new";
+
+/** @brief Прежний файл словаря: им становится @c WORDS_FILE, когда @c save записал новый. */
+constexpr std::string_view OLD_WORDS_FILE = "espresso.bak";
+
+
 /** @brief Тег журнала модуля. */
 const char *const TAG = "shell";
 
@@ -152,6 +171,32 @@ const char *const TAG = "shell";
 const char *interrupt_message(ff_t *ff)
 {
     return FF_TR(ff, FF_TR_EN("Interrupted."), FF_TR_RU("Прервано."));
+}
+
+/**
+ * @brief Проверяет, есть ли файл.
+ * @param path Путь.
+ * @return @c true, если файл есть.
+ */
+bool file_exists(const char *path)
+{
+    struct stat status{};
+    return ::stat(path, &status) == 0;
+}
+
+/**
+ * @brief Считает слова, которые определил код Форта: их пишет в файл ff_save().
+ * @param ff Движок.
+ * @return Сколько таких слов — без встроенных и без слов хоста.
+ */
+std::size_t forth_word_count(const ff_t *ff)
+{
+    std::size_t count = 0;
+    ff_word_info_t info{};
+    for (std::size_t i = 0; i < ff_word_count(ff); ++i)
+        if (ff_word_at(ff, i, &info) && !(info.flags & (FF_WORD_HOST | FF_WORD_STATIC)))
+            ++count;
+    return count;
 }
 
 /**
@@ -198,6 +243,7 @@ esp::shell::forth_shell::forth_shell(esp::vt::terminal &terminal, const esp::sd_
     , _is_interrupted{false}
     , _is_board_test_running{false}
     , _is_button_pressed{false}
+    , _is_loading_words{false}
 {
     // Слова Форта дополняются в строке оболочки; строку слова accept
     // набирают для программы, и там дополнять нечем.
@@ -512,6 +558,69 @@ void esp::shell::forth_shell::memstat()
     write(text.data());
 }
 
+/**
+ * @brief Сохраняет словарь на SD-карту — для слова @c save (раздел 7.7).
+ *
+ * Слова, определённые кодом Форта, ff пишет текстом (ff_save()) в
+ * @c espresso.new; только записанный целиком, он становится
+ * @c espresso.ff, а прежний @c espresso.ff — @c espresso.bak. Так прежний
+ * словарь цел, если записать не удалось — кончилось место, вынули карту.
+ * Без карты, если файл не записать или не переименовать, — ошибка
+ * ввода-вывода в слове. Иначе оболочка сообщает, сколько слов записано.
+ * Что ff не может записать, о том он предупреждает сам.
+ */
+void esp::shell::forth_shell::save()
+{
+    ff_t *const ff = _ff.get();
+    std::array<char, 64> new_path{};
+    std::array<char, 64> path{};
+    std::array<char, 64> old_path{};
+    if (!_sd_card.mounted() || !words_path(esp::shell::p::NEW_WORDS_FILE, new_path)
+        || !words_path(esp::shell::p::WORDS_FILE, path)
+        || !words_path(esp::shell::p::OLD_WORDS_FILE, old_path))
+    {
+        ff_throwf(ff, esp::shell::p::FILE_IO_ERROR,
+                  FF_TR(ff, FF_TR_EN("No SD card to save the words to."),
+                        FF_TR_RU("Нет SD-карты, сохранить слова некуда.")));
+        return;
+    }
+
+    if (ff_save(ff, new_path.data()) != FF_OK)
+    {
+        std::remove(new_path.data());
+        return;
+    }
+    // FAT не переименовывает файл поверх другого: прежний espresso.bak
+    // убирается раньше.
+    std::remove(old_path.data());
+    if (esp::shell::p::file_exists(path.data()) && std::rename(path.data(), old_path.data()) != 0)
+    {
+        ff_throwf(ff, esp::shell::p::FILE_IO_ERROR,
+                  FF_TR(ff, FF_TR_EN("Can't rename %s to %s: %s."),
+                        FF_TR_RU("Не удалось переименовать %s в %s: %s.")),
+                  path.data(), old_path.data(), std::strerror(errno));
+        return;
+    }
+    if (std::rename(new_path.data(), path.data()) != 0)
+    {
+        const int error = errno;
+        // Прежний словарь — на место: при запуске загрузится он.
+        std::rename(old_path.data(), path.data());
+        ff_throwf(ff, esp::shell::p::FILE_IO_ERROR,
+                  FF_TR(ff, FF_TR_EN("Can't rename %s to %s: %s."),
+                        FF_TR_RU("Не удалось переименовать %s в %s: %s.")),
+                  new_path.data(), path.data(), std::strerror(error));
+        return;
+    }
+
+    std::array<char, 128> text{};
+    std::snprintf(text.data(), text.size(),
+                  FF_TR(ff, FF_TR_EN("Words saved to %s: %zu.\n"),
+                        FF_TR_RU("Слов сохранено в %s: %zu.\n")),
+                  path.data(), esp::shell::p::forth_word_count(ff));
+    write(text.data());
+}
+
 // Закрытые
 
 /**
@@ -541,7 +650,9 @@ int esp::shell::forth_shell::print_callback(void *context, const char *format, v
  * Сообщение выводится с начала строки экрана и кончается переводом
  * строки; предупреждение — ярко-жёлтым и со словом «Warning:» на языке
  * движка. Ошибки ff сюда не передаёт: их возвращает ff_eval(), и их
- * выводит report_error().
+ * выводит report_error(). Пока загружается сохранённый словарь
+ * (load_words()), предупреждения «не уникально» не выводятся: файл
+ * определяет слово заново, если его определили заново до @c save.
  *
  * @param context Оболочка.
  * @param error Код сообщения с признаком важности (@c FF_SEV_*).
@@ -553,6 +664,8 @@ int esp::shell::forth_shell::trace_callback(void *context, ff_error_t error, con
                                             va_list args)
 {
     esp::shell::forth_shell &shell = *static_cast<esp::shell::forth_shell *>(context);
+    if (shell._is_loading_words && FF_ERR_CODE(error) == FF_ERR_NON_UNIQUE)
+        return 0;
     shell.start_line();
     // Предупреждение может прийти и из ff_new(), когда движка у оболочки
     // ещё нет: тогда — по-английски.
@@ -634,7 +747,8 @@ std::FILE *esp::shell::forth_shell::open_file_callback(void *context, const char
  *
  * Сначала читается история строк из файла на SD-карте и создаётся
  * движок; затем оболочка становится получателем прерывания терминала
- * (interrupt()). Выполненная строка попадает в историю и в файл,
+ * (interrupt()), выводит заставку и загружает сохранённый словарь
+ * (load_words()). Выполненная строка попадает в историю и в файл,
  * отменённая (Ctrl+C) — никуда. Если на движок не хватило памяти,
  * оболочка сообщает об этом, и её задача кончается.
  */
@@ -666,6 +780,7 @@ void esp::shell::forth_shell::run()
                                  "\x1b[1mman dup\x1b[0m описывает dup.\n")),
                   ff_version());
     write(text.data());
+    load_words();
 
     while (true)
     {
@@ -733,26 +848,84 @@ void esp::shell::forth_shell::evaluate(std::string_view line)
     const ff_error_t error = ff_eval(_ff.get(), _source.data());
     _is_running = false;
     if (error != FF_OK)
-        report_error(source, error);
+        report_error(source, error, nullptr);
     if (is_top_level() && ff_depth(_ff.get()) == 0)
         ff_release_strings(_ff.get());
+}
+
+/**
+ * @brief Загружает сохранённый словарь: файл @c espresso.ff с SD-карты (раздел 7.7).
+ *
+ * Без карты или без файла ничего не делает. Загрузку, как и строку,
+ * прерывают Ctrl+C и K1. Об ошибке оболочка сообщает с номером строки
+ * файла, и словарь остаётся таким, каким его сделали строки до неё; иначе
+ * — сколько слов загружено.
+ */
+void esp::shell::forth_shell::load_words()
+{
+    std::array<char, 64> path{};
+    if (!_sd_card.mounted() || !words_path(esp::shell::p::WORDS_FILE, path)
+        || !esp::shell::p::file_exists(path.data()))
+        return;
+
+    ff_t *const ff = _ff.get();
+    _has_output = false;
+    _last_yield_us = esp_timer_get_time();
+    _is_interrupted = false;
+    _is_loading_words = true;
+    _is_running = true;
+    const ff_error_t error = ff_load(ff, path.data());
+    _is_running = false;
+    _is_loading_words = false;
+    if (error != FF_OK)
+        report_error({}, error, path.data());
+    else
+    {
+        std::array<char, 128> text{};
+        std::snprintf(text.data(), text.size(),
+                      FF_TR(ff, FF_TR_EN("Words loaded from %s: %zu.\n"),
+                            FF_TR_RU("Слов загружено из %s: %zu.\n")),
+                      path.data(), esp::shell::p::forth_word_count(ff));
+        start_line();
+        write(text.data());
+    }
+    if (ff_depth(ff) == 0)
+        ff_release_strings(ff);
+}
+
+/**
+ * @brief Собирает путь файла словаря на SD-карте.
+ * @param name Имя файла.
+ * @param path Путь: точка монтирования карты и имя.
+ * @return @c false, если путь не поместился.
+ */
+bool esp::shell::forth_shell::words_path(std::string_view name, std::array<char, 64> &path) const
+{
+    const int length = std::snprintf(path.data(), path.size(), "%s/%.*s",
+                                     _sd_card.mount_point(), static_cast<int>(name.size()),
+                                     name.data());
+    return length >= 0 && static_cast<std::size_t>(length) < path.size();
 }
 
 /**
  * @brief Сообщает об ошибке: знак @c ^ под её местом и сообщение ff красным.
  *
  * Место отмечается, только если ошибка случилась в самой строке; ошибку в
- * загружаемом файле описывает сообщение. Прерывание (Ctrl+C, K1) — не
- * ошибка: о нём одно и то же ярко-жёлтое сообщение, чем бы ни был занят
- * код, — ждал ли он в слове терминала или считал.
+ * загружаемом файле описывает сообщение. Ошибку файла, который загружает
+ * сама оболочка, сообщение начинает с пути файла и номера строки в нём.
+ * Прерывание (Ctrl+C, K1) — не ошибка: о нём одно и то же ярко-жёлтое
+ * сообщение, чем бы ни был занят код, — ждал ли он в слове терминала или
+ * считал.
  *
- * @param line Строка, на которой случилась ошибка.
- * @param error Код ошибки из ff_eval().
+ * @param line Строка, на которой случилась ошибка; пустая — для файла.
+ * @param error Код ошибки из ff_eval() или ff_load().
+ * @param file Файл, который загружала оболочка, или @c nullptr для строки.
  */
-void esp::shell::forth_shell::report_error(std::string_view line, ff_error_t error)
+void esp::shell::forth_shell::report_error(std::string_view line, ff_error_t error,
+                                           const char *file)
 {
     const int position = ff_err_pos(_ff.get());
-    if (ff_err_line(_ff.get()) == 1 && position >= 0
+    if (!file && ff_err_line(_ff.get()) == 1 && position >= 0
         && static_cast<std::size_t>(position) <= line.size())
         mark_error(line, static_cast<std::size_t>(position));
     start_line();
@@ -770,7 +943,17 @@ void esp::shell::forth_shell::report_error(std::string_view line, ff_error_t err
     else
     {
         write(esp::shell::p::ERROR_COLOUR);
-        write(FF_TR(_ff.get(), FF_TR_EN("Error: "), FF_TR_RU("Ошибка: ")));
+        if (file)
+        {
+            std::array<char, 128> where{};
+            std::snprintf(where.data(), where.size(),
+                          FF_TR(_ff.get(), FF_TR_EN("Error in %s, line %d: "),
+                                FF_TR_RU("Ошибка в %s, строка %d: ")),
+                          file, ff_err_line(_ff.get()));
+            write(where.data());
+        }
+        else
+            write(FF_TR(_ff.get(), FF_TR_EN("Error: "), FF_TR_RU("Ошибка: ")));
         write(ff_strerror(_ff.get()));
     }
     write(restore);

@@ -58,6 +58,7 @@ public:
     bool set_video_mode(int mode);
     void board_test();
     void memstat();
+    void save();
 
 private:
 
@@ -75,8 +76,10 @@ private:
 
     void run();
     bool create_engine();
+    void load_words();
+    bool words_path(std::string_view name, std::array<char, 64> &path) const;
     void evaluate(std::string_view line);
-    void report_error(std::string_view line, ff_error_t error);
+    void report_error(std::string_view line, ff_error_t error, const char *file);
     void mark_error(std::string_view line, std::size_t position);
     bool is_top_level() const;
     void update_prompt();
@@ -144,6 +147,12 @@ private:
 
     /** @brief Нажата ли K1 во время проверки платы: нажатие ждёт, пока его заберёт board_test(). */
     std::atomic<bool> _is_button_pressed;
+
+    /**
+     * @brief Загружает ли оболочка сохранённый словарь (load_words()): тогда
+     *        предупреждения «не уникально» не выводятся.
+     */
+    bool _is_loading_words;
 };
 
 }

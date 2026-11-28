@@ -48,6 +48,7 @@ private:
     static void video_mode(ff_t *ff);
     static void board_test(ff_t *ff);
     static void memstat(ff_t *ff);
+    static void save(ff_t *ff);
     static void set_colour(ff_t *ff, int base, int bright_base);
     static esp::shell::forth_shell &shell(ff_t *ff);
 };

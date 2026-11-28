@@ -37,7 +37,8 @@
  * последовательностями ANSI в потоке вывода, поэтому они действуют и в
  * терминале ПК; @c video-mode. Время: @c ms, а @c counter и @c timer
  * засекают время кода. Звук: @c beep и @c tone. Плата: проверка
- * @c board-test и сводка памяти @c memstat.
+ * @c board-test и сводка памяти @c memstat. Словарь: @c save сохраняет
+ * его на SD-карту (раздел 7.7).
  *
  * Номер события — esp::vt::key_event::value(): код знака или номер особой
  * клавиши с признаками. Для @c ekey>char знак — только знак без
@@ -324,6 +325,48 @@ const ff_native_word_t esp::shell::terminal_words::WORDS[] = {
                        "Печатает, сколько свободно в куче, наибольший свободный её кусок и меньше "
                        "всего свободного с запуска; сколько своей памяти занял Форт (остаток "
                        "кладёт *unused*); и сколько самое большее занимал стек оболочки.")),
+
+    // Словарь.
+    FF_NATIVE("save", &esp::shell::terminal_words::save,
+              FF_TR_EN("( -- )  Save the words\n"
+                       "Writes the words Forth code defined to `/sdcard/espresso.ff`, as source "
+                       "that makes them again as they are now, the values of variables and arrays "
+                       "too; the shell loads the file at start. The old file is kept as "
+                       "`espresso.bak`.\n"
+                       "\n"
+                       "Not everything can be saved:\n"
+                       "\n"
+                       "- a number that happens to be an address in the dictionary (numbers near "
+                       "1073000000 can be) is saved as that address;\n"
+                       "- an address in the code of a definition, such as a string literal's, or "
+                       "in a temporary string is saved as the number it is, which means nothing "
+                       "after a restart;\n"
+                       "- a word made by a defining word keeps only its data if its code is not "
+                       "the first **does>** of the defining word but a later one;\n"
+                       "- a word of ff or of the terminal that a newer word of the same name hides "
+                       "can't be referred to: a cell holding it is saved as a number, a deferred "
+                       "word calling it without its action.\n"
+                       "\n"
+                       "*save* warns about the last two."),
+              FF_TR_RU("( -- )  Сохранить слова\n"
+                       "Записывает слова, определённые кодом Форта, в `/sdcard/espresso.ff` — "
+                       "текстом, который создаёт их заново такими, каковы они сейчас, со "
+                       "значениями переменных и массивов; при запуске оболочка загружает этот "
+                       "файл. Файл, который он заменяет, остаётся как `espresso.bak`.\n"
+                       "\n"
+                       "Сохраняется не всё:\n"
+                       "\n"
+                       "- число, которое случайно совпало с адресом в словаре (такие числа — около "
+                       "1073000000), сохранится как этот адрес;\n"
+                       "- адрес в коде определения, например строки-литерала, или во временной "
+                       "строке сохранится числом, а после перезапуска оно ничего не значит;\n"
+                       "- у слова, созданного определяющим словом, сохранятся только данные, если "
+                       "его код — не первое **does>** определяющего слова, а более позднее;\n"
+                       "- на слово ff или терминала, которое скрыло более новое слово с тем же "
+                       "именем, не сослаться: ячейка с ним сохранится числом, а отложенное слово, "
+                       "которое его вызывает, — без действия.\n"
+                       "\n"
+                       "О последних двух *save* предупреждает.")),
     FF_NATIVE_END,
 };
 
@@ -649,6 +692,16 @@ void esp::shell::terminal_words::board_test(ff_t *ff)
 void esp::shell::terminal_words::memstat(ff_t *ff)
 {
     shell(ff).memstat();
+}
+
+/**
+ * @brief Слово @c save ( -- ): сохраняет словарь на SD-карту
+ *        (esp::shell::forth_shell::save()).
+ * @param ff Движок.
+ */
+void esp::shell::terminal_words::save(ff_t *ff)
+{
+    shell(ff).save();
 }
 
 /**
