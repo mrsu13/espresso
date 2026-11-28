@@ -13,11 +13,11 @@
 #include "moka_vga_vga_base_controller.h"
 #include "moka_vga_vga_timings.h"
 
-#include <cstdint>
-
 #include <esp_intr_alloc.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+
+#include <cstdint>
 
 
 namespace moka::vga

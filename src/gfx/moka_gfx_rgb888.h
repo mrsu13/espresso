@@ -8,9 +8,9 @@
 
 #include "moka_gfx_color.h"
 
-#include <cstdint>
-
 #include <esp_attr.h>
+
+#include <cstdint>
 
 
 namespace moka::gfx

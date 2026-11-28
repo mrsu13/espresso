@@ -21,14 +21,14 @@
 #include "moka_vt_controls.h"
 #include "moka_vt_keys.h"
 
+#include <driver/uart.h>
+#include <driver/uart_vfs.h>
+#include <esp_err.h>
+
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
 #include <cstdio>
-
-#include <driver/uart.h>
-#include <driver/uart_vfs.h>
-#include <esp_err.h>
 
 
 /**

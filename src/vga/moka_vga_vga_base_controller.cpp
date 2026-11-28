@@ -19,17 +19,17 @@
 #include "moka_vga_config.h"
 #include "moka_vga_utils_p.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <cstdio>
-#include <utility>
-
 #include <esp_attr.h>
 #include <esp_heap_caps.h>
 #include <esp_rom_gpio.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <soc/gpio_sig_map.h>
+
+#include <algorithm>
+#include <cstdint>
+#include <cstdio>
+#include <utility>
 
 
 #pragma GCC optimize("O2")

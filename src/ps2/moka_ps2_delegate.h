@@ -14,9 +14,9 @@
 
 #include "moka_ps2_utils.h"
 
-#include <cstdint>
-
 #include <esp_heap_caps.h>
+
+#include <cstdint>
 
 
 namespace moka::ps2

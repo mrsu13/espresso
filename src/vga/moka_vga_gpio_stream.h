@@ -8,14 +8,14 @@
 
 #include "moka_tools.h"
 
-#include <cstdint>
-
 #include <driver/gpio.h>
 #if __has_include(<esp32/rom/lldesc.h>)
 #   include <esp32/rom/lldesc.h>
 #else
 #   include <rom/lldesc.h>
 #endif
+
+#include <cstdint>
 
 
 namespace moka::vga

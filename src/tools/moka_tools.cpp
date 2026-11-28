@@ -16,14 +16,14 @@
 
 #include "moka_tools.h"
 
-#include <cstdint>
-
 #include <esp_err.h>
 #include <esp_intr_alloc.h>
 #include <esp_ipc.h>
 #include <esp_private/periph_ctrl.h>
 #include <freertos/FreeRTOS.h>
 #include <soc/dport_reg.h>
+
+#include <cstdint>
 
 
 #pragma GCC optimize("O2")

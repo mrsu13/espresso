@@ -18,13 +18,13 @@
 #include "moka_core_usage.h"
 #include "moka_tools.h"
 
-#include <cstdint>
-
 #include <esp_attr.h>
 #include <esp_err.h>
 #include <esp_heap_caps.h>
 #include <esp_intr_alloc.h>
 #include <soc/i2s_struct.h>
+
+#include <cstdint>
 
 
 #pragma GCC optimize("O2")

@@ -25,8 +25,9 @@
 #include "moka_gfx_size.h"
 #include "moka_gfx_utils.h"
 
-#include <algorithm>
 #include <alloca.h>
+
+#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <utility>

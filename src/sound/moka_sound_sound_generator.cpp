@@ -27,11 +27,6 @@
 #include "moka_sound_config.h"
 #include "moka_tools.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-
 #include <driver/rtc_io.h>
 #include <esp_attr.h>
 #include <esp_err.h>
@@ -40,6 +35,11 @@
 #include <soc/rtc_io_struct.h>
 #include <soc/sens_struct.h>
 #include <soc/soc.h>
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
 
 
 #pragma GCC optimize("O2")

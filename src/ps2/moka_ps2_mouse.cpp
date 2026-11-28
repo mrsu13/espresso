@@ -21,14 +21,14 @@
 #include "moka_ps2_utils.h"
 #include "moka_tools.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <cstdlib>
-
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 #include <freertos/task.h>
+
+#include <algorithm>
+#include <cstdint>
+#include <cstdlib>
 
 
 #pragma GCC optimize("O2")

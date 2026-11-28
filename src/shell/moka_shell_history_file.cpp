@@ -12,11 +12,11 @@
 
 #include "moka_vt_config.h"
 
+#include <esp_log.h>
+
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
-
-#include <esp_log.h>
 
 
 /**

@@ -15,14 +15,14 @@
 #include "moka_vt_config.h"
 #include "ter_10x18.h"
 
+#include <esp_log.h>
+
 #include <algorithm>
 #include <array>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
-
-#include <esp_log.h>
 
 
 /**

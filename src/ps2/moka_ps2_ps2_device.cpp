@@ -20,11 +20,11 @@
 #include "moka_ps2_ps2_port_auto_disable_rx.h"
 #include "moka_ps2_time_out.h"
 
-#include <algorithm>
-#include <cstdint>
-
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+
+#include <algorithm>
+#include <cstdint>
 
 
 #pragma GCC optimize("O2")

@@ -14,12 +14,12 @@
 #include "moka_ps2_mouse_type.h"
 #include "moka_ps2_ps2_device.h"
 
-#include <cstdint>
-
 #include <driver/gpio.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 #include <freertos/task.h>
+
+#include <cstdint>
 
 
 namespace moka::ps2

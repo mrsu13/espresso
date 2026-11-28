@@ -17,10 +17,6 @@
 
 #include "moka_vga_utils_p.h"
 
-#include <cstdint>
-#include <cstring>
-#include <utility>
-
 #include <esp_attr.h>
 #include <esp_heap_caps.h>
 #if __has_include(<esp_private/cache_utils.h>)
@@ -31,6 +27,10 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <soc/i2s_struct.h>
+
+#include <cstdint>
+#include <cstring>
+#include <utility>
 
 
 #pragma GCC optimize("O2")

@@ -12,11 +12,6 @@
 
 #include "moka_esp32.h"
 
-#include <array>
-#include <cinttypes>
-#include <cstdio>
-#include <string>
-
 #include <esp_app_desc.h>
 #include <esp_chip_info.h>
 #include <esp_flash.h>
@@ -28,6 +23,11 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <sdkconfig.h>
+
+#include <array>
+#include <cinttypes>
+#include <cstdio>
+#include <string>
 
 
 /**

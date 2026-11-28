@@ -26,16 +26,16 @@
 #include "moka_vga_modelines.h"
 #include "ter_10x18.h"
 
+#include <esp_heap_caps.h>
+#include <esp_log.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
 #include <iterator>
-
-#include <esp_heap_caps.h>
-#include <esp_log.h>
-#include <freertos/FreeRTOS.h>
-#include <freertos/task.h>
 
 
 /**

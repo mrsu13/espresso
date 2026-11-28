@@ -12,10 +12,10 @@
 #include "moka_vga_gpio_stream.h"
 #include "moka_vga_vga_timings.h"
 
-#include <cstdint>
-
 #include <driver/gpio.h>
 #include <esp_intr_alloc.h>
+
+#include <cstdint>
 
 
 namespace moka::vga

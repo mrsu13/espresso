@@ -1,8 +1,8 @@
 #pragma once
 
-#include <cstdint>
-
 #include <sd_protocol_types.h>
+
+#include <cstdint>
 
 
 namespace moka

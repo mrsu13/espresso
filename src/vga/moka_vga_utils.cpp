@@ -17,15 +17,15 @@
 
 #include "moka_vga_config.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstdint>
-#include <cstdlib>
-
 #include <driver/gpio.h>
 #include <soc/gpio_periph.h>
 #include <soc/io_mux_reg.h>
 #include <soc/rtc.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
 
 
 #pragma GCC optimize("O2")

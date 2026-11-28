@@ -15,9 +15,9 @@
 
 #include "moka_gfx_rect.h"
 
-#include <algorithm>
-
 #include <esp_attr.h>
+
+#include <algorithm>
 
 
 #pragma GCC optimize("O2")

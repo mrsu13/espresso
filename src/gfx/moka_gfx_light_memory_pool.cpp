@@ -15,9 +15,9 @@
 
 #include "moka_gfx_light_memory_pool.h"
 
-#include <cstdint>
-
 #include <esp_heap_caps.h>
+
+#include <cstdint>
 
 
 #pragma GCC optimize("O2")

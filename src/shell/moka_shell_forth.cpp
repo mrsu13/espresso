@@ -18,6 +18,11 @@
 #include "moka_vt_key_event.h"
 #include "moka_vt_utf8.h"
 
+#include <esp_heap_caps.h>
+#include <esp_log.h>
+#include <esp_timer.h>
+#include <sys/stat.h>
+
 #include <algorithm>
 #include <cassert>
 #include <cerrno>
@@ -26,11 +31,6 @@
 #include <initializer_list>
 #include <new>
 #include <optional>
-
-#include <esp_heap_caps.h>
-#include <esp_log.h>
-#include <esp_timer.h>
-#include <sys/stat.h>
 
 
 /**

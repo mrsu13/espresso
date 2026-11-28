@@ -9,9 +9,9 @@
 #include "moka_gfx_point.h"
 #include "moka_gfx_size.h"
 
-#include <cstdint>
-
 #include <esp_attr.h>
+
+#include <cstdint>
 
 
 namespace moka::gfx

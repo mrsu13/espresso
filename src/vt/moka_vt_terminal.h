@@ -13,19 +13,19 @@
 #include "moka_vt_screen.h"
 #include "moka_vt_writer.h"
 
-#include <array>
-#include <atomic>
-#include <cstdarg>
-#include <cstddef>
-#include <optional>
-#include <string_view>
-
 #include <esp_log.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 #include <freertos/semphr.h>
 #include <freertos/task.h>
 #include <freertos/timers.h>
+
+#include <array>
+#include <atomic>
+#include <cstdarg>
+#include <cstddef>
+#include <optional>
+#include <string_view>
 
 
 namespace moka::vt

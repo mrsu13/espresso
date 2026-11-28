@@ -16,6 +16,9 @@
 #include <ff/src/ff.h>
 #include <ff_platform.h>
 
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+
 #include <array>
 #include <atomic>
 #include <cstdarg>
@@ -25,9 +28,6 @@
 #include <memory>
 #include <optional>
 #include <string_view>
-
-#include <freertos/FreeRTOS.h>
-#include <freertos/task.h>
 
 
 namespace moka::shell

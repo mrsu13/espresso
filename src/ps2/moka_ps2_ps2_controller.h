@@ -10,15 +10,15 @@
 #include "moka_ps2_ps2_preset.h"
 #include "moka_tools.h"
 
-#include <cstdint>
-#include <memory>
-
 #include <driver/gpio.h>
 #include <esp_attr.h>
 #include <esp_intr_alloc.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 #include <freertos/semphr.h>
+
+#include <cstdint>
+#include <memory>
 
 
 namespace moka::ps2

@@ -27,6 +27,11 @@
 #include "moka_gfx_utils.h"
 #include "moka_tools.h"
 
+#include <esp_attr.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/queue.h>
+#include <freertos/task.h>
+
 #include <algorithm>
 #include <climits>
 #include <cmath>
@@ -34,11 +39,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <utility>
-
-#include <esp_attr.h>
-#include <freertos/FreeRTOS.h>
-#include <freertos/queue.h>
-#include <freertos/task.h>
 
 
 #pragma GCC optimize("O2")

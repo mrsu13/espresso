@@ -21,14 +21,14 @@
 #include "moka_ps2_ps2_device_lock.h"
 #include "moka_tools.h"
 
+#include <freertos/FreeRTOS.h>
+#include <freertos/queue.h>
+#include <freertos/task.h>
+
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <iterator>
-
-#include <freertos/FreeRTOS.h>
-#include <freertos/queue.h>
-#include <freertos/task.h>
 
 
 #pragma GCC optimize("O2")

@@ -14,9 +14,9 @@
 
 #include "moka_gfx_bitmap.h"
 
-#include <cstdint>
-
 #include <esp_attr.h>
+
+#include <cstdint>
 
 
 namespace moka::gfx

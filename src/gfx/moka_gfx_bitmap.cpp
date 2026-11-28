@@ -15,11 +15,11 @@
 
 #include "moka_gfx_bitmap.h"
 
+#include <esp_heap_caps.h>
+
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
-
-#include <esp_heap_caps.h>
 
 
 #pragma GCC optimize("O2")

@@ -607,7 +607,7 @@ moka::sound::sound_generator::sound_generator(int sample_rate, gpio_num_t gpio,
 
 Leading-comma + one-per-line makes diffs surgical (adding a member adds exactly one line; removing one removes exactly one line) and keeps the colon visible at the top of the list as a single anchor.
 
-**Two blank lines after the last `#include` directive.** Single blank lines between include groups (own header → project headers → C++ standard headers → ESP-IDF headers; see *`#include` statements*). Two blank lines mark the transition from "includes block" to "actual code."
+**Two blank lines after the last `#include` directive.** Single blank lines between include groups (own header → Moka headers → third-party headers → ESP-IDF headers → C++ standard headers; see *`#include` statements*). Two blank lines mark the transition from "includes block" to "actual code."
 
 **Doxygen documentation lives in the `.cpp`, not the `.h`** when both files exist. Header declarations stay clean for at-a-glance overview; the implementation file carries the full prose. **Header-only types (no companion `.cpp`) keep their docs in the `.h`** since there is nowhere else to put them — `moka::ps2::ps2_device_lock` is an example.
 
@@ -1132,11 +1132,14 @@ private:
 
 Every implementation file includes its primary header first: `moka_gfx_rect.cpp` starts with `#include "moka_gfx_rect.h"`. This guarantees that each header's completeness is tested, so each header compiles without requiring any other header to be included first. A module's private header comes next (`moka_vga_utils_p.h`).
 
-Then come these groups, separated by one blank line and each sorted (case-sensitive; `.clang-format` sorts within a group but does not move lines between groups):
+Then come these groups, from the most specific to the most general, separated by one blank line and each sorted (case-sensitive; `.clang-format` sorts within a group but does not move lines between groups):
 
-  1. Other project headers, in quotes: `"moka_tools.h"`, `"moka_gfx_canvas.h"`, and the vendored libraries under `src/3rdparty` (`"utf8.h"`, `"yyjson.h"`).
-  2. C++ standard library headers, in angle brackets: `<cstdint>`, `<memory>`.
-  3. ESP-IDF and FreeRTOS headers, in angle brackets: `<driver/gpio.h>`, `<esp_log.h>`, `<freertos/queue.h>`, `<sdkconfig.h>`.
+  1. Other Moka headers, in quotes: `"moka_tools.h"`, `"moka_gfx_canvas.h"`.
+  2. The third-party libraries under `src/3rdparty`, each the way it is included: `"utf8.h"`, `"yyjson.h"`, `<ff/src/ff.h>`.
+  3. ESP-IDF and FreeRTOS headers, and the POSIX headers of its C library, in angle brackets: `<driver/gpio.h>`, `<esp_log.h>`, `<freertos/queue.h>`, `<sdkconfig.h>`, `<sys/stat.h>`.
+  4. C++ standard library headers, in angle brackets: `<cstdint>`, `<memory>`.
+
+An `#if __has_include(...)` block of ESP-IDF headers stays in group 3 as one piece, where the formatter left it: `.clang-format` sorts the lines on either side of it, never across.
 
 Right
 
@@ -1148,14 +1151,14 @@ Right
 #include "moka_ps2_mouse.h"
 #include "moka_tools.h"
 
-#include <cassert>
-#include <cstdint>
-#include <memory>
-
 #include <driver/rtc_io.h>
 #include <esp_err.h>
 #include <esp_log.h>
 #include <freertos/FreeRTOS.h>
+
+#include <cassert>
+#include <cstdint>
+#include <memory>
 ```
 
 Wrong

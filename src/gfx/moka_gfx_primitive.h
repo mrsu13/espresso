@@ -25,11 +25,11 @@
 #include "moka_gfx_rgb888.h"
 #include "moka_gfx_size.h"
 
-#include <cstdint>
-
 #include <esp_attr.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+
+#include <cstdint>
 
 
 namespace moka::gfx

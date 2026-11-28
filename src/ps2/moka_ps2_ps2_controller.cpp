@@ -21,10 +21,6 @@
 #include "moka_ps2_utils.h"
 #include "moka_tools.h"
 
-#include <cassert>
-#include <cstdint>
-#include <memory>
-
 #include <driver/rtc_io.h>
 #include <esp_err.h>
 #include <esp_log.h>
@@ -40,6 +36,10 @@
 #elif __has_include(<soc/rtc_io_periph.h>)
 #   include <soc/rtc_io_periph.h>
 #endif
+
+#include <cassert>
+#include <cstdint>
+#include <memory>
 
 
 #pragma GCC optimize("O2")

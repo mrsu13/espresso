@@ -19,10 +19,10 @@
 #include "moka_gfx_primitive.h"
 #include "moka_gfx_size.h"
 
-#include <cstdint>
-
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+
+#include <cstdint>
 
 
 #pragma GCC optimize("O2")

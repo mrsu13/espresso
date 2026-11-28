@@ -15,14 +15,14 @@
 #include "moka_vt_key_event.h"
 #include "moka_vt_special_key.h"
 
+#include <esp_timer.h>
+
 #include <algorithm>
 #include <array>
 #include <cinttypes>
 #include <cstdio>
 #include <optional>
 #include <string_view>
-
-#include <esp_timer.h>
 
 
 /**

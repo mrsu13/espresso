@@ -25,10 +25,10 @@
 #include "moka_gfx_size.h"
 #include "moka_gfx_sprite.h"
 
-#include <cstdint>
-
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
+
+#include <cstdint>
 
 
 namespace moka::gfx

@@ -22,17 +22,17 @@
 #include "moka_vga_config.h"
 #include "moka_vga_utils_p.h"
 
-#include <climits>
-#include <cmath>
-#include <cstdint>
-#include <cstring>
-
 #include <esp_err.h>
 #include <esp_heap_caps.h>
 #include <esp_intr_alloc.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <soc/i2s_struct.h>
+
+#include <climits>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
 
 
 #pragma GCC optimize("O2")
