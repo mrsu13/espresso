@@ -2,7 +2,6 @@
 // Copyright (c) 2019-2022 Fabrizio Di Vittorio.
 // Изменено для Moka в 2026 г.
 
-
 /**
  * @file moka_vga_vga_paletted_controller.h
  * @brief Объявление основы контроллеров VGA с палитрой moka::vga::vga_paletted_controller.
@@ -36,7 +35,6 @@
 
 
 #pragma GCC optimize("O2")
-
 
 /**
  * @class moka::vga::vga_paletted_controller
@@ -200,41 +198,14 @@ int moka::vga::vga_paletted_controller::palette_size()
 }
 
 /**
- * @brief Приостанавливает или возобновляет двойную буферизацию и обновляет копии указателей строк.
- * @param value @c true — приостановить, @c false — возобновить.
- * @return Прежнее значение.
- */
-bool moka::vga::vga_paletted_controller::suspend_double_buffering(bool value)
-{
-    const bool prev_value = vga_base_controller::suspend_double_buffering(value);
-    if (prev_value != value && is_double_buffered())
-    {
-        _isr_view_port = _view_port;
-        _isr_view_port_visible = _view_port_visible;
-    }
-    return prev_value;
-}
-
-// Защищённые
-
-/**
- * @brief Сбрасывает состояние контроллера; его вызывает begin().
- */
-void moka::vga::vga_paletted_controller::init()
-{
-    vga_base_controller::init();
-
-    _double_buffer_over_dma = false;
-    _task_processing_primitives = false;
-    _process_primitives_on_blank = false;
-    _primitive_exec_task = nullptr;
-}
-
-/**
  * @brief Для каждого цвета RGB222 находит ближайший цвет палитры.
  *
- * Цвета сравниваются в пространстве HSV; при равных расстояниях
- * выбирается больший номер.
+ * По этой таблице рисование переводит цвет в номер цвета палитры. Цвета
+ * сравниваются в пространстве HSV; при равных расстояниях выбирается
+ * больший номер. Таблицу строит set_resolution() для палитры по
+ * умолчанию; set_palette_item() её не обновляет — заменив цвета палитры,
+ * её строят заново этим вызовом, один раз на всю палитру: иначе цвет
+ * получает номер ближайшего цвета прежней палитры.
  */
 void moka::vga::vga_paletted_controller::update_rgb2_palette_lut()
 {
@@ -271,6 +242,37 @@ void moka::vga::vga_paletted_controller::update_rgb2_palette_lut()
             }
         }
     }
+}
+
+/**
+ * @brief Приостанавливает или возобновляет двойную буферизацию и обновляет копии указателей строк.
+ * @param value @c true — приостановить, @c false — возобновить.
+ * @return Прежнее значение.
+ */
+bool moka::vga::vga_paletted_controller::suspend_double_buffering(bool value)
+{
+    const bool prev_value = vga_base_controller::suspend_double_buffering(value);
+    if (prev_value != value && is_double_buffered())
+    {
+        _isr_view_port = _view_port;
+        _isr_view_port_visible = _view_port_visible;
+    }
+    return prev_value;
+}
+
+// Защищённые
+
+/**
+ * @brief Сбрасывает состояние контроллера; его вызывает begin().
+ */
+void moka::vga::vga_paletted_controller::init()
+{
+    vga_base_controller::init();
+
+    _double_buffer_over_dma = false;
+    _task_processing_primitives = false;
+    _process_primitives_on_blank = false;
+    _primitive_exec_task = nullptr;
 }
 
 /**

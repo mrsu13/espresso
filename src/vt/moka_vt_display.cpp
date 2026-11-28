@@ -327,8 +327,16 @@ const char *moka::vt::display::mode_label(int mode)
 
 /**
  * @brief Создаёт и запускает видеоконтроллер и задаёт ему палитру.
+ *
+ * Палитру видеоконтроллер получает после set_resolution(), которая
+ * строит таблицу перевода цветов в номера цветов палитры для палитры по
+ * умолчанию, поэтому таблица строится заново. Без этого 4-цветный режим
+ * рисовал светло-серый текст красным: цвет получал номер «белого» из
+ * палитры по умолчанию, а под этим номером в палитре терминала — красный.
+ *
  * @tparam T Класс видеоконтроллера с палитрой.
  * @param modeline Модлайн развёртки.
+ * @param heap_reserve Сколько байтов кучи оставить свободными.
  * @param palette Цвета палитры по порядку.
  */
 template<typename T>
@@ -341,5 +349,6 @@ void moka::vt::display::start(const char *modeline, std::size_t heap_reserve,
     controller.set_resolution(modeline);
     for (std::size_t index = 0; index < palette.size(); ++index)
         controller.set_palette_item(static_cast<int>(index), palette[index]);
+    controller.update_rgb2_palette_lut();
     _base = &controller;
 }

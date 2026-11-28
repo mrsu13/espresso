@@ -12,6 +12,10 @@
 
 #include "moka_esp32.h"
 
+// ff.h есть и у FatFs из ESP-IDF, поэтому главный заголовок ff — по пути
+// от src/3rdparty.
+#include <ff/src/ff.h>
+
 #include <esp_app_desc.h>
 #include <esp_chip_info.h>
 #include <esp_flash.h>
@@ -201,8 +205,8 @@ void moka::app::exec()
  *
  * Слева — чашка кофе с надписью «Moka», справа — версия прошивки,
  * корпус и ревизия чипа, число ядер, радиоинтерфейсы, объём флеш-памяти
- * и PSRAM, общий и свободный объём памяти, карта памяти, MAC-адрес и
- * версия ESP-IDF.
+ * и PSRAM, общий и свободный объём памяти, карта памяти, MAC-адрес,
+ * версии ESP-IDF и движка ff.
  */
 void moka::app::hello()
 {
@@ -221,6 +225,7 @@ void moka::app::hello()
   `---------------'      SD card ........... %s
         Moka             MAC address ....... %02x:%02x:%02x:%02x:%02x:%02x
                          ESP-IDF ........... %s
+                         ff ................ %s
 )";
 
     esp_chip_info_t info;
@@ -309,7 +314,7 @@ void moka::app::hello()
                   info.revision % 100, info.cores, wireless.c_str(), flash, psram,
                   heap_caps_get_total_size(MALLOC_CAP_32BIT) / 1024,
                   heap_caps_get_free_size(MALLOC_CAP_32BIT) / 1024, sdcard, mac[0], mac[1], mac[2],
-                  mac[3], mac[4], mac[5], esp_get_idf_version());
+                  mac[3], mac[4], mac[5], esp_get_idf_version(), ff_version());
     _terminal.write(text.data());
 
     ESP_LOGD(moka::p::TAG, "Package %s, features 0x%08" PRIx32 ", largest free block %zu bytes.",

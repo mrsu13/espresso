@@ -43,6 +43,7 @@ public:
                         int view_port_height = -1, bool double_buffered = false) override;
 
     int palette_size();
+    void update_rgb2_palette_lut();
     inline int colors_count() override;
 
     inline void set_process_primitives_on_blank(bool value);
@@ -59,7 +60,6 @@ protected:
 
     virtual void setup_default_palette() = 0;
 
-    void update_rgb2_palette_lut();
     void calculate_available_cycles_for_drawings();
     static void primitive_exec_task(void *arg);
 

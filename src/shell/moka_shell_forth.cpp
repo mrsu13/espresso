@@ -37,7 +37,7 @@
  * @class moka::shell::forth
  * @brief Оболочка Форта: движок ff на терминале (раздел 7 документа об устройстве).
  *
- * Работает в своей задаче. Создаёт движок ff, выводит его заставку и
+ * Работает в своей задаче. Создаёт движок ff, выводит подсказку и
  * повторяет: приглашение ff, строка из редактора строки, выполнение
  * строки ff_eval(). Приглашение показывает, что определение или
  * комментарий ещё не закрыты: «▶» — обычное, «:▶» — внутри определения,
@@ -745,7 +745,7 @@ std::FILE *moka::shell::forth::open_file_callback(void *context, const char *pat
  *
  * Сначала читается история строк из файла на SD-карте и создаётся
  * движок; затем оболочка становится получателем прерывания терминала
- * (interrupt()), выводит заставку и загружает сохранённый словарь
+ * (interrupt()), выводит подсказку и загружает сохранённый словарь
  * (load_words()). Выполненная строка попадает в историю и в файл,
  * отменённая (Ctrl+C) — никуда. Если на движок не хватило памяти,
  * оболочка сообщает об этом, и её задача кончается.
@@ -767,17 +767,14 @@ void moka::shell::forth::run()
     }
     _terminal.set_interrupt_handler(this);
 
-    write(ff_banner(_ff.get()));
+    // Заставку ff оболочка не выводит: версия ff — в сведениях о плате
+    // (moka::app::hello()), а здесь — подсказка.
     write("\n");
-    std::array<char, 160> text{};
-    std::snprintf(text.data(), text.size(),
-                  FF_TR(_ff.get(),
-                        FF_TR_EN("ff %s. \x1b[1mwords\x1b[0m lists the words, "
-                                 "\x1b[1mman dup\x1b[0m describes dup.\n"),
-                        FF_TR_RU("ff %s. \x1b[1mwords\x1b[0m выводит слова, "
-                                 "\x1b[1mman dup\x1b[0m описывает dup.\n")),
-                  ff_version());
-    write(text.data());
+    write(FF_TR(_ff.get(),
+                FF_TR_EN("\x1b[1mwords\x1b[0m lists the words, "
+                         "\x1b[1mman dup\x1b[0m describes dup.\n"),
+                FF_TR_RU("\x1b[1mwords\x1b[0m выводит слова, "
+                         "\x1b[1mman dup\x1b[0m описывает dup.\n")));
     load_words();
 
     while (true)
@@ -963,7 +960,8 @@ void moka::shell::forth::report_error(std::string_view line, ff_error_t error, c
  * экрана, знак встаёт прямо под ней — с учётом приглашения. Иначе строка
  * выводится заново, и знак встаёт под ней: над курсором уже другой
  * вывод или конец перенесённой строки. Длинная строка выводится не вся, а
- * столько, сколько помещается в строку экрана вокруг ошибки.
+ * столько, сколько помещается в строку экрана вокруг ошибки. Знак —
+ * красный, как сообщение об ошибке.
  *
  * @param line Строка.
  * @param position Где в строке слово с ошибкой, байты.
@@ -990,13 +988,20 @@ void moka::shell::forth::mark_error(std::string_view line, std::size_t position)
         column -= first;
     }
 
-    std::array<char, 24> marker{};
     // CUF с параметром 0 сдвигает на один столбец, поэтому без сдвига — без CUF.
     if (column > 0)
-        std::snprintf(marker.data(), marker.size(), "\x1b[%dC^\n", column);
-    else
-        std::snprintf(marker.data(), marker.size(), "^\n");
-    write(marker.data());
+    {
+        std::array<char, 16> shift{};
+        std::snprintf(shift.data(), shift.size(), "\x1b[%dC", column);
+        write(shift.data());
+    }
+    // Знак — цветом ошибки, а после него — вид текста, который оставила программа.
+    std::array<char, moka::vt::style::SGR_SIZE> sgr{};
+    const std::string_view restore = _terminal.current_style().sgr(sgr);
+    write(moka::shell::p::ERROR_COLOUR);
+    write("^");
+    write(restore);
+    write("\n");
 }
 
 /**
