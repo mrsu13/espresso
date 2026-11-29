@@ -94,7 +94,7 @@ std::string moka::vt::test::caret(std::string_view text)
 
 /**
  * @fn void moka::vt::test::utf8_tests(moka::test::context &context)
- * @brief Проверяет действия над UTF-8 moka::vt::utf8: запись знака, шаг по знакам, проверку строки.
+ * @brief Проверяет действия над UTF-8 moka::vt::utf8: запись и чтение знака, шаг по знакам, проверку строки.
  * @param context Счёт проверок.
  */
 

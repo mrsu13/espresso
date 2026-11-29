@@ -5,7 +5,7 @@
 
 /**
  * @file moka_vt_utf8.cpp
- * @brief Действия над текстом UTF-8: запись знака, шаг по знакам, проверка.
+ * @brief Действия над текстом UTF-8: запись и чтение знака, шаг по знакам, проверка.
  */
 
 #include "moka_vt_utf8.h"
@@ -17,14 +17,15 @@
 
 /**
  * @class moka::vt::utf8
- * @brief Действия над текстом UTF-8, которые нужны редактору строки и истории строк.
+ * @brief Действия над текстом UTF-8, которые нужны редактору строки, истории строк и
+ *        полноэкранному редактору.
  *
  * Шаг по знакам и их счёт полагаются на то, что текст — правильный UTF-8:
  * знак начинается с любого байта, кроме продолжающего (0x80–0xBF). Такой
- * текст получается из кодов знаков (encode()) или проверяется
- * is_printable_line(). Один знак занимает одно знакоместо: знаков двойной
- * ширины и комбинируемых знаков в шрифте нет (раздел 6.1 документа об
- * устройстве).
+ * текст получается из кодов знаков (encode()), проверяется
+ * is_printable_line() или читается по знакам (decode()). Один знак
+ * занимает одно знакоместо: знаков двойной ширины и комбинируемых знаков
+ * в шрифте нет (раздел 6.1 документа об устройстве).
  */
 
 
@@ -84,6 +85,63 @@ int moka::vt::utf8::encode(std::uint32_t code_point, std::array<char, MAX_BYTES>
     bytes[2] = static_cast<char>(0x80 | ((code_point >> 6) & 0x3F));
     bytes[3] = static_cast<char>(0x80 | (code_point & 0x3F));
     return 4;
+}
+
+/**
+ * @brief Читает знак UTF-8.
+ *
+ * Испорченная запись — продолжающий байт без начала, недопустимый первый
+ * байт, знак, оборванный концом текста или другим знаком, избыточная
+ * запись (длиннее, чем нужно коду), половинка суррогатной пары и код
+ * больше U+10FFFF.
+ *
+ * @param text Текст.
+ * @param index Где начинается знак, байты; меньше длины @p text.
+ * @param code_point Код знака; при испорченной записи не меняется.
+ * @return Длина записи знака, 1–4 байта; 0 — запись испорчена.
+ */
+std::size_t moka::vt::utf8::decode(std::string_view text, std::size_t index,
+                                   std::uint32_t &code_point)
+{
+    const std::uint8_t byte = static_cast<std::uint8_t>(text[index]);
+    std::uint32_t value = 0;
+    std::uint32_t min_code_point = 0;
+    std::size_t count = 0;
+    if (byte < 0x80)
+        value = byte;
+    else if (byte >= 0xC2 && byte <= 0xDF)
+    {
+        value = byte & 0x1F;
+        min_code_point = 0x80;
+        count = 1;
+    }
+    else if (byte >= 0xE0 && byte <= 0xEF)
+    {
+        value = byte & 0x0F;
+        min_code_point = 0x800;
+        count = 2;
+    }
+    else if (byte >= 0xF0 && byte <= 0xF4)
+    {
+        value = byte & 0x07;
+        min_code_point = 0x10000;
+        count = 3;
+    }
+    else
+        return 0;
+
+    if (index + count >= text.size())
+        return 0;
+    for (std::size_t i = 1; i <= count; ++i)
+    {
+        if (!moka::vt::p::is_utf8_continuation(text[index + i]))
+            return 0;
+        value = (value << 6) | (static_cast<std::uint8_t>(text[index + i]) & 0x3F);
+    }
+    if (value < min_code_point || value > 0x10FFFF || (value >= 0xD800 && value <= 0xDFFF))
+        return 0;
+    code_point = value;
+    return count + 1;
 }
 
 /**
@@ -152,9 +210,8 @@ bool moka::vt::utf8::is_printable(std::uint32_t code_point)
 /**
  * @brief Проверяет, что текст — правильный UTF-8 из одних печатных знаков.
  *
- * Испорченная запись — продолжающий байт без начала, недопустимый первый
- * байт, оборванный знак, избыточная запись — делает текст неправильным, как
- * и управляющий знак (is_printable()).
+ * Испорченная запись (decode()) делает текст неправильным, как и
+ * управляющий знак (is_printable()).
  *
  * @param text Текст.
  * @return @c true, если текст можно показать и править как строку.
@@ -164,45 +221,11 @@ bool moka::vt::utf8::is_printable_line(std::string_view text)
     std::size_t index = 0;
     while (index < text.size())
     {
-        const std::uint8_t byte = static_cast<std::uint8_t>(text[index]);
         std::uint32_t code_point = 0;
-        std::uint32_t min_code_point = 0;
-        std::size_t count = 0;
-        if (byte < 0x80)
-            code_point = byte;
-        else if (byte >= 0xC2 && byte <= 0xDF)
-        {
-            code_point = byte & 0x1F;
-            min_code_point = 0x80;
-            count = 1;
-        }
-        else if (byte >= 0xE0 && byte <= 0xEF)
-        {
-            code_point = byte & 0x0F;
-            min_code_point = 0x800;
-            count = 2;
-        }
-        else if (byte >= 0xF0 && byte <= 0xF4)
-        {
-            code_point = byte & 0x07;
-            min_code_point = 0x10000;
-            count = 3;
-        }
-        else
+        const std::size_t count = decode(text, index, code_point);
+        if (count == 0 || !is_printable(code_point))
             return false;
-
-        // Знак оборван концом текста.
-        if (index + count >= text.size())
-            return false;
-        for (std::size_t i = 1; i <= count; ++i)
-        {
-            if (!moka::vt::p::is_utf8_continuation(text[index + i]))
-                return false;
-            code_point = (code_point << 6) | (static_cast<std::uint8_t>(text[index + i]) & 0x3F);
-        }
-        if (code_point < min_code_point || !is_printable(code_point))
-            return false;
-        index += count + 1;
+        index += count;
     }
     return true;
 }

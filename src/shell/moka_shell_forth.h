@@ -27,7 +27,16 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
+
+
+namespace moka::editor
+{
+
+class editor;
+
+}
 
 
 namespace moka::shell
@@ -57,6 +66,7 @@ public:
     void board_test();
     void memstat();
     void save();
+    void request_edit(std::string_view name);
 
 private:
 
@@ -77,7 +87,10 @@ private:
     void load_words();
     bool words_path(std::string_view name, std::array<char, 64> &path) const;
     void evaluate(std::string_view line);
+    void edit();
+    bool save_text(moka::editor::editor &editor, std::string &name, bool allow_losses);
     void report_error(std::string_view line, ff_error_t error, const char *file);
+    void report_failure(std::string_view message);
     void mark_error(std::string_view line, std::size_t position);
     bool is_top_level() const;
     void update_prompt();
@@ -151,6 +164,32 @@ private:
      *        предупреждения «не уникально» не выводятся.
      */
     bool _is_loading_words;
+
+    /** @brief Имя слова, которое просит открыть в редакторе слово @c edit (request_edit()). */
+    std::string _edit_name;
+
+    /**
+     * @brief Просило ли слово @c edit открыть редактор: он откроется, когда строка
+     *        выполнится (edit()).
+     */
+    bool _is_edit_requested;
+
+    /**
+     * @brief Буфер обмена полноэкранного редактора.
+     *
+     * Он живёт в оболочке, а не в редакторе: вырезанное в одном слове
+     * вставляется в другое и после выхода из редактора.
+     */
+    std::string _clipboard;
+
+    /**
+     * @brief Куда собирается вывод Форта вместо терминала; @c nullptr — на терминал.
+     *
+     * Пока редактор пересобирает слово (save_text()), вывод и
+     * предупреждения ff на экране редактора были бы мусором: они
+     * собираются здесь, и редактор показывает их в своём сообщении.
+     */
+    std::string *_capture;
 };
 
 }

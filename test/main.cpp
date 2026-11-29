@@ -3,6 +3,7 @@
  * @brief Точка входа проверок на ПК: запускает все наборы и сообщает итог.
  */
 
+#include "moka_editor_tests.h"
 #include "moka_test.h"
 #include "moka_vt_tests.h"
 
@@ -24,6 +25,9 @@ int main()
     moka::vt::test::utf8_tests(context);
     moka::vt::test::line_history_tests(context);
     moka::vt::test::line_edit_tests(context);
+    moka::editor::test::text_tests(context);
+    moka::editor::test::undo_history_tests(context);
+    moka::editor::test::editor_tests(context);
     std::printf("%d checks, %d failed.\n", context.checks(), context.failures());
     return context.failures() == 0 ? 0 : 1;
 }

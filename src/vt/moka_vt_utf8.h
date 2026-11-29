@@ -20,6 +20,7 @@ public:
     utf8() = delete;
 
     static int encode(std::uint32_t code_point, std::array<char, MAX_BYTES> &bytes);
+    static std::size_t decode(std::string_view text, std::size_t index, std::uint32_t &code_point);
     static std::size_t next(std::string_view text, std::size_t index);
     static std::size_t previous(std::string_view text, std::size_t index);
     static int length(std::string_view text);

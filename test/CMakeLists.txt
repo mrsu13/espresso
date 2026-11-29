@@ -1,6 +1,7 @@
-# Проверки на ПК. Части терминала moka::vt, которые не зависят от ESP-IDF,
-# собираются обычным компилятором вместе с наборами проверок из этого
-# каталога; запуск — test/run.sh.
+# Проверки на ПК. Части терминала moka::vt и полноэкранный редактор
+# moka::editor, которые не зависят от ESP-IDF, собираются обычным
+# компилятором вместе с наборами проверок из этого каталога; запуск —
+# test/run.sh.
 cmake_minimum_required(VERSION 3.20)
 project(moka_tests LANGUAGES CXX)
 
@@ -13,6 +14,8 @@ set(moka_src_dir "${CMAKE_CURRENT_LIST_DIR}/../src")
 # Из программы берутся только файлы, не зависящие от ESP-IDF.
 add_executable(moka_tests
                main.cpp
+               editor/moka_editor_editor_test.cpp
+               editor/moka_editor_text_test.cpp
                vt/moka_vt_input_parser_test.cpp
                vt/moka_vt_keys_test.cpp
                vt/moka_vt_line_edit_test.cpp
@@ -20,6 +23,10 @@ add_executable(moka_tests
                vt/moka_vt_parser_test.cpp
                vt/moka_vt_scrollback_test.cpp
                vt/moka_vt_screen_test.cpp
+               "${moka_src_dir}/editor/moka_editor_editor.cpp"
+               "${moka_src_dir}/editor/moka_editor_text.cpp"
+               "${moka_src_dir}/editor/moka_editor_undo_history.cpp"
+               "${moka_src_dir}/editor/moka_editor_view.cpp"
                "${moka_src_dir}/vt/moka_vt_command.cpp"
                "${moka_src_dir}/vt/moka_vt_input_parser.cpp"
                "${moka_src_dir}/vt/moka_vt_keys.cpp"
@@ -33,7 +40,9 @@ add_executable(moka_tests
 
 target_include_directories(moka_tests PRIVATE
                            "${CMAKE_CURRENT_LIST_DIR}"
+                           "${CMAKE_CURRENT_LIST_DIR}/editor"
                            "${CMAKE_CURRENT_LIST_DIR}/vt"
+                           "${moka_src_dir}/editor"
                            "${moka_src_dir}/vt"
                            "${moka_src_dir}/ps2"
                            "${moka_src_dir}/tools")

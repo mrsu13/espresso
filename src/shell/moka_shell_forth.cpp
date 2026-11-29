@@ -12,6 +12,10 @@
 
 #include "moka_board_test.h"
 #include "moka_core_usage.h"
+#include "moka_editor_config.h"
+#include "moka_editor_editor.h"
+#include "moka_editor_messages.h"
+#include "moka_editor_position.h"
 #include "moka_log.h"
 #include "moka_shell_terminal_words.h"
 #include "moka_vt_controls.h"
@@ -31,6 +35,7 @@
 #include <initializer_list>
 #include <new>
 #include <optional>
+#include <string>
 
 
 /**
@@ -74,6 +79,11 @@
  *
  * Словарь, сохранённый словом @c save, — файл @c moka.ff на SD-карте —
  * оболочка загружает при запуске (раздел 7.7).
+ *
+ * Слово @c edit открывает полноэкранный редактор (edit(), раздел 8),
+ * когда строка, в которой оно было, выполнится: тогда никакое слово не
+ * выполняется, и пересборка правленого слова может забыть и создать
+ * заново любые слова после него.
  */
 
 
@@ -168,6 +178,19 @@ constexpr std::string_view NEW_WORDS_FILE = "moka.new";
 /** @brief Прежний файл словаря: им становится @c WORDS_FILE, когда @c save записал новый. */
 constexpr std::string_view OLD_WORDS_FILE = "moka.bak";
 
+/**
+ * @brief Сколько кучи должно быть свободно, чтобы открыть полноэкранный редактор, байты.
+ *
+ * Текст, история правок, буфер обмена и строки экрана редактора вместе
+ * занимают до 25 КБ, обычно — несколько килобайт; без памяти на них
+ * программа остановилась бы, поэтому редактор открывается, только если
+ * столько свободно.
+ */
+constexpr std::size_t EDITOR_HEAP = 16 * 1024;
+
+/** @brief Сколько вывода Форта во время пересборки собирается для сообщения редактора, байты. */
+constexpr std::size_t CAPTURE_LIMIT = 512;
+
 
 /**
  * @brief Возвращает сообщение о прерывании.
@@ -203,6 +226,49 @@ std::size_t forth_word_count(const ff_t *ff)
         if (ff_word_at(ff, i, &info) && !(info.flags & (FF_WORD_HOST | FF_WORD_STATIC)))
             ++count;
     return count;
+}
+
+/**
+ * @brief Делает из вывода Форта строку для сообщения редактора.
+ *
+ * Последовательности ESC — цвет предупреждений — пропадают, переводы
+ * строк и другие управляющие знаки становятся пробелами, пробелы подряд
+ * — одним.
+ *
+ * @param output Вывод Форта.
+ * @return Строка без пробелов в начале и в конце.
+ */
+std::string plain_text(std::string_view output)
+{
+    std::string text;
+    std::size_t index = 0;
+    while (index < output.size())
+    {
+        const std::uint8_t byte = static_cast<std::uint8_t>(output[index]);
+        if (byte == moka::vt::ESC)
+        {
+            ++index;
+            if (index < output.size() && output[index] == '[')
+            {
+                ++index;
+                while (index < output.size() && (output[index] < 0x40 || output[index] > 0x7E))
+                    ++index;
+            }
+            ++index;
+            continue;
+        }
+        if (byte <= 0x20)
+        {
+            if (!text.empty() && text.back() != ' ')
+                text.push_back(' ');
+        }
+        else
+            text.push_back(output[index]);
+        ++index;
+    }
+    if (!text.empty() && text.back() == ' ')
+        text.pop_back();
+    return text;
 }
 
 /**
@@ -250,6 +316,10 @@ moka::shell::forth::forth(moka::vt::terminal &terminal, const moka::sd_card &sd_
     , _is_board_test_running{false}
     , _is_button_pressed{false}
     , _is_loading_words{false}
+    , _edit_name{}
+    , _is_edit_requested{false}
+    , _clipboard{}
+    , _capture{nullptr}
 {
     // Слова Форта дополняются в строке оболочки; строку слова accept
     // набирают для программы, и там дополнять нечем.
@@ -351,12 +421,21 @@ void moka::shell::forth::throw_interrupt()
  * @brief Выводит текст на терминал и отмечает, что после строки был вывод.
  *
  * Через него выводят и слова Форта: от отметки зависит, где встанет знак
- * @c ^ под ошибкой (mark_error()).
+ * @c ^ под ошибкой (mark_error()). Пока редактор пересобирает слово,
+ * текст не выводится, а собирается для его сообщения (@c _capture) —
+ * первые @c moka::shell::p::CAPTURE_LIMIT байтов.
  *
  * @param text Байты потока вывода.
  */
 void moka::shell::forth::write(std::string_view text)
 {
+    if (_capture)
+    {
+        const std::size_t room = moka::shell::p::CAPTURE_LIMIT
+            - std::min(_capture->size(), moka::shell::p::CAPTURE_LIMIT);
+        _capture->append(text.substr(0, room));
+        return;
+    }
     _terminal.write(text);
     _has_output = true;
 }
@@ -562,6 +641,21 @@ void moka::shell::forth::memstat()
                   heap_free, heap_largest, heap_lowest, forth_used, moka::shell::p::MEMORY_LIMIT,
                   stack_used, stack);
     write(text.data());
+}
+
+/**
+ * @brief Просит открыть слово в полноэкранном редакторе — для слова @c edit.
+ *
+ * Редактор откроется, когда выполнится строка, в которой было слово
+ * (evaluate()), и если в ней не было ошибки; из нескольких просьб в одной
+ * строке исполняется последняя.
+ *
+ * @param name Имя слова.
+ */
+void moka::shell::forth::request_edit(std::string_view name)
+{
+    _edit_name.assign(name);
+    _is_edit_requested = true;
 }
 
 /**
@@ -845,6 +939,7 @@ void moka::shell::forth::evaluate(std::string_view line)
     _has_output = false;
     _last_yield_us = esp_timer_get_time();
     _is_interrupted = false;
+    _is_edit_requested = false;
     _is_running = true;
     const ff_error_t error = ff_eval(_ff.get(), _source.data());
     _is_running = false;
@@ -852,6 +947,233 @@ void moka::shell::forth::evaluate(std::string_view line)
         report_error(source, error, nullptr);
     if (is_top_level() && ff_depth(_ff.get()) == 0)
         ff_release_strings(_ff.get());
+    if (error == FF_OK && _is_edit_requested)
+        edit();
+}
+
+/**
+ * @brief Открывает в полноэкранном редакторе слово, которое просило слово @c edit.
+ *
+ * Текст слова — тот, что выводит @c see (ff_word_source()), для нового
+ * имени — заготовка определения. У слова без текста — встроенного в ff
+ * или слова терминала — и у слишком длинного текста редактор не
+ * открывается: оболочка сообщает об ошибке. Не открывается он и без
+ * @c moka::shell::p::EDITOR_HEAP свободной кучи.
+ *
+ * Пока редактор открыт, код Форта не выполняется, и Ctrl+C — обычная
+ * клавиша: она копирует выделение. Клавиши читаются, пока редактор не
+ * закончит, а экран рисуется, когда ввод иссяк: вставка из терминала ПК
+ * не рисует экран на каждый знак. Сохраняет текст save_text().
+ */
+void moka::shell::forth::edit()
+{
+    ff_t *const ff = _ff.get();
+    _is_edit_requested = false;
+    std::string name;
+    name.swap(_edit_name);
+
+    std::string text;
+    moka::editor::position cursor{};
+    if (const ff_word_t *const word = ff_find(ff, name.c_str()))
+    {
+        const char *const source = ff_word_source(ff, word);
+        if (!source)
+        {
+            report_failure(ff_strerror(ff));
+            return;
+        }
+        text.assign(source);
+        // Текст see кончается переводом строки: в редакторе за ним была бы
+        // пустая строка.
+        if (!text.empty() && text.back() == '\n')
+            text.pop_back();
+    }
+    else
+    {
+        // Заготовка — в том виде, в каком see выводит определения; курсор —
+        // на месте тела.
+        text = ": " + name + "\n    \n;";
+        cursor = moka::editor::position{.line = 1, .byte = 4};
+    }
+
+    if (text.size() > moka::editor::MAX_TEXT_BYTES)
+    {
+        std::array<char, 160> message{};
+        std::snprintf(message.data(), message.size(),
+                      FF_TR(ff,
+                            FF_TR_EN("'%s' is too long to edit: %zu bytes, the editor takes "
+                                     "%zu at most."),
+                            FF_TR_RU("«%s» слишком длинное для редактора: %zu байт, а он берёт "
+                                     "не больше %zu.")),
+                      name.c_str(), text.size(), moka::editor::MAX_TEXT_BYTES);
+        report_failure(message.data());
+        return;
+    }
+    if (heap_caps_get_free_size(MALLOC_CAP_DEFAULT) < moka::shell::p::EDITOR_HEAP)
+    {
+        report_failure(FF_TR(ff, FF_TR_EN("Not enough memory for the editor."),
+                             FF_TR_RU("Не хватает памяти для редактора.")));
+        return;
+    }
+
+    std::array<char, 64> too_long{};
+    std::snprintf(too_long.data(), too_long.size(),
+                  FF_TR(ff, FF_TR_EN("The text would be longer than %zu KB."),
+                        FF_TR_RU("Текст стал бы длиннее %zu КБ.")),
+                  moka::editor::MAX_TEXT_BYTES / 1024);
+    const moka::editor::messages messages{
+        .hint = FF_TR(ff, FF_TR_EN("^S save  Esc quit  ^Z undo  Alt+Z redo  Shift+arrows select"),
+                      FF_TR_RU("^S сохранить  Esc выход  ^Z отменить  Alt+Z вернуть")),
+        .modified = FF_TR(ff, FF_TR_EN("modified"), FF_TR_RU("изменён")),
+        .quit_question =
+            FF_TR(ff, FF_TR_EN("Save the changes? Y — save, N — don't save, Esc — back."),
+                  FF_TR_RU("Сохранить изменения? Y — да, N — нет, Esc — вернуться.")),
+        .too_long = too_long.data()};
+    const std::unique_ptr<moka::editor::editor> editor =
+        std::make_unique<moka::editor::editor>(_terminal, messages, _clipboard);
+    editor->start(name, text, cursor, _terminal.columns(), _terminal.rows());
+    text = std::string{};
+
+    bool is_quit_after_save = false;
+    while (true)
+    {
+        if (!_terminal.is_input_ready())
+            editor->draw();
+        const std::optional<moka::vt::key_event> key = _terminal.read_key(-1);
+        if (!key)
+            continue;
+        const moka::editor::editor::result result = editor->feed(*key);
+        if (result == moka::editor::editor::result::quit)
+            break;
+        if (result == moka::editor::editor::result::editing)
+            continue;
+        // Ответ Y на вопрос о потерях повторяет прошлое сохранение — и выход после него.
+        if (result != moka::editor::editor::result::confirmed)
+            is_quit_after_save = result == moka::editor::editor::result::save_and_quit;
+        if (save_text(*editor, name, result == moka::editor::editor::result::confirmed)
+            && is_quit_after_save)
+            break;
+    }
+    editor->stop();
+    _has_output = true;
+}
+
+/**
+ * @brief Сохраняет текст редактора: пересобирает слово (ff_rebuild(), раздел 8.3).
+ *
+ * Слово, имя которого в заголовке редактора, заменяется текстом, а слова
+ * после него компилируются заново; слова ещё нет — текст его определяет.
+ * Вывод Форта за это время собирается и показывается в сообщении
+ * редактора вместе с итогом. Если текст определил слово с другим именем,
+ * оно — новое слово, и дальше редактор правит его: имя и заголовок
+ * меняются.
+ *
+ * Если пересборка потеряла бы то, о чём предупреждает ff, редактор
+ * спрашивает, пересобрать ли всё равно; ответ Y снова вызывает
+ * save_text() с @p allow_losses. Ошибка в тексте ставит курсор на своё
+ * место. Ctrl+C и K1 прерывают пересборку, как строку: слова остаются
+ * прежними.
+ *
+ * @param editor Редактор.
+ * @param name Имя правленого слова; меняется, если текст определил другое.
+ * @param allow_losses Пересобирать, даже если что-то потеряется.
+ * @return @c true, если текст сохранён.
+ */
+bool moka::shell::forth::save_text(moka::editor::editor &editor, std::string &name,
+                                   bool allow_losses)
+{
+    ff_t *const ff = _ff.get();
+    const std::string source{editor.text()};
+    const ff_word_t *const word = ff_find(ff, name.c_str());
+    std::string output;
+    _capture = &output;
+    _last_yield_us = esp_timer_get_time();
+    _is_interrupted = false;
+    _is_running = true;
+    ff_rebuild_info_t info{};
+    const ff_error_t error = ff_rebuild(ff, word, source.c_str(), allow_losses, &info);
+    _is_running = false;
+    _capture = nullptr;
+    const std::string said = moka::shell::p::plain_text(output);
+
+    if (error == FF_OK)
+    {
+        std::array<char, 192> message{};
+        if (info.replaced && info.rebuilt == 0)
+            std::snprintf(message.data(), message.size(),
+                          FF_TR(ff, FF_TR_EN("'%s' compiled."), FF_TR_RU("«%s» скомпилировано.")),
+                          name.c_str());
+        else if (info.replaced)
+            std::snprintf(message.data(), message.size(),
+                          FF_TR(ff, FF_TR_EN("'%s' compiled; words after it compiled again: %zu."),
+                                FF_TR_RU("«%s» скомпилировано; слов после него скомпилировано "
+                                         "заново: %zu.")),
+                          name.c_str(), info.rebuilt);
+        else
+        {
+            // Слова текста добавлены в словарь: дальше правится самое новое.
+            // Встроенные слова ff_word_at() даёт последними, поэтому оно —
+            // последнее из остальных.
+            const std::string old_name = name;
+            ff_word_info_t newest{};
+            for (std::size_t index = ff_word_count(ff); index-- > 0;)
+            {
+                if (ff_word_at(ff, index, &newest)
+                    && (newest.flags & (FF_WORD_STATIC | FF_WORD_HOST)) == 0)
+                {
+                    name = newest.name;
+                    break;
+                }
+            }
+            editor.set_title(name);
+            if (word)
+                std::snprintf(message.data(), message.size(),
+                              FF_TR(ff, FF_TR_EN("'%s' defined; '%s' stays as it was."),
+                                    FF_TR_RU("«%s» определено, а «%s» осталось прежним.")),
+                              name.c_str(), old_name.c_str());
+            else
+                std::snprintf(message.data(), message.size(),
+                              FF_TR(ff, FF_TR_EN("'%s' defined."), FF_TR_RU("«%s» определено.")),
+                              name.c_str());
+        }
+        std::string text{message.data()};
+        if (!said.empty())
+        {
+            text.push_back(' ');
+            text.append(said);
+        }
+        editor.mark_saved(text);
+        return true;
+    }
+
+    // Потери: ff предупредил о них и ничего не изменил.
+    if (error == FF_ERR_UNSUPPORTED && !allow_losses && !info.in_source)
+    {
+        std::string question = said;
+        if (!question.empty())
+            question.push_back(' ');
+        question.append(FF_TR(ff, FF_TR_EN("Rebuild anyway, losing that? Y — yes, N — no."),
+                              FF_TR_RU("Всё равно пересобрать, потеряв это? Y — да, N — нет.")));
+        editor.ask(question);
+        return false;
+    }
+
+    std::string message{_is_interrupted && error == FF_ERR_ABORTED
+                            ? moka::shell::p::interrupt_message(ff)
+                            : ff_strerror(ff)};
+    if (!said.empty())
+    {
+        message.push_back(' ');
+        message.append(said);
+    }
+    if (info.in_source && ff_err_line(ff) >= 1)
+        editor.show_error(
+            message,
+            moka::editor::position{.line = static_cast<std::size_t>(ff_err_line(ff) - 1),
+                                   .byte = static_cast<std::size_t>(std::max(ff_err_pos(ff), 0))});
+    else
+        editor.show_message(message);
+    return false;
 }
 
 /**
@@ -878,6 +1200,8 @@ void moka::shell::forth::load_words()
     const ff_error_t error = ff_load(ff, path.data());
     _is_running = false;
     _is_loading_words = false;
+    // Редактор открывает только слово edit, набранное в строке.
+    _is_edit_requested = false;
     if (error != FF_OK)
         report_error({}, error, path.data());
     else
@@ -955,6 +1279,22 @@ void moka::shell::forth::report_error(std::string_view line, ff_error_t error, c
             write(FF_TR(_ff.get(), FF_TR_EN("Error: "), FF_TR_RU("Ошибка: ")));
         write(ff_strerror(_ff.get()));
     }
+    write(restore);
+    write("\n");
+}
+
+/**
+ * @brief Сообщает об ошибке без места в строке: сообщение красным, как у report_error().
+ * @param message Сообщение.
+ */
+void moka::shell::forth::report_failure(std::string_view message)
+{
+    start_line();
+    std::array<char, moka::vt::style::SGR_SIZE> sgr{};
+    const std::string_view restore = _terminal.current_style().sgr(sgr);
+    write(moka::shell::p::ERROR_COLOUR);
+    write(FF_TR(_ff.get(), FF_TR_EN("Error: "), FF_TR_RU("Ошибка: ")));
+    write(message);
     write(restore);
     write("\n");
 }
@@ -1103,9 +1443,18 @@ std::size_t moka::shell::forth::heap_reserve() const
 
 /**
  * @brief Переводит строку, если курсор не в начале строки экрана.
+ *
+ * Пока вывод собирается для редактора (@c _capture), перевод строки
+ * добавляется к собранному, если оно не кончается им.
  */
 void moka::shell::forth::start_line()
 {
+    if (_capture)
+    {
+        if (!_capture->empty() && _capture->back() != '\n')
+            write("\n");
+        return;
+    }
     if (_terminal.cursor_column() != 0)
         write("\n");
 }

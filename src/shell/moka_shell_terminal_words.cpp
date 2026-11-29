@@ -38,7 +38,8 @@
  * терминале ПК; @c video-mode. Время: @c ms, а @c counter и @c timer
  * засекают время кода. Звук: @c beep и @c tone. Плата: проверка
  * @c board-test и сводка памяти @c memstat. Словарь: @c save сохраняет
- * его на SD-карту (раздел 7.7).
+ * его на SD-карту (раздел 7.7), @c edit открывает слово в полноэкранном
+ * редакторе (раздел 8).
  *
  * Номер события — moka::vt::key_event::value(): код знака или номер особой
  * клавиши с признаками. Для @c ekey>char знак — только знак без
@@ -367,6 +368,35 @@ const ff_native_word_t moka::shell::terminal_words::WORDS[] = {
                        "которое его вызывает, — без действия.\n"
                        "\n"
                        "О последних двух *save* предупреждает.")),
+    FF_NATIVE("edit", &moka::shell::terminal_words::edit,
+              FF_TR_EN("( \"name\" -- )  Edit a word\n"
+                       "Opens the full-screen editor on the text of *name* — what *see* prints — "
+                       "or, for a new name, on an empty definition; the editor opens once the "
+                       "line is done. *Ctrl+S* or *F2* compiles the text: the word takes its "
+                       "place, and the words defined after it are compiled again, so that they "
+                       "use the new version. A text that defines another name makes a new word, "
+                       "and the old one stays. *Esc* leaves the editor, asking first if the "
+                       "text isn't saved.\n"
+                       "\n"
+                       "Keys: arrows, *Home*, *End*, *PgUp*, *PgDn* and *Ctrl+Home*, "
+                       "*Ctrl+End* move; with *Shift* they select. *Ctrl+C*, *Ctrl+X* and "
+                       "*Ctrl+V* copy, cut and paste; *Ctrl+K*, *Ctrl+U* and *Ctrl+W* delete "
+                       "into the same buffer, as in the line editor. *Ctrl+Z* undoes, *Alt+Z* "
+                       "redoes. *Tab* and *Shift+Tab* indent and unindent."),
+              FF_TR_RU("( \"имя\" -- )  Править слово\n"
+                       "Открывает полноэкранный редактор с текстом слова *имя* — тем, что "
+                       "выводит *see*, — а для нового имени — с пустым определением; редактор "
+                       "открывается, когда строка выполнена. *Ctrl+S* или *F2* компилирует "
+                       "текст: слово встаёт на своё место, а слова, определённые после него, "
+                       "компилируются заново и пользуются новой версией. Текст с другим именем "
+                       "создаёт новое слово, а прежнее остаётся. *Esc* — выход из редактора; "
+                       "если текст не сохранён, редактор сначала спрашивает.\n"
+                       "\n"
+                       "Клавиши: стрелки, *Home*, *End*, *PgUp*, *PgDn*, *Ctrl+Home* и "
+                       "*Ctrl+End* двигают курсор, с *Shift* — выделяют. *Ctrl+C*, *Ctrl+X* и "
+                       "*Ctrl+V* копируют, вырезают и вставляют; *Ctrl+K*, *Ctrl+U* и *Ctrl+W* "
+                       "удаляют в тот же буфер, как в редакторе строки. *Ctrl+Z* отменяет правку, "
+                       "*Alt+Z* возвращает. *Tab* и *Shift+Tab* добавляют и убирают отступ.")),
     FF_NATIVE_END,
 };
 
@@ -703,6 +733,23 @@ void moka::shell::terminal_words::memstat(ff_t *ff)
 void moka::shell::terminal_words::save(ff_t *ff)
 {
     shell(ff).save();
+}
+
+/**
+ * @brief Слово @c edit ( "имя" -- ): открывает слово в полноэкранном редакторе
+ *        (moka::shell::forth::request_edit()).
+ *
+ * Редактор открывается, когда строка выполнена: тогда никакое слово не
+ * выполняется, и пересборка (раздел 8.3) может забыть и создать заново
+ * любые слова после правленого.
+ *
+ * @param ff Движок.
+ */
+void moka::shell::terminal_words::edit(ff_t *ff)
+{
+    const char *const name = ff_parse_name(ff, "edit");
+    if (name)
+        shell(ff).request_edit(name);
 }
 
 /**

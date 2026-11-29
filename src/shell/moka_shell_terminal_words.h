@@ -49,6 +49,7 @@ private:
     static void board_test(ff_t *ff);
     static void memstat(ff_t *ff);
     static void save(ff_t *ff);
+    static void edit(ff_t *ff);
     static void set_colour(ff_t *ff, int base, int bright_base);
     static moka::shell::forth &shell(ff_t *ff);
 };

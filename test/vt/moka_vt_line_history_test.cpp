@@ -95,6 +95,32 @@ void moka::vt::test::utf8_tests(moka::test::context &context)
     MOKA_CHECK(context, !moka::vt::utf8::is_printable_line("\xED\xA0\x80"));
     MOKA_CHECK(context, !moka::vt::utf8::is_printable_line("\x80"));
     MOKA_CHECK(context, !moka::vt::utf8::is_printable_line("\xC2\x85"));
+
+    context.set_case("decode");
+    std::uint32_t code_point = 0;
+    MOKA_CHECK_EQUAL(context, static_cast<long long>(moka::vt::utf8::decode("aж", 0, code_point)),
+                     1);
+    MOKA_CHECK_EQUAL(context, static_cast<long long>(code_point), 'a');
+    MOKA_CHECK_EQUAL(context, static_cast<long long>(moka::vt::utf8::decode("aж", 1, code_point)),
+                     2);
+    MOKA_CHECK_EQUAL(context, static_cast<long long>(code_point), 0x0436);
+    MOKA_CHECK_EQUAL(
+        context, static_cast<long long>(moka::vt::utf8::decode("\xF0\x9F\x98\x80", 0, code_point)),
+        4);
+    MOKA_CHECK_EQUAL(context, static_cast<long long>(code_point), 0x1F600);
+    MOKA_CHECK_EQUAL(context, static_cast<long long>(moka::vt::utf8::decode("\x09", 0, code_point)),
+                     1);
+    MOKA_CHECK_EQUAL(context, static_cast<long long>(moka::vt::utf8::decode("\xD0", 0, code_point)),
+                     0);
+    MOKA_CHECK_EQUAL(context,
+                     static_cast<long long>(moka::vt::utf8::decode("\xC0\xAF", 0, code_point)), 0);
+    MOKA_CHECK_EQUAL(
+        context, static_cast<long long>(moka::vt::utf8::decode("\xED\xA0\x80", 0, code_point)), 0);
+    MOKA_CHECK_EQUAL(
+        context, static_cast<long long>(moka::vt::utf8::decode("\xF4\x90\x80\x80", 0, code_point)),
+        0);
+    MOKA_CHECK_EQUAL(context, static_cast<long long>(moka::vt::utf8::decode("\x80", 0, code_point)),
+                     0);
 }
 
 /**
