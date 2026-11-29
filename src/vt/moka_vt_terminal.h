@@ -1,10 +1,12 @@
 #pragma once
 
 #include "moka_non_copyable.h"
+#include "moka_ps2_mouse_status.h"
 #include "moka_ps2_virtual_key_item.h"
 #include "moka_sound_sound_generator.h"
 #include "moka_vt_config.h"
 #include "moka_vt_display.h"
+#include "moka_vt_input_event.h"
 #include "moka_vt_input_parser.h"
 #include "moka_vt_interrupt_handler.h"
 #include "moka_vt_key_event.h"
@@ -42,6 +44,7 @@ public:
     void begin();
     void write(std::string_view text) override;
     int read(int time_out_ms);
+    std::optional<moka::vt::input_event> read_event(int time_out_ms);
     std::optional<moka::vt::key_event> read_key(int time_out_ms);
     bool is_input_ready();
 
@@ -78,6 +81,11 @@ private:
     void render();
     void show_current_lines();
     void on_key(const moka::ps2::virtual_key_item &item);
+    void update_mouse();
+    void detach_mouse();
+    void poll_mouse();
+    void on_mouse(const moka::ps2::mouse_status &status);
+    void push_mouse_report(int code, char final_byte);
     void push_input(std::string_view bytes);
     void flush_input();
 
@@ -168,6 +176,24 @@ private:
 
     /** @brief Фаза мигания курсора: @c true — курсор показан. */
     bool _is_cursor_on;
+
+    /**
+     * @brief Шлёт ли терминал отчёты мыши PS/2: программа их просит, и мышь
+     *        отдана экрану с указателем (update_mouse()).
+     *
+     * Меняется под мьютексом, а задача клавиатуры читает его и без мьютекса,
+     * чтобы знать, как часто смотреть на мышь, поэтому он атомарный.
+     */
+    std::atomic<bool> _is_mouse_on;
+
+    /** @brief Последнее состояние мыши PS/2: по нему видно, что изменилось. */
+    moka::ps2::mouse_status _mouse;
+
+    /** @brief Столбец экрана под указателем мыши при последнем состоянии. */
+    int _mouse_column;
+
+    /** @brief Строка экрана под указателем мыши при последнем состоянии. */
+    int _mouse_row;
 
     /** @brief Последний выведенный байт: LF после CR новой пары CR LF не требует. */
     char _last_byte;

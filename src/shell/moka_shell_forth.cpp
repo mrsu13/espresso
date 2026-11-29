@@ -21,7 +21,9 @@
 #include "moka_shell_terminal_words.h"
 #include "moka_vt_controls.h"
 #include "moka_vt_display.h"
+#include "moka_vt_input_event.h"
 #include "moka_vt_key_event.h"
+#include "moka_vt_mouse_event.h"
 #include "moka_vt_utf8.h"
 
 #include <esp_heap_caps.h>
@@ -37,6 +39,7 @@
 #include <new>
 #include <optional>
 #include <string>
+#include <variant>
 
 
 /**
@@ -1059,9 +1062,10 @@ void moka::shell::forth::evaluate(std::string_view line)
  * @c moka::shell::p::EDITOR_HEAP свободной кучи.
  *
  * Пока редактор открыт, код Форта не выполняется, и Ctrl+C — обычная
- * клавиша: она копирует выделение. Клавиши читаются, пока редактор не
- * закончит, а экран рисуется, когда ввод иссяк: вставка из терминала ПК
- * не рисует экран на каждый знак. Сохраняет текст save_text().
+ * клавиша: она копирует выделение. Клавиши и события мыши читаются, пока
+ * редактор не закончит, а экран рисуется, когда ввод иссяк: вставка из
+ * терминала ПК не рисует экран на каждый знак. Сохраняет текст
+ * save_text().
  *
  * Синтаксис подсвечивается по словарю ff (find()), а вид подсветки —
  * сколько ролей различать и чем — зависит от числа цветов видеорежима
@@ -1144,10 +1148,12 @@ void moka::shell::forth::edit()
     {
         if (!_terminal.is_input_ready())
             editor->draw();
-        const std::optional<moka::vt::key_event> key = _terminal.read_key(-1);
-        if (!key)
+        const std::optional<moka::vt::input_event> event = _terminal.read_event(-1);
+        if (!event)
             continue;
-        const moka::editor::editor::result result = editor->feed(*key);
+        const moka::vt::key_event *const key = std::get_if<moka::vt::key_event>(&*event);
+        const moka::vt::mouse_event *const mouse = std::get_if<moka::vt::mouse_event>(&*event);
+        const moka::editor::editor::result result = key ? editor->feed(*key) : editor->feed(*mouse);
         if (result == moka::editor::editor::result::quit)
             break;
         if (result == moka::editor::editor::result::editing)

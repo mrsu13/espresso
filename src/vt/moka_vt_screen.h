@@ -22,6 +22,22 @@ class screen : public moka::vt::interpreter, moka::non_copyable
 
 public:
 
+    /** @brief Какие события мыши программа просит сообщать: @c CSI ?1000h, @c ?1002h, @c ?1003h. */
+    enum class mouse_tracking_mode
+    {
+        /** @brief Никакие. */
+        off,
+
+        /** @brief Нажатия и отпускания кнопок и колесо (@c ?1000h). */
+        buttons,
+
+        /** @brief И движение с нажатой кнопкой (@c ?1002h). */
+        drag,
+
+        /** @brief И любое движение (@c ?1003h). */
+        motion,
+    };
+
     /** @brief Столбцы строки: с @c first по @c last включительно. */
     struct span
     {
@@ -44,6 +60,8 @@ public:
     inline bool is_wrap_pending() const;
     inline bool is_cursor_visible() const;
     inline bool is_alternate() const;
+    inline moka::vt::screen::mouse_tracking_mode mouse_tracking() const;
+    inline bool is_sgr_mouse() const;
 
     inline const moka::vt::scrollback &scrollback() const;
     inline int view_offset() const;
@@ -190,6 +208,12 @@ private:
     /** @brief Включён ли перенос в конце строки (@c CSI ?7h и @c CSI ?7l); общий для обеих сеток. */
     bool _is_autowrap_on;
 
+    /** @brief Какие события мыши программа просит сообщать; общее для обеих сеток. */
+    moka::vt::screen::mouse_tracking_mode _mouse_tracking;
+
+    /** @brief Просит ли программа отчёты мыши в кодировке SGR (@c CSI ?1006h). */
+    bool _is_sgr_mouse;
+
     /**
      * @brief Изменённые строки показанной сетки: разряд @c r — строка @c r.
      *
@@ -298,6 +322,29 @@ bool moka::vt::screen::is_wrap_pending() const
 bool moka::vt::screen::is_cursor_visible() const
 {
     return _is_cursor_visible;
+}
+
+/**
+ * @brief Сообщает, какие события мыши программа просит сообщать.
+ *
+ * Сам экран о мыши не знает: отчёты по мыши PS/2 шлёт в ввод терминал
+ * (moka::vt::terminal), если программа их просит.
+ *
+ * @return Последний из @c CSI ?1000h, @c ?1002h, @c ?1003h; после любого
+ *         из них с @c l и сначала — @c off.
+ */
+moka::vt::screen::mouse_tracking_mode moka::vt::screen::mouse_tracking() const
+{
+    return _mouse_tracking;
+}
+
+/**
+ * @brief Сообщает, просит ли программа отчёты мыши в кодировке SGR.
+ * @return @c true между @c CSI ?1006h и @c CSI ?1006l.
+ */
+bool moka::vt::screen::is_sgr_mouse() const
+{
+    return _is_sgr_mouse;
 }
 
 /**

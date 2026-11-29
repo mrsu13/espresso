@@ -2,6 +2,7 @@
 
 #include "moka_non_copyable.h"
 #include "moka_vt_key_event.h"
+#include "moka_vt_mouse_event.h"
 
 #include <array>
 #include <cstdint>
@@ -20,6 +21,7 @@ public:
 
     std::optional<moka::vt::key_event> feed(std::uint8_t byte);
     std::optional<moka::vt::key_event> time_out();
+    std::optional<moka::vt::mouse_event> take_mouse();
     inline bool is_pending() const;
     void reset();
 
@@ -46,6 +48,7 @@ private:
     std::optional<moka::vt::key_event> step_csi(std::uint8_t byte);
     std::optional<moka::vt::key_event> step_ss3(std::uint8_t byte);
     std::optional<moka::vt::key_event> csi_key(std::uint8_t final_byte) const;
+    void read_mouse(std::uint8_t final_byte);
     std::uint32_t modifiers() const;
     std::optional<moka::vt::key_event> emit(moka::vt::key_event key);
     void start_ground();
@@ -69,12 +72,13 @@ private:
     int _utf8_remaining;
 
     /**
-     * @brief Первые два числовых параметра последовательности; @c -1 — параметр пропущен.
+     * @brief Первые три числовых параметра последовательности; @c -1 — параметр пропущен.
      *
-     * Первый — номер клавиши в <tt>ESC [номер~</tt>, второй — 1 плюс признаки
-     * (Shift — 1, Alt — 2, Ctrl — 4). У SS3 признаки — во втором.
+     * У клавиши первый — номер в <tt>ESC [номер~</tt>, второй — 1 плюс
+     * признаки (Shift — 1, Alt — 2, Ctrl — 4); у SS3 признаки — во втором.
+     * У отчёта мыши — кнопка с признаками, столбец и строка.
      */
-    std::array<int, 2> _params;
+    std::array<int, 3> _params;
 
     /** @brief Номер собираемого параметра: сколько @c ';' уже пришло. */
     int _param_index;
@@ -82,10 +86,17 @@ private:
     /**
      * @brief Пропустить ли последовательность.
      *
-     * В ней знак частной последовательности (<tt>< = > ?</tt>), @c ':' или
-     * промежуточный байт: такие шлют мышь и ответы терминала, но не клавиши.
+     * В ней знак частной последовательности (<tt>= > ?</tt>, а @c < — не в
+     * начале), @c ':' или промежуточный байт: такие шлют ответы терминала,
+     * но не клавиши.
      */
     bool _is_ignored;
+
+    /** @brief Отчёт ли мыши эта последовательность: после <tt>ESC [</tt> пришло @c <. */
+    bool _is_mouse;
+
+    /** @brief Отчёт мыши, который закончил последний feed(); его забирает take_mouse(). */
+    std::optional<moka::vt::mouse_event> _mouse;
 
     /** @brief Был ли последний знак CR: LF сразу после него отдельной клавишей не считается. */
     bool _is_after_cr;

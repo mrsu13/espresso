@@ -27,9 +27,12 @@
 #include <esp_err.h>
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cstddef>
 #include <cstdio>
+#include <cstdlib>
+#include <variant>
 
 
 /**
@@ -54,6 +57,13 @@
  * доходит, даже когда программа не читает ввод. Shift+PgUp и Shift+PgDn
  * на основном экране листают историю экрана и в ввод не попадают; любая
  * другая клавиша возвращает показ к текущим строкам.
+ *
+ * Мышь — как в xterm: пока программа просит отчёты мыши (@c CSI ?1000h,
+ * @c ?1002h или @c ?1003h вместе с @c ?1006h — кодировкой SGR), терминал
+ * показывает указатель мыши PS/2 и кладёт в ввод её отчёты —
+ * <tt>ESC [ < b ; x ; y M</tt> и <tt>m</tt>, — те же, что шлёт терминал
+ * ПК; read_event() отдаёт их событиями мыши moka::vt::mouse_event, а
+ * read_key() пропускает. Без просьбы мышь не видна и ничего не шлёт.
  *
  * Курсор мигает по таймеру FreeRTOS. Звонок BEL подаёт генератор звука.
  * Журнал ESP-IDF после begin() идёт через терминал, поэтому его строки не
@@ -133,6 +143,10 @@ moka::vt::terminal::terminal()
     , _log_line{}
     , _is_suspended{false}
     , _is_cursor_on{true}
+    , _is_mouse_on{false}
+    , _mouse{}
+    , _mouse_column{0}
+    , _mouse_row{0}
     , _last_byte{0}
 {
 }
@@ -242,20 +256,21 @@ int moka::vt::terminal::read(int time_out_ms)
 }
 
 /**
- * @brief Читает событие клавиатуры: знак или особую клавишу.
+ * @brief Читает событие ввода: знак, особую клавишу или событие мыши.
  *
- * Байты ввода собирает разборщик moka::vt::input_parser, так что знак UTF-8
- * или последовательность особой клавиши — одно событие (раздел 6.3
- * документа об устройстве). Продолжения начатой последовательности метод
- * ждёт не дольше @c moka::vt::ESCAPE_TIME_OUT_MS: ESC без продолжения —
- * клавиша Esc. Поэтому ждать он может и дольше @p time_out_ms. Событие,
- * начатое до сброса ввода (interrupt()), отбрасывается. События читает
- * одна задача; байты read() между вызовами read_key() читать можно.
+ * Байты ввода собирает разборщик moka::vt::input_parser, так что знак UTF-8,
+ * последовательность особой клавиши или отчёт мыши — одно событие (раздел
+ * 6.3 документа об устройстве). Продолжения начатой последовательности
+ * метод ждёт не дольше @c moka::vt::ESCAPE_TIME_OUT_MS: ESC без
+ * продолжения — клавиша Esc. Поэтому ждать он может и дольше
+ * @p time_out_ms. Событие, начатое до сброса ввода (interrupt()),
+ * отбрасывается. События читает одна задача; байты read() между вызовами
+ * читать можно.
  *
  * @param time_out_ms Сколько ждать первого байта, мс; меньше 0 — сколько потребуется.
  * @return Событие или ничего, если время вышло.
  */
-std::optional<moka::vt::key_event> moka::vt::terminal::read_key(int time_out_ms)
+std::optional<moka::vt::input_event> moka::vt::terminal::read_event(int time_out_ms)
 {
     while (true)
     {
@@ -271,12 +286,36 @@ std::optional<moka::vt::key_event> moka::vt::terminal::read_key(int time_out_ms)
                 return std::nullopt;
             // Продолжения нет; если и события нет, ждать дальше.
             if (const std::optional<moka::vt::key_event> key = _input_parser.time_out())
-                return key;
+                return *key;
             continue;
         }
         if (const std::optional<moka::vt::key_event> key =
                 _input_parser.feed(static_cast<std::uint8_t>(byte)))
-            return key;
+            return *key;
+        if (const std::optional<moka::vt::mouse_event> mouse = _input_parser.take_mouse())
+            return *mouse;
+    }
+}
+
+/**
+ * @brief Читает событие клавиатуры: знак или особую клавишу.
+ *
+ * То же, что read_event(), но события мыши пропускаются: их ждёт только
+ * тот, кто просил отчёты мыши, — полноэкранный редактор. Если пришло
+ * событие мыши, время @p time_out_ms отсчитывается заново.
+ *
+ * @param time_out_ms Сколько ждать первого байта, мс; меньше 0 — сколько потребуется.
+ * @return Событие или ничего, если время вышло.
+ */
+std::optional<moka::vt::key_event> moka::vt::terminal::read_key(int time_out_ms)
+{
+    while (true)
+    {
+        const std::optional<moka::vt::input_event> event = read_event(time_out_ms);
+        if (!event)
+            return std::nullopt;
+        if (const moka::vt::key_event *const key = std::get_if<moka::vt::key_event>(&*event))
+            return *key;
     }
 }
 
@@ -314,6 +353,8 @@ void moka::vt::terminal::set_mode(int mode)
     // экрана — большие сплошные куски, а буфер кадра собирается и из
     // кусков поменьше. Если изображение выйдет ниже, start_screen() на
     // месте этого экрана создаст экран меньше.
+    // Мышь — у видеоконтроллера, который сейчас остановится.
+    detach_mouse();
     _renderer.reset();
     _parser.reset();
     _screen.reset();
@@ -459,8 +500,8 @@ void moka::vt::terminal::stop_sound()
  * @brief Заново ищет клавиатуру и мышь PS/2, которых не было.
  *
  * Найденное устройство не трогается. Сброс устройства занимает до двух
- * секунд. Сам терминал мышью не пользуется: она нужна проверке платы, а
- * позже — полноэкранному редактору.
+ * секунд. Мышь нужна проверке платы и программам, которые просят отчёты
+ * мыши, — полноэкранному редактору.
  */
 void moka::vt::terminal::check_devices()
 {
@@ -535,6 +576,8 @@ void moka::vt::terminal::suspend()
     {
         const moka::vt::p::guard guard{_lock};
         assert(!_is_suspended);
+        // Мышь достаётся другой программе вместе с монитором.
+        detach_mouse();
         _is_suspended = true;
         xTimerStop(_blink_timer, portMAX_DELAY);
         // Рисование ссылается на холст, а холст уничтожается вместе с
@@ -567,6 +610,7 @@ void moka::vt::terminal::resume()
         _is_suspended = false;
         _is_cursor_on = true;
         start_screen();
+        update_mouse();
         xTimerStart(_blink_timer, portMAX_DELAY);
     }
     xTaskNotifyGive(_keyboard_task);
@@ -579,7 +623,9 @@ void moka::vt::terminal::resume()
  * @brief Задача клавиатуры: переводит нажатия клавиш PS/2 в байты ввода.
  *
  * Клавишу задача ждёт не дольше @c moka::vt::KEYBOARD_WAIT_MS, а затем
- * проверяет, не приостановлен ли терминал. Если приостановлен, она
+ * проверяет, не приостановлен ли терминал. Пока программа просит отчёты
+ * мыши, задача ждёт клавишу не дольше @c moka::vt::MOUSE_POLL_MS и после
+ * каждого ожидания переводит состояния мыши PS/2 в отчёты (poll_mouse()). Если приостановлен, она
  * сообщает об этом suspend() — клавиатура свободна — и ждёт уведомления
  * от resume(), не трогая клавиш: их читает программа, которой отдана
  * клавиатура. Задача останавливается в начале цикла, не держа ни мьютекса,
@@ -600,8 +646,13 @@ void moka::vt::terminal::keyboard_task(void *arg)
             ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
             continue;
         }
-        if (keyboard->get_next_virtual_key(&item, moka::vt::KEYBOARD_WAIT_MS) && item.down)
+        const bool is_mouse_on = terminal._is_mouse_on;
+        if (keyboard->get_next_virtual_key(
+                &item, is_mouse_on ? moka::vt::MOUSE_POLL_MS : moka::vt::KEYBOARD_WAIT_MS)
+            && item.down)
             terminal.on_key(item);
+        if (is_mouse_on)
+            terminal.poll_mouse();
     }
 }
 
@@ -737,7 +788,9 @@ void moka::vt::terminal::start_screen()
  * @brief Выводит текст; мьютекс уже захвачен.
  *
  * Текст идёт кусками через небольшой буфер, в котором одиночный LF
- * заменяется на CR LF. Курсор на время вывода показывается.
+ * заменяется на CR LF. Курсор на время вывода показывается. Если текст
+ * включил или выключил отчёты мыши, мышь PS/2 отдаётся экрану или
+ * отнимается у него (update_mouse()).
  *
  * @param text Байты потока вывода.
  */
@@ -760,6 +813,7 @@ void moka::vt::terminal::put(std::string_view text)
     }
     feed(std::string_view{chunk.data(), length});
     render();
+    update_mouse();
 }
 
 /**
@@ -850,6 +904,152 @@ void moka::vt::terminal::push_input(std::string_view bytes)
 {
     for (const char byte : bytes)
         xQueueSend(_input, &byte, 0);
+}
+
+/**
+ * @brief Отдаёт мышь PS/2 экрану или отнимает её — как просит программа; мьютекс уже захвачен.
+ *
+ * Отчёты мыши нужны, если программа просит их в кодировке SGR
+ * (moka::vt::screen::mouse_tracking(), moka::vt::screen::is_sgr_mouse()),
+ * а вывод включён. Тогда драйвер мыши ведёт её положение по пикселям
+ * изображения и сам двигает указатель видеоконтроллера, а состояния
+ * кладёт в очередь — её читает задача клавиатуры (poll_mouse()).
+ * Состояния, накопившиеся раньше, отбрасываются: в них прежние кнопки и
+ * положение.
+ */
+void moka::vt::terminal::update_mouse()
+{
+    const bool is_wanted = !_is_suspended && _display.is_on() && _screen
+        && _screen->mouse_tracking() != moka::vt::screen::mouse_tracking_mode::off
+        && _screen->is_sgr_mouse();
+    if (is_wanted == _is_mouse_on)
+        return;
+    if (!is_wanted)
+    {
+        detach_mouse();
+        return;
+    }
+
+    moka::ps2::mouse *const mouse = moka::ps2::ps2_controller::mouse();
+    moka::gfx::bitmapped_display_controller *const controller = _display.controller();
+    if (!mouse || !controller)
+        return;
+    mouse->setup_absolute_positioner(_display.canvas().width(), _display.canvas().height(), true,
+                                     controller);
+    while (mouse->available_status())
+        mouse->get_next_status(0);
+    _mouse = mouse->status();
+    _mouse_column = std::clamp(_mouse.x / _display.font().width(), 0, _screen->columns() - 1);
+    _mouse_row = std::clamp(_mouse.y / _display.font().height(), 0, _screen->rows() - 1);
+    if (mouse->is_mouse_available())
+        controller->set_mouse_cursor(moka::gfx::cursor_name::pointer_shadowed);
+    _is_mouse_on = true;
+}
+
+/**
+ * @brief Отнимает мышь PS/2 у экрана: указатель пропадает, отчётов нет; мьютекс уже захвачен.
+ *
+ * Очередь состояний мыши освобождается: она нужна, только пока
+ * программа просит отчёты.
+ */
+void moka::vt::terminal::detach_mouse()
+{
+    if (!_is_mouse_on)
+        return;
+    _is_mouse_on = false;
+    if (moka::gfx::bitmapped_display_controller *const controller = _display.controller())
+        controller->set_mouse_cursor(nullptr);
+    moka::ps2::ps2_controller::mouse()->terminate_absolute_positioner();
+}
+
+/**
+ * @brief Переводит накопившиеся состояния мыши PS/2 в отчёты — для задачи клавиатуры.
+ */
+void moka::vt::terminal::poll_mouse()
+{
+    const moka::vt::p::guard guard{_lock};
+    if (!_is_mouse_on)
+        return;
+    moka::ps2::mouse *const mouse = moka::ps2::ps2_controller::mouse();
+    while (mouse->available_status())
+        on_mouse(mouse->get_next_status(0));
+}
+
+/**
+ * @brief Кладёт в ввод отчёты о том, что изменилось с прошлого состояния мыши; мьютекс уже
+ *        захвачен.
+ *
+ * Как в xterm: нажатие и отпускание кнопки — всегда; движение в другое
+ * знакоместо с нажатой кнопкой — если программа просит движение с
+ * кнопкой (@c ?1002h) или любое (@c ?1003h), без кнопки — только во
+ * втором случае; поворот колеса — по отчёту на шаг, но не больше
+ * @c moka::vt::MAX_WHEEL_REPORTS за раз. Shift, Alt и Ctrl клавиатуры
+ * PS/2 входят в отчёт признаками.
+ *
+ * @param status Новое состояние мыши.
+ */
+void moka::vt::terminal::on_mouse(const moka::ps2::mouse_status &status)
+{
+    const int column = std::clamp(status.x / _display.font().width(), 0, _screen->columns() - 1);
+    const int row = std::clamp(status.y / _display.font().height(), 0, _screen->rows() - 1);
+    // Признаки отчёта: 4 — Shift, 8 — Alt, 16 — Ctrl, левая или правая клавиша.
+    moka::ps2::keyboard *const keyboard = moka::ps2::ps2_controller::keyboard();
+    const auto is_either_down =
+        [keyboard](moka::ps2::virtual_key left, moka::ps2::virtual_key right)
+    { return keyboard->is_vk_down(left) || keyboard->is_vk_down(right); };
+    int modifiers = 0;
+    if (is_either_down(moka::ps2::virtual_key::vk_lshift, moka::ps2::virtual_key::vk_rshift))
+        modifiers |= 4;
+    if (is_either_down(moka::ps2::virtual_key::vk_lalt, moka::ps2::virtual_key::vk_ralt))
+        modifiers |= 8;
+    if (is_either_down(moka::ps2::virtual_key::vk_lctrl, moka::ps2::virtual_key::vk_rctrl))
+        modifiers |= 16;
+
+    // Кнопки по номерам отчёта: 0 — левая, 1 — средняя, 2 — правая.
+    const std::array<bool, 3> was_down{_mouse.buttons.left != 0, _mouse.buttons.middle != 0,
+                                       _mouse.buttons.right != 0};
+    const std::array<bool, 3> is_down{status.buttons.left != 0, status.buttons.middle != 0,
+                                      status.buttons.right != 0};
+    const moka::vt::screen::mouse_tracking_mode tracking = _screen->mouse_tracking();
+    if (column != _mouse_column || row != _mouse_row)
+    {
+        _mouse_column = column;
+        _mouse_row = row;
+        int held = 3;
+        for (int i = 2; i >= 0; --i)
+        {
+            if (was_down[static_cast<std::size_t>(i)] && is_down[static_cast<std::size_t>(i)])
+                held = i;
+        }
+        if (tracking == moka::vt::screen::mouse_tracking_mode::motion
+            || (tracking == moka::vt::screen::mouse_tracking_mode::drag && held != 3))
+            push_mouse_report(held + 32 + modifiers, 'M');
+    }
+    for (std::size_t i = 0; i < is_down.size(); ++i)
+    {
+        if (is_down[i] != was_down[i])
+            push_mouse_report(static_cast<int>(i) + modifiers, is_down[i] ? 'M' : 'm');
+    }
+    // Колесо: к себе — больше нуля.
+    const int steps =
+        std::min(static_cast<int>(std::abs(status.wheel_delta)), moka::vt::MAX_WHEEL_REPORTS);
+    for (int i = 0; i < steps; ++i)
+        push_mouse_report((status.wheel_delta < 0 ? 64 : 65) + modifiers, 'M');
+    _mouse = status;
+}
+
+/**
+ * @brief Кладёт в ввод отчёт мыши в кодировке SGR: <tt>ESC [ < код ; x ; y M</tt> или @c m.
+ * @param code Кнопка и признаки отчёта (moka::vt::input_parser).
+ * @param final_byte @c M — нажатие, движение, колесо; @c m — отпускание.
+ */
+void moka::vt::terminal::push_mouse_report(int code, char final_byte)
+{
+    std::array<char, 32> report{};
+    const int length = std::snprintf(report.data(), report.size(), "\x1b[<%d;%d;%d%c", code,
+                                     _mouse_column + 1, _mouse_row + 1, final_byte);
+    if (length > 0)
+        push_input(std::string_view{report.data(), static_cast<std::size_t>(length)});
 }
 
 /**

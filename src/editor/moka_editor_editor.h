@@ -10,6 +10,7 @@
 #include "moka_editor_view.h"
 #include "moka_non_copyable.h"
 #include "moka_vt_key_event.h"
+#include "moka_vt_mouse_event.h"
 #include "moka_vt_writer.h"
 
 #include <algorithm>
@@ -54,6 +55,7 @@ public:
                int columns, int rows);
     void stop();
     moka::editor::editor::result feed(moka::vt::key_event key);
+    moka::editor::editor::result feed(const moka::vt::mouse_event &event);
     void draw();
     inline std::string_view text() const;
     inline moka::editor::position cursor() const;
@@ -163,6 +165,9 @@ private:
      *        добавляется к нему.
      */
     bool _was_kill;
+
+    /** @brief Держат ли левую кнопку мыши, нажатую в тексте: её движение выделяет. */
+    bool _is_dragging;
 };
 
 }

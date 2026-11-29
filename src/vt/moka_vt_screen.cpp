@@ -129,6 +129,8 @@ moka::vt::screen::screen(int columns, int rows)
     , _is_alternate{false}
     , _is_cursor_visible{true}
     , _is_autowrap_on{true}
+    , _mouse_tracking{moka::vt::screen::mouse_tracking_mode::off}
+    , _is_sgr_mouse{false}
     , _changed_rows{0}
     , _changed_columns{}
     , _pending_scroll{0}
@@ -156,6 +158,8 @@ void moka::vt::screen::reset()
     _is_alternate = false;
     _is_cursor_visible = true;
     _is_autowrap_on = true;
+    _mouse_tracking = moka::vt::screen::mouse_tracking_mode::off;
+    _is_sgr_mouse = false;
     _pending_scroll = 0;
     mark_all();
 }
@@ -847,8 +851,11 @@ void moka::vt::screen::restore_cursor()
 /**
  * @brief Включает или выключает режим DEC (@c CSI ?n h и @c CSI ?n l).
  *
- * Понимаются режимы 7 (перенос в конце строки), 25 (видимость курсора) и
- * 1049 (альтернативный экран); остальные пропускаются.
+ * Понимаются режимы 7 (перенос в конце строки), 25 (видимость курсора),
+ * 1000, 1002 и 1003 (какие события мыши сообщать: кнопки, и движение с
+ * нажатой кнопкой, и любое движение — выключение любого из них выключает
+ * отчёты), 1006 (отчёты мыши в кодировке SGR) и 1049 (альтернативный
+ * экран); остальные пропускаются.
  *
  * @param mode Номер режима; @c -1 (пропущен) ничего не делает.
  * @param is_set @c true — включить, @c false — выключить.
@@ -865,6 +872,25 @@ void moka::vt::screen::set_mode(int mode, bool is_set)
 
         case 25:
             _is_cursor_visible = is_set;
+            break;
+
+        case 1000:
+            _mouse_tracking = is_set ? moka::vt::screen::mouse_tracking_mode::buttons
+                                     : moka::vt::screen::mouse_tracking_mode::off;
+            break;
+
+        case 1002:
+            _mouse_tracking = is_set ? moka::vt::screen::mouse_tracking_mode::drag
+                                     : moka::vt::screen::mouse_tracking_mode::off;
+            break;
+
+        case 1003:
+            _mouse_tracking = is_set ? moka::vt::screen::mouse_tracking_mode::motion
+                                     : moka::vt::screen::mouse_tracking_mode::off;
+            break;
+
+        case 1006:
+            _is_sgr_mouse = is_set;
             break;
 
         case 1049:

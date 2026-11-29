@@ -40,7 +40,9 @@
  * для отступа, выделение клавишами со Shift, буфер обмена (Ctrl+C, Ctrl+X,
  * Ctrl+V) и отмена с возвратом (Ctrl+Z, Alt+Z). Буфер обмена — тот же,
  * куда попадает удалённое: удалённое подряд несколькими клавишами
- * собирается в нём вместе, как в Emacs.
+ * собирается в нём вместе, как в Emacs. Мышь (события
+ * moka::vt::mouse_event) ставит курсор и выделяет текст, колесо
+ * прокручивает окно.
  *
  * Текст — не больше @c moka::editor::MAX_TEXT_BYTES: правку, после которой
  * он стал бы длиннее, редактор не делает и сообщает об этом. Esc выходит,
@@ -116,6 +118,7 @@ moka::editor::editor::editor(moka::vt::writer &output, const moka::editor::messa
     , _goal_column{0}
     , _was_vertical{false}
     , _was_kill{false}
+    , _is_dragging{false}
 {
     _view.set_highlighter(&_highlighter);
 }
@@ -163,6 +166,7 @@ void moka::editor::editor::start(std::string_view title, std::string_view text,
     _goal_column = 0;
     _was_vertical = false;
     _was_kill = false;
+    _is_dragging = false;
     _highlighter.invalidate();
     _view.start(columns, rows);
 }
@@ -198,6 +202,69 @@ moka::editor::editor::result moka::editor::editor::feed(moka::vt::key_event key)
     if (_question != moka::editor::editor::question::none)
         return answer(key);
     return edit(key, was_vertical, was_kill);
+}
+
+/**
+ * @brief Обрабатывает событие мыши.
+ *
+ * Нажатие левой кнопки в тексте ставит курсор под указатель, а со Shift —
+ * тянет к нему выделение; движение с нажатой кнопкой выделяет текст от
+ * места нажатия, а выше или ниже окна текста прокручивает окно на строку
+ * к указателю. Шаг колеса прокручивает окно на @c moka::editor::WHEEL_LINES
+ * строк, и курсор едет вместе с ним, как от PgUp и PgDn; при протяжке —
+ * выделяя. Нажатие в заголовке и в сообщении, другие кнопки и мышь, пока
+ * ждёт ответа вопрос, ничего не делают.
+ *
+ * @param event Событие от moka::vt::input_parser.
+ * @return Всегда @c moka::editor::editor::result::editing: мышь ничего не
+ *         просит у вызывающего.
+ */
+moka::editor::editor::result moka::editor::editor::feed(const moka::vt::mouse_event &event)
+{
+    const bool was_vertical = _was_vertical;
+    _was_vertical = false;
+    _was_kill = false;
+    if (_question != moka::editor::editor::question::none)
+        return moka::editor::editor::result::editing;
+
+    const int rows = _view.text_rows();
+    const bool is_left = event.button == moka::vt::mouse_event::mouse_button::left;
+    switch (event.type)
+    {
+        case moka::vt::mouse_event::event_type::press:
+            if (!is_left || event.row < 1 || event.row > rows)
+                break;
+            _is_dragging = true;
+            move_to(_view.position_at(_text, _cursor, event.row, event.column),
+                    (event.modifiers & moka::vt::key_event::SHIFT) != 0);
+            break;
+
+        case moka::vt::mouse_event::event_type::move:
+            if (!_is_dragging || !is_left)
+                break;
+            if (event.row < 1)
+                _view.scroll(-1);
+            else if (event.row > rows)
+                _view.scroll(1);
+            move_to(_view.position_at(_text, _cursor, event.row, event.column), true);
+            break;
+
+        case moka::vt::mouse_event::event_type::release:
+            if (is_left)
+                _is_dragging = false;
+            break;
+
+        case moka::vt::mouse_event::event_type::wheel_up:
+            _view.scroll(-moka::editor::WHEEL_LINES);
+            move_vertically(-moka::editor::WHEEL_LINES, _is_dragging, was_vertical);
+            break;
+
+        case moka::vt::mouse_event::event_type::wheel_down:
+            _view.scroll(moka::editor::WHEEL_LINES);
+            move_vertically(moka::editor::WHEEL_LINES, _is_dragging, was_vertical);
+            break;
+    }
+    return moka::editor::editor::result::editing;
 }
 
 /**

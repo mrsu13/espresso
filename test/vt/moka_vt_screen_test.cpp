@@ -374,6 +374,32 @@ void moka::vt::test::screen_tests(moka::test::context &context)
         MOKA_CHECK_EQUAL(context, t.row(0), "main");
     }
 
+    context.set_case("screen: mouse modes");
+    {
+        moka::vt::test::p::terminal t{10, 4};
+        MOKA_CHECK(context,
+                   t.screen.mouse_tracking() == moka::vt::screen::mouse_tracking_mode::off);
+        MOKA_CHECK(context, !t.screen.is_sgr_mouse());
+        t.write("^[[?1002h^[[?1006h");
+        MOKA_CHECK(context,
+                   t.screen.mouse_tracking() == moka::vt::screen::mouse_tracking_mode::drag);
+        MOKA_CHECK(context, t.screen.is_sgr_mouse());
+        t.write("^[[?1003h");
+        MOKA_CHECK(context,
+                   t.screen.mouse_tracking() == moka::vt::screen::mouse_tracking_mode::motion);
+        t.write("^[[?1000h");
+        MOKA_CHECK(context,
+                   t.screen.mouse_tracking() == moka::vt::screen::mouse_tracking_mode::buttons);
+        t.write("^[[?1000l");
+        MOKA_CHECK(context,
+                   t.screen.mouse_tracking() == moka::vt::screen::mouse_tracking_mode::off);
+        MOKA_CHECK(context, t.screen.is_sgr_mouse());
+        t.write("^[[?1006l^[[?1002h^[c");
+        MOKA_CHECK(context,
+                   t.screen.mouse_tracking() == moka::vt::screen::mouse_tracking_mode::off);
+        MOKA_CHECK(context, !t.screen.is_sgr_mouse());
+    }
+
     context.set_case("screen: bell and reset");
     {
         moka::vt::test::p::terminal t{10, 4};

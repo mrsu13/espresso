@@ -14,6 +14,7 @@
 #include "moka_editor_theme.h"
 #include "moka_vt_input_parser.h"
 #include "moka_vt_key_event.h"
+#include "moka_vt_mouse_event.h"
 #include "moka_vt_parser.h"
 #include "moka_vt_screen.h"
 #include "moka_vt_tests.h"
@@ -94,7 +95,8 @@ public:
  * @brief Набирает клавиши: байты идут через разборщик ввода, каждое событие — в редактор;
  *        потом редактор рисует экран.
  *
- * ESC в конце текста — клавиша Esc: разборщик не дождался продолжения.
+ * Отчёты мыши SGR (<tt>^[[<0;5;3M</tt>) становятся событиями мыши. ESC в
+ * конце текста — клавиша Esc: разборщик не дождался продолжения.
  *
  * @param editor Редактор.
  * @param text Байты, как от терминала; @c ^[ — ESC (moka::vt::test::caret()).
@@ -109,6 +111,8 @@ moka::editor::editor::result type_keys(moka::editor::editor &editor, std::string
         if (const std::optional<moka::vt::key_event> key =
                 parser.feed(static_cast<std::uint8_t>(byte)))
             result = editor.feed(*key);
+        if (const std::optional<moka::vt::mouse_event> mouse = parser.take_mouse())
+            result = editor.feed(*mouse);
     }
     if (parser.is_pending())
     {
@@ -662,6 +666,97 @@ void moka::editor::test::editor_tests(moka::test::context &context)
         MOKA_CHECK_EQUAL(context, screen.cell(1, 14).style.foreground, 11);
         MOKA_CHECK(context, !screen.cell(1, 14).style.underlined);
         MOKA_CHECK_EQUAL(context, screen.cell(1, 17).style.foreground, 11);
+    }
+
+    context.set_case("editor mouse");
+    {
+        moka::editor::test::p::editor_screen out{30, 8};
+        std::string clipboard;
+        moka::editor::editor editor{out, moka::editor::test::p::MESSAGES, clipboard};
+        editor.start("w", "dup swap\nover rot\n0123456789abcdefghijKLMNOPQRSTUVWXYZ",
+                     moka::editor::position{}, 30, 8);
+        editor.draw();
+        // Отчёты мыши редактор просит у терминала, пока открыт.
+        MOKA_CHECK(context,
+                   out.screen.mouse_tracking() == moka::vt::screen::mouse_tracking_mode::drag);
+        MOKA_CHECK(context, out.screen.is_sgr_mouse());
+
+        // Щелчок ставит курсор; за концом строки — в её конец.
+        moka::editor::test::p::type_keys(editor, "^[[<0;6;3M^[[<0;6;3m");
+        MOKA_CHECK_EQUAL(context, out.screen.cursor_row(), 2);
+        MOKA_CHECK_EQUAL(context, out.screen.cursor_column(), 5);
+        MOKA_CHECK_EQUAL(context, out.inverse(2), std::string{});
+        moka::editor::test::p::type_keys(editor, "^[[<0;20;2M^[[<0;20;2m");
+        MOKA_CHECK_EQUAL(context, out.screen.cursor_row(), 1);
+        MOKA_CHECK_EQUAL(context, out.screen.cursor_column(), 8);
+
+        // Протяжка выделяет от места нажатия, Shift+щелчок тянет выделение.
+        moka::editor::test::p::type_keys(editor, "^[[<0;6;3M^[[<32;5;2M^[[<0;5;2m");
+        MOKA_CHECK_EQUAL(context, out.inverse(1), std::string{"....#####"});
+        MOKA_CHECK_EQUAL(context, out.inverse(2), std::string{"#####"});
+        moka::editor::test::p::type_keys(editor, "^[[<4;21;3M^[[<4;21;3m");
+        MOKA_CHECK_EQUAL(context, out.inverse(1), std::string{});
+        MOKA_CHECK_EQUAL(context, out.inverse(2), std::string{".....###"});
+        moka::editor::test::p::type_keys(editor, "\x03");
+        MOKA_CHECK_EQUAL(context, clipboard, std::string{"rot"});
+
+        // Заголовок и сообщение щелчка не замечают; правая кнопка — тоже.
+        moka::editor::test::p::type_keys(editor, "^[[<0;3;1M^[[<0;3;1m^[[<0;3;8M^[[<0;3;8m");
+        moka::editor::test::p::type_keys(editor, "^[[<2;2;2M^[[<2;2;2m");
+        MOKA_CHECK_EQUAL(context, out.screen.cursor_row(), 2);
+        MOKA_CHECK_EQUAL(context, out.screen.cursor_column(), 8);
+        MOKA_CHECK_EQUAL(context, out.inverse(2), std::string{".....###"});
+
+        // Строка с курсором, сдвинутая вбок: щелчок — по сдвинутым знакам.
+        // Курсор встаёт на «h» в третьем столбце, и строка — снова с начала.
+        moka::editor::test::p::type_keys(editor, "^[[1;5F");
+        MOKA_CHECK_EQUAL(context, out.row(3), std::string{"«ghijKLMNOPQRSTUVWXYZ"});
+        moka::editor::test::p::type_keys(editor, "^[[<0;3;4M^[[<0;3;4m");
+        MOKA_CHECK_EQUAL(context, out.screen.cursor_column(), 17);
+        MOKA_CHECK_EQUAL(context, out.row(3), std::string{"0123456789abcdefghijKLMNOPQRS»"});
+
+        // Пока ждёт ответа вопрос, мышь ничего не делает.
+        moka::editor::test::p::type_keys(editor, "X^[");
+        moka::editor::test::p::type_keys(editor, "^[[<0;2;2M^[[<0;2;2m");
+        MOKA_CHECK_EQUAL(context, out.screen.cursor_row(), 3);
+        MOKA_CHECK_EQUAL(context, out.row(7), std::string{" Save? Y/N/Esc"});
+        editor.stop();
+        MOKA_CHECK(context,
+                   out.screen.mouse_tracking() == moka::vt::screen::mouse_tracking_mode::off);
+        MOKA_CHECK(context, !out.screen.is_sgr_mouse());
+    }
+
+    context.set_case("editor mouse wheel and scrolling");
+    {
+        moka::editor::test::p::editor_screen out{30, 8};
+        std::string clipboard;
+        moka::editor::editor editor{out, moka::editor::test::p::MESSAGES, clipboard};
+        std::string text;
+        for (int i = 1; i <= 20; ++i)
+            text += "line " + std::to_string(i) + (i < 20 ? "\n" : "");
+        editor.start("w", text, moka::editor::position{}, 30, 8);
+        editor.draw();
+        // Колесо двигает окно и курсор вместе.
+        moka::editor::test::p::type_keys(editor, "^[[<65;1;2M");
+        MOKA_CHECK_EQUAL(context, out.row(1), std::string{"line 4"});
+        MOKA_CHECK_EQUAL(context, out.screen.cursor_row(), 1);
+        moka::editor::test::p::type_keys(editor, "^[[<65;1;2M^[[<64;1;2M");
+        MOKA_CHECK_EQUAL(context, out.row(1), std::string{"line 4"});
+        MOKA_CHECK_EQUAL(context, out.screen.cursor_row(), 1);
+        moka::editor::test::p::type_keys(editor, "^[[<64;1;2M^[[<64;1;2M");
+        MOKA_CHECK_EQUAL(context, out.row(1), std::string{"line 1"});
+        MOKA_CHECK_EQUAL(context, out.screen.cursor_row(), 1);
+        // Протяжка ниже окна прокручивает его на строку и выделяет.
+        moka::editor::test::p::type_keys(editor, "^[[<0;1;7M^[[<32;3;8M");
+        MOKA_CHECK_EQUAL(context, out.row(1), std::string{"line 2"});
+        MOKA_CHECK_EQUAL(context, out.row(6), std::string{"line 7"});
+        MOKA_CHECK_EQUAL(context, out.screen.cursor_row(), 6);
+        MOKA_CHECK_EQUAL(context, out.screen.cursor_column(), 2);
+        MOKA_CHECK_EQUAL(context, out.inverse(5), std::string{"#######"});
+        MOKA_CHECK_EQUAL(context, out.inverse(6), std::string{"##"});
+        moka::editor::test::p::type_keys(editor, "^[[<32;3;1M^[[<0;3;1m");
+        MOKA_CHECK_EQUAL(context, out.row(1), std::string{"line 1"});
+        MOKA_CHECK_EQUAL(context, out.screen.cursor_row(), 1);
     }
 
     context.set_case("editor UTF-8");

@@ -27,6 +27,11 @@
  * как <tt>ESC OH</tt> и <tt>ESC OF</tt>, F1–F4 как <tt>ESC [11~</tt> …
  * <tt>ESC [14~</tt>.
  *
+ * Отчёт мыши xterm в кодировке SGR — <tt>ESC [ < b ; x ; y M</tt> или
+ * <tt>m</tt> — становится событием мыши moka::vt::mouse_event: его
+ * отдаёт не feed(), а take_mouse() сразу после него, так что тот, кому мышь
+ * не нужна, её просто не берёт.
+ *
  * Один байт даёт не больше одного события. ESC без продолжения — клавиша
  * Esc, но узнать это можно только по времени, поэтому тот, кто читает
  * ввод, ждёт продолжения не дольше @c moka::vt::ESCAPE_TIME_OUT_MS и тогда
@@ -100,20 +105,27 @@ moka::vt::input_parser::input_parser()
     , _code_point{0}
     , _min_code_point{0}
     , _utf8_remaining{0}
-    , _params{-1, -1}
+    , _params{-1, -1, -1}
     , _param_index{0}
     , _is_ignored{false}
+    , _is_mouse{false}
+    , _mouse{}
     , _is_after_cr{false}
 {
 }
 
 /**
  * @brief Разбирает очередной байт ввода.
+ *
+ * Байт, закончивший отчёт мыши, события клавиатуры не даёт: событие мыши
+ * отдаёт take_mouse().
+ *
  * @param byte Байт.
- * @return Событие, если байт его закончил; иначе ничего.
+ * @return Событие клавиатуры, если байт его закончил; иначе ничего.
  */
 std::optional<moka::vt::key_event> moka::vt::input_parser::feed(std::uint8_t byte)
 {
+    _mouse.reset();
     switch (_state)
     {
         case moka::vt::input_parser::state::escape:
@@ -165,12 +177,27 @@ std::optional<moka::vt::key_event> moka::vt::input_parser::time_out()
 }
 
 /**
+ * @brief Отдаёт отчёт мыши, который закончил последний feed().
+ *
+ * Отчёт отдаётся один раз; следующий feed() отбрасывает его, если его не забрали.
+ *
+ * @return Событие мыши или ничего, если последний байт отчёта мыши не закончил.
+ */
+std::optional<moka::vt::mouse_event> moka::vt::input_parser::take_mouse()
+{
+    std::optional<moka::vt::mouse_event> event = _mouse;
+    _mouse.reset();
+    return event;
+}
+
+/**
  * @brief Возвращает разборщик в начальное состояние; начатое отбрасывается.
  */
 void moka::vt::input_parser::reset()
 {
     start_ground();
     _is_after_cr = false;
+    _mouse.reset();
 }
 
 
@@ -257,9 +284,10 @@ std::optional<moka::vt::key_event> moka::vt::input_parser::step_escape(std::uint
     {
         _state =
             byte == '[' ? moka::vt::input_parser::state::csi : moka::vt::input_parser::state::ss3;
-        _params = {-1, -1};
+        _params = {-1, -1, -1};
         _param_index = 0;
         _is_ignored = false;
+        _is_mouse = false;
         return std::nullopt;
     }
     if (byte == moka::vt::ESC)
@@ -298,6 +326,12 @@ std::optional<moka::vt::key_event> moka::vt::input_parser::step_csi(std::uint8_t
         ++_param_index;
         return std::nullopt;
     }
+    // Отчёт мыши SGR: @c < сразу после <tt>ESC [</tt>.
+    if (byte == '<' && _param_index == 0 && _params[0] < 0 && !_is_mouse && !_is_ignored)
+    {
+        _is_mouse = true;
+        return std::nullopt;
+    }
     if ((byte >= 0x20 && byte <= 0x2F) || (byte >= 0x3A && byte <= 0x3F))
     {
         _is_ignored = true;
@@ -309,6 +343,11 @@ std::optional<moka::vt::key_event> moka::vt::input_parser::step_csi(std::uint8_t
     {
         if (_is_ignored)
             return std::nullopt;
+        if (_is_mouse)
+        {
+            read_mouse(byte);
+            return std::nullopt;
+        }
         const std::optional<moka::vt::key_event> key = csi_key(byte);
         return key ? emit(*key) : std::nullopt;
     }
@@ -382,6 +421,53 @@ std::uint32_t moka::vt::input_parser::modifiers() const
     return ((flags & 1) ? moka::vt::key_event::SHIFT : 0)
         | ((flags & 2) ? moka::vt::key_event::ALT : 0)
         | ((flags & 4) ? moka::vt::key_event::CTRL : 0);
+}
+
+/**
+ * @brief Собирает событие мыши из законченного отчёта SGR.
+ *
+ * Первый параметр — кнопка (0 — левая, 1 — средняя, 2 — правая, 3 —
+ * никакая) и признаки: 4 — Shift, 8 — Alt, 16 — Ctrl, 32 — движение,
+ * 64 — колесо (64 — от себя, 65 — к себе); второй и третий — столбец и
+ * строка, с 1. @c M — нажатие или движение, @c m — отпускание. Отчёт с
+ * чем-то другим — без события.
+ *
+ * @param final_byte Последний байт отчёта.
+ */
+void moka::vt::input_parser::read_mouse(std::uint8_t final_byte)
+{
+    const int code = _params[0];
+    if ((final_byte != 'M' && final_byte != 'm') || code < 0 || _params[1] < 1 || _params[2] < 1)
+        return;
+
+    moka::vt::mouse_event event{};
+    event.column = _params[1] - 1;
+    event.row = _params[2] - 1;
+    event.modifiers = ((code & 4) ? moka::vt::key_event::SHIFT : 0)
+        | ((code & 8) ? moka::vt::key_event::ALT : 0)
+        | ((code & 16) ? moka::vt::key_event::CTRL : 0);
+    constexpr moka::vt::mouse_event::mouse_button BUTTONS[] = {
+        moka::vt::mouse_event::mouse_button::left, moka::vt::mouse_event::mouse_button::middle,
+        moka::vt::mouse_event::mouse_button::right, moka::vt::mouse_event::mouse_button::none};
+    const int number = code & 3;
+    if (code & 64)
+    {
+        // Колесо вбок (66 и 67) редактору не нужно.
+        if (number > 1)
+            return;
+        event.type = number == 0 ? moka::vt::mouse_event::event_type::wheel_up
+                                 : moka::vt::mouse_event::event_type::wheel_down;
+    }
+    else
+    {
+        event.button = BUTTONS[number];
+        if (code & 32)
+            event.type = moka::vt::mouse_event::event_type::move;
+        else
+            event.type = final_byte == 'M' ? moka::vt::mouse_event::event_type::press
+                                           : moka::vt::mouse_event::event_type::release;
+    }
+    _mouse = event;
 }
 
 /**

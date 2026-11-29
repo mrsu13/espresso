@@ -34,6 +34,8 @@ public:
     inline std::size_t top() const;
     void scroll(std::ptrdiff_t lines);
     void scroll_to(const moka::editor::text &text, moka::editor::position cursor);
+    moka::editor::position position_at(const moka::editor::text &text,
+                                       moka::editor::position cursor, int row, int column) const;
     void bell();
     void draw(const moka::editor::text &text, moka::editor::position cursor,
               moka::editor::position anchor);

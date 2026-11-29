@@ -33,6 +33,7 @@ public:
     inline int mode() const;
     inline bool is_on() const;
     inline moka::gfx::canvas &canvas();
+    inline moka::gfx::bitmapped_display_controller *controller();
     inline const moka::gfx::font &font() const;
     int columns() const;
     int rows() const;
@@ -108,6 +109,18 @@ bool moka::vt::display::is_on() const
 moka::gfx::canvas &moka::vt::display::canvas()
 {
     return *_canvas;
+}
+
+/**
+ * @brief Возвращает видеоконтроллер текущего видеорежима — для указателя мыши.
+ *
+ * Действителен до смены видеорежима или остановки вывода.
+ *
+ * @return Видеоконтроллер; @c nullptr, если вывод выключен.
+ */
+moka::gfx::bitmapped_display_controller *moka::vt::display::controller()
+{
+    return _base;
 }
 
 /**

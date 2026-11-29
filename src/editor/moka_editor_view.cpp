@@ -157,7 +157,9 @@ moka::editor::view::view(moka::vt::writer &output)
  *
  * Перенос в конце строки на это время выключен (@c ESC @c [?7l): знак в
  * последнем столбце последней строки не прокручивает экран ни на плате,
- * ни в терминале ПК. Сам экран рисует draw().
+ * ни в терминале ПК. Включены отчёты мыши — нажатия, отпускания и
+ * протяжка (@c ?1002h) в кодировке SGR (@c ?1006h): их шлют и терминал
+ * ПК, и терминал платы по мыши PS/2. Сам экран рисует draw().
  *
  * @param columns Ширина экрана, знакоместа; не меньше 8.
  * @param rows Высота экрана, строки; не меньше 4.
@@ -173,19 +175,19 @@ void moka::editor::view::start(int columns, int rows)
     _shown.assign(static_cast<std::size_t>(rows), std::string{moka::editor::p::BLANK_ROW});
     _status.assign(static_cast<std::size_t>(moka::editor::MAX_STATUS_ROWS), std::string{});
     _status_rows = 1;
-    _out.append("\x1b[?1049h\x1b[?7l\x1b[0m\x1b[H\x1b[2J");
+    _out.append("\x1b[?1049h\x1b[?7l\x1b[?1002h\x1b[?1006h\x1b[0m\x1b[H\x1b[2J");
     flush();
 }
 
 /**
  * @brief Возвращается с альтернативного экрана: экран оболочки — каким был.
  *
- * Перенос в конце строки и курсор снова включены. Память строк экрана
- * отдаётся.
+ * Перенос в конце строки и курсор снова включены, отчёты мыши — выключены.
+ * Память строк экрана отдаётся.
  */
 void moka::editor::view::stop()
 {
-    _out.append("\x1b[0m\x1b[?7h\x1b[?25h\x1b[?1049l");
+    _out.append("\x1b[0m\x1b[?1006l\x1b[?1002l\x1b[?7h\x1b[?25h\x1b[?1049l");
     flush();
     _shown = std::vector<std::string>{};
     _status = std::vector<std::string>{};
@@ -309,6 +311,32 @@ void moka::editor::view::scroll(std::ptrdiff_t lines)
         _top -= std::min(_top, static_cast<std::size_t>(-lines));
     else
         _top += static_cast<std::size_t>(lines);
+}
+
+/**
+ * @brief Находит место текста под знакоместом экрана — для мыши.
+ *
+ * Строка выше окна текста — его первая строка, ниже — последняя; за
+ * концом строки текста — её конец. Строка с курсором сдвинута вбок, как
+ * её рисует draw(): знак « в первом столбце — знак, который он закрывает.
+ *
+ * @param text Текст.
+ * @param cursor Курсор: по нему видно, какая строка сдвинута.
+ * @param row Строка экрана, с 0: строка 0 — заголовок.
+ * @param column Столбец экрана, с 0.
+ * @return Место в тексте.
+ */
+moka::editor::position moka::editor::view::position_at(const moka::editor::text &text,
+                                                       moka::editor::position cursor, int row,
+                                                       int column) const
+{
+    const int rows = text_rows();
+    const std::size_t line = std::min(
+        _top + static_cast<std::size_t>(std::clamp(row - 1, 0, rows - 1)), text.line_count() - 1);
+    const int width = moka::vt::utf8::length(text.line(line));
+    // Столбец k показывает знак номер «сдвиг + k»; « в столбце 0 закрывает знак «сдвиг».
+    const int shift = line == cursor.line ? this->shift(text.column(cursor), width) : 0;
+    return text.at_column(line, shift + std::max(column, 0));
 }
 
 /**
