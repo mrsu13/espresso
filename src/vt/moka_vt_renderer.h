@@ -26,6 +26,7 @@ public:
 
     void draw(moka::vt::screen &screen, bool is_cursor_on);
     void invalidate();
+    void set_palette(std::span<const moka::gfx::rgb888> palette);
 
 private:
 
@@ -40,12 +41,22 @@ private:
     const moka::gfx::font &_font;
 
     /**
-     * @brief Цвета ANSI 0–15, заменённые ближайшими цветами палитры видеорежима.
+     * @brief Цвета ANSI 0–15, заменённые цветами палитры видеорежима: @c _colors[i] —
+     *        цвет палитры номер @c _slots[i].
      *
      * Холсту передаются только цвета палитры, поэтому видеоконтроллеру не
      * приходится подбирать цвет самому.
      */
     std::array<moka::gfx::rgb888, 16> _colors;
+
+    /**
+     * @brief Номера цветов палитры для цветов ANSI 0–15: ближайшие в палитре, с которой
+     *        видеорежим начался.
+     *
+     * Цвет палитры может смениться (set_palette()), а номер остаётся: так
+     * всё, что было этим цветом, им и остаётся, только цвет другой.
+     */
+    std::array<std::size_t, 16> _slots;
 
     /** @brief Строка, где нарисован курсор; @c -1 — курсор не нарисован. */
     int _cursor_row;

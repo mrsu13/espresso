@@ -10,6 +10,7 @@
 #include "moka_vga_vga8_controller.h"
 #include "moka_vga_vga_base_controller.h"
 
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <span>
@@ -39,6 +40,7 @@ public:
     int rows() const;
     moka::gfx::size grid_size(int mode) const;
     std::span<const moka::gfx::rgb888> palette() const;
+    void set_palette_color(int index, moka::gfx::rgb888 color);
 
     static int mode_count();
     static const char *mode_label(int mode);
@@ -72,6 +74,17 @@ private:
 
     /** @brief Номер текущего видеорежима в таблице; @c -1 — вывод выключен. */
     int _mode;
+
+    /**
+     * @brief Палитра текущего видеорежима: первые @c _palette_size цветов.
+     *
+     * Видеорежим начинается с палитры по умолчанию; set_palette_color()
+     * меняет её цвета — такими, какими их показывает плата.
+     */
+    std::array<moka::gfx::rgb888, 16> _palette;
+
+    /** @brief Сколько цветов в палитре текущего видеорежима: 16, 8, 4 или 2. */
+    std::size_t _palette_size;
 };
 
 }

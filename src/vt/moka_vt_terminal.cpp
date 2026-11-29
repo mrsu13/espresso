@@ -32,6 +32,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
+#include <span>
 #include <variant>
 
 
@@ -419,6 +420,40 @@ int moka::vt::terminal::full_rows()
 }
 
 /**
+ * @brief Возвращает, сколько цветов в палитре текущего видеорежима.
+ * @return 16, 8, 4 или 2.
+ */
+int moka::vt::terminal::palette_size()
+{
+    const moka::vt::p::guard guard{_lock};
+    return static_cast<int>(_display.palette().size());
+}
+
+/**
+ * @brief Меняет цвет палитры текущего видеорежима (слово Форта <tt>palette!</tt>).
+ *
+ * Всё, что на экране этого цвета, сразу становится новым цветом
+ * (moka::vt::display::set_palette_color()), а цвета ANSI, которые
+ * рисуются этим цветом палитры, рисуются им и дальше
+ * (moka::vt::renderer::set_palette()). Палитра остаётся до смены
+ * видеорежима: проверка платы её не сбрасывает (resume()).
+ *
+ * @param index Номер цвета палитры.
+ * @param color Новый цвет; плата показывает его ближайшим из 64 своих.
+ * @return @c false, если такого цвета в палитре нет.
+ */
+bool moka::vt::terminal::set_palette_color(int index, moka::gfx::rgb888 color)
+{
+    const moka::vt::p::guard guard{_lock};
+    if (_is_suspended || index < 0 || static_cast<std::size_t>(index) >= _display.palette().size())
+        return false;
+    _display.set_palette_color(index, color);
+    if (_renderer)
+        _renderer->set_palette(_display.palette());
+    return true;
+}
+
+/**
  * @brief Возвращает текущий вид текста — цвета и признаки, с которыми выводятся новые знаки.
  *
  * Тот, кто выводит свой цветной текст, потом возвращает этот вид его
@@ -594,8 +629,9 @@ void moka::vt::terminal::suspend()
 /**
  * @brief Продолжает работу терминала после suspend().
  *
- * Включает видеорежим терминала и рисует экран целиком по модели экрана —
- * с тем, что было выведено за время приостановки. Если буфер кадра
+ * Включает видеорежим терминала с палитрой, какой её оставила программа
+ * (set_palette_color()), и рисует экран целиком по модели экрана — с тем,
+ * что было выведено за время приостановки. Если буфер кадра
  * поместился не целиком и строк стало меньше (видеоконтроллер уменьшает
  * высоту изображения, когда памяти не хватает), экран создаётся заново,
  * как при смене видеорежима. Затем снова мигает курсор, и задача
@@ -606,10 +642,22 @@ void moka::vt::terminal::resume()
     {
         const moka::vt::p::guard guard{_lock};
         assert(_is_suspended);
+        // Видеорежим начнётся с палитры по умолчанию, а программа могла её
+        // сменить: она возвращается, если видеорежим тот же.
+        const std::span<const moka::gfx::rgb888> previous = _display.palette();
+        std::array<moka::gfx::rgb888, 16> palette{};
+        std::copy(previous.begin(), previous.end(), palette.begin());
+        const std::size_t palette_size = previous.size();
         start_display(_mode);
         _is_suspended = false;
         _is_cursor_on = true;
         start_screen();
+        if (_display.palette().size() == palette_size)
+        {
+            for (std::size_t index = 0; index < palette_size; ++index)
+                _display.set_palette_color(static_cast<int>(index), palette[index]);
+            _renderer->set_palette(_display.palette());
+        }
         update_mouse();
         xTimerStart(_blink_timer, portMAX_DELAY);
     }

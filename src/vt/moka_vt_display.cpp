@@ -142,6 +142,36 @@ constexpr std::array<moka::gfx::rgb888, 2> PALETTE_2{
 
 
 /**
+ * @brief Меняет цвет палитры видеоконтроллера — любого из тех, что с палитрой.
+ *
+ * Для std::visit(): у видеоконтроллеров с палитрой общего метода для этого
+ * нет. Без видеоконтроллера ничего не делает.
+ */
+struct palette_setter
+{
+    /** @brief Номер цвета палитры. */
+    int index = 0;
+
+    /** @brief Новый цвет. */
+    moka::gfx::rgb888 color{};
+
+    /** @brief Видеоконтроллера нет: менять нечего. */
+    void operator()(std::monostate) const {}
+
+    /**
+     * @brief Меняет цвет палитры и таблицу перевода цветов в номера.
+     * @tparam T Видеоконтроллер с палитрой.
+     * @param controller Видеоконтроллер.
+     */
+    template<typename T>
+    void operator()(T &controller) const
+    {
+        controller.set_palette_item(index, color);
+        controller.update_rgb2_palette_lut();
+    }
+};
+
+/**
  * @brief Возвращает палитру видеоконтроллера.
  * @param driver Видеоконтроллер.
  * @return Цвета палитры по порядку.
@@ -181,6 +211,8 @@ moka::vt::display::display()
             moka::terminal_font::CODEPOINTS, moka::terminal_font::GLYPHS,
             moka::terminal_font::COUNT,      moka::terminal_font::FALLBACK}
     , _mode{-1}
+    , _palette{}
+    , _palette_size{0}
 {
 }
 
@@ -210,6 +242,9 @@ void moka::vt::display::set_mode(int mode, std::size_t heap_reserve)
     stop();
 
     const moka::vt::p::video_mode &video_mode = moka::vt::p::VIDEO_MODES[mode];
+    const std::span<const moka::gfx::rgb888> palette = moka::vt::p::palette_for(video_mode.driver);
+    std::copy(palette.begin(), palette.end(), _palette.begin());
+    _palette_size = palette.size();
     switch (video_mode.driver)
     {
         case moka::vt::p::driver::vga16:
@@ -304,11 +339,37 @@ moka::gfx::size moka::vt::display::grid_size(int mode) const
 
 /**
  * @brief Возвращает палитру текущего видеорежима.
+ *
+ * Видеорежим начинается с палитры по умолчанию (раздел 6.5 документа об
+ * устройстве), а set_palette_color() меняет её цвета.
+ *
  * @return Цвета палитры по порядку; вывод должен быть включён.
  */
 std::span<const moka::gfx::rgb888> moka::vt::display::palette() const
 {
-    return moka::vt::p::palette_for(moka::vt::p::VIDEO_MODES[_mode].driver);
+    return std::span<const moka::gfx::rgb888>{_palette}.first(_palette_size);
+}
+
+/**
+ * @brief Меняет цвет палитры текущего видеорежима.
+ *
+ * Буфер кадра хранит номера цветов палитры, поэтому всё, что нарисовано
+ * этим цветом, сразу становится новым цветом. Плата показывает 64 цвета:
+ * у каждого канала 4 уровня, и цвет становится ближайшим из них — таким
+ * его и возвращает palette().
+ *
+ * @param index Номер цвета палитры, меньше palette().size().
+ * @param color Новый цвет.
+ */
+void moka::vt::display::set_palette_color(int index, moka::gfx::rgb888 color)
+{
+    assert(index >= 0 && static_cast<std::size_t>(index) < _palette_size);
+    // Канал в 2 разряда: 0, 85, 170 или 255.
+    const moka::gfx::rgb888 shown{static_cast<std::uint8_t>((color.r >> 6) * 85),
+                                  static_cast<std::uint8_t>((color.g >> 6) * 85),
+                                  static_cast<std::uint8_t>((color.b >> 6) * 85)};
+    _palette[static_cast<std::size_t>(index)] = shown;
+    std::visit(moka::vt::p::palette_setter{.index = index, .color = shown}, _controller);
 }
 
 /**

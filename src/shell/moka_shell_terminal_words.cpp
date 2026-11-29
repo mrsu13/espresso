@@ -10,6 +10,7 @@
 
 #include "moka_shell_terminal_words.h"
 
+#include "moka_gfx_rgb888.h"
 #include "moka_shell_forth.h"
 #include "moka_vt_display.h"
 #include "moka_vt_key_event.h"
@@ -35,7 +36,7 @@
  * как в стандарте Forth 2012 (расширение Facility); @c accept — строка
  * через редактор строки. Экран: @c page, @c at-xy, цвета @c fg и @c bg —
  * последовательностями ANSI в потоке вывода, поэтому они действуют и в
- * терминале ПК; @c video-mode. Время: @c ms, а @c counter и @c timer
+ * терминале ПК; @c video-mode и цвета его палитры @c palette!. Время: @c ms, а @c counter и @c timer
  * засекают время кода. Звук: @c beep и @c tone. Плата: проверка
  * @c board-test и сводка памяти @c memstat. Словарь: @c save сохраняет
  * его на SD-карту (раздел 7.7), @c edit открывает слово в полноэкранном
@@ -283,6 +284,26 @@ const ff_native_word_t moka::shell::terminal_words::WORDS[] = {
                        "800×600 с 4 и 2, 6 и 7 — 1024×768 с 2. Экран очищается. Видеорежиму, "
                        "чьё изображение не помещается в память, достаётся изображение ниже — "
                        "строк на экране меньше, — и *video-mode* предупреждает, сколько их.")),
+    FF_NATIVE("palette!", &moka::shell::terminal_words::palette_store,
+              FF_TR_EN("( r g b n -- )  Set a palette colour\n"
+                       "Makes colour *n* of the video mode's palette red *r*, green *g* and blue "
+                       "*b*, each 0–255; the board shows 64 colours, so each channel becomes "
+                       "the nearest of 0, 85, 170 and 255. Whatever has that colour on the screen "
+                       "changes at once, and the text colours that use it go on using it. The "
+                       "palette has the mode's colours: 16 — the ANSI colours, *n* as for *fg* "
+                       "and *bg*; 8 — the first eight of them; 4 — the background, the text, "
+                       "bright yellow and red; 2 — the background and the text. `0 255 0 1 "
+                       "palette!` in a 2-colour mode makes green text. *video-mode* starts the "
+                       "palette afresh."),
+              FF_TR_RU("( r g b n -- )  Задать цвет палитры\n"
+                       "Делает цвет *n* палитры видеорежима цветом с красным *r*, зелёным *g* и "
+                       "синим *b*, каждый 0–255; плата показывает 64 цвета, и каждый канал "
+                       "становится ближайшим из 0, 85, 170 и 255. Всё, что на экране этого "
+                       "цвета, сразу меняет цвет, а цвета текста, которые рисуются им, рисуются "
+                       "им и дальше. В палитре цвета видеорежима: 16 — цвета ANSI, *n* — как у "
+                       "*fg* и *bg*; 8 — первые восемь из них; 4 — фон, текст, ярко-жёлтый и "
+                       "красный; 2 — фон и текст. `0 255 0 1 palette!` в 2-цветном видеорежиме "
+                       "делает текст зелёным. *video-mode* начинает палитру заново.")),
 
     // Время и звук.
     FF_NATIVE("ms", &moka::shell::terminal_words::ms,
@@ -706,6 +727,48 @@ void moka::shell::terminal_words::video_mode(ff_t *ff)
                   FF_TR(ff, FF_TR_EN("There is no video mode %" PRId64 "; they are 0-%d."),
                         FF_TR_RU("Видеорежима %" PRId64 " нет; есть 0–%d.")),
                   mode, count - 1);
+}
+
+/**
+ * @brief Слово @c palette! ( r g b n -- ): цвет палитры видеорежима.
+ *
+ * Неверный канал цвета или номер цвета, которого в палитре видеорежима
+ * нет, — ошибка −24.
+ *
+ * @param ff Движок.
+ */
+void moka::shell::terminal_words::palette_store(ff_t *ff)
+{
+    std::int64_t index = 0;
+    std::int64_t blue = 0;
+    std::int64_t green = 0;
+    std::int64_t red = 0;
+    if (!ff_pop_int(ff, &index) || !ff_pop_int(ff, &blue) || !ff_pop_int(ff, &green)
+        || !ff_pop_int(ff, &red))
+        return;
+    const auto is_channel = [](std::int64_t value) { return value >= 0 && value <= 255; };
+    if (!is_channel(red) || !is_channel(green) || !is_channel(blue))
+    {
+        ff_throwf(ff, moka::shell::p::INVALID_ARGUMENT,
+                  FF_TR(ff,
+                        FF_TR_EN("Colour %" PRId64 " %" PRId64 " %" PRId64
+                                 ": red, green and blue must be 0-255."),
+                        FF_TR_RU("Цвет %" PRId64 " %" PRId64 " %" PRId64
+                                 ": красный, зелёный и синий должны быть 0–255.")),
+                  red, green, blue);
+        return;
+    }
+    moka::vt::terminal &terminal = shell(ff).terminal();
+    const int count = terminal.palette_size();
+    const moka::gfx::rgb888 color{static_cast<std::uint8_t>(red), static_cast<std::uint8_t>(green),
+                                  static_cast<std::uint8_t>(blue)};
+    if (index < 0 || index >= count || !terminal.set_palette_color(static_cast<int>(index), color))
+        ff_throwf(ff, moka::shell::p::INVALID_ARGUMENT,
+                  FF_TR(ff,
+                        FF_TR_EN("There is no palette colour %" PRId64
+                                 " in this video mode; they are 0-%d."),
+                        FF_TR_RU("Цвета палитры %" PRId64 " в этом видеорежиме нет; есть 0–%d.")),
+                  index, count - 1);
 }
 
 /**

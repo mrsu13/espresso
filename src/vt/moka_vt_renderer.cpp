@@ -28,7 +28,9 @@
  * строк, это быстрее, чем рисовать строки заново, — и дорисовываются лишь
  * новые строки внизу.
  *
- * Цвета ANSI заменяются ближайшими цветами палитры видеорежима. Если у
+ * Цвета ANSI заменяются ближайшими цветами палитры, с которой видеорежим
+ * начался; если цвет палитры потом сменили (set_palette()), цвет ANSI
+ * остаётся при своём номере палитры и рисуется новым цветом. Если у
  * знака цвет текста и цвет фона разные, а в палитре они совпали — в
  * 2-цветном режиме так бывает с большинством цветов, — текст рисуется
  * цветом по умолчанию или, на таком фоне, фоном по умолчанию, чтобы не
@@ -54,6 +56,7 @@ moka::vt::renderer::renderer(moka::gfx::canvas &canvas, const moka::gfx::font &f
     : _canvas{canvas}
     , _font{font}
     , _colors{}
+    , _slots{}
     , _cursor_row{-1}
     , _cursor_column{0}
     , _is_invalid{true}
@@ -72,8 +75,9 @@ moka::vt::renderer::renderer(moka::gfx::canvas &canvas, const moka::gfx::font &f
         // Ближайший цвет — с наименьшей суммой квадратов разностей каналов;
         // из равных — первый в палитре.
         int best_distance = -1;
-        for (const moka::gfx::rgb888 &color : palette)
+        for (std::size_t slot = 0; slot < palette.size(); ++slot)
         {
+            const moka::gfx::rgb888 &color = palette[slot];
             const int delta_red = red - color.r;
             const int delta_green = green - color.g;
             const int delta_blue = blue - color.b;
@@ -82,6 +86,7 @@ moka::vt::renderer::renderer(moka::gfx::canvas &canvas, const moka::gfx::font &f
             if (best_distance < 0 || distance < best_distance)
             {
                 best_distance = distance;
+                _slots[ansi] = slot;
                 _colors[ansi] = color;
             }
         }
@@ -167,6 +172,26 @@ void moka::vt::renderer::draw(moka::vt::screen &screen, bool is_cursor_on)
     }
 
     screen.clear_changes();
+}
+
+/**
+ * @brief Берёт новые цвета палитры: каждый цвет ANSI — при своём номере палитры.
+ *
+ * Перерисовывать ничего не нужно: буфер кадра хранит номера цветов, и
+ * видеоконтроллер уже показывает их новыми цветами. Новые цвета нужны для
+ * того, что будет нарисовано потом.
+ *
+ * @param palette Палитра видеорежима — того же размера, что при создании рисования.
+ */
+void moka::vt::renderer::set_palette(std::span<const moka::gfx::rgb888> palette)
+{
+    for (std::size_t ansi = 0; ansi < _colors.size(); ++ansi)
+    {
+        if (_slots[ansi] < palette.size())
+            _colors[ansi] = palette[_slots[ansi]];
+    }
+    // Перо и кисть холста — прежние цвета, и apply() должен задать их заново.
+    _is_state_known = false;
 }
 
 /**

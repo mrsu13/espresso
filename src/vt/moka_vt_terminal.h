@@ -54,6 +54,8 @@ public:
     int columns();
     int rows();
     int full_rows();
+    int palette_size();
+    bool set_palette_color(int index, moka::gfx::rgb888 color);
     int cursor_column();
     moka::vt::style current_style();
     bool is_wrap_pending();
