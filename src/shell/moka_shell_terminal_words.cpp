@@ -12,9 +12,11 @@
 
 #include "moka_gfx_rgb888.h"
 #include "moka_shell_forth.h"
+#include "moka_terminal_font.h"
 #include "moka_vt_display.h"
 #include "moka_vt_key_event.h"
 #include "moka_vt_special_key.h"
+#include "moka_vt_utf8.h"
 
 #include <esp_timer.h>
 
@@ -36,7 +38,8 @@
  * как в стандарте Forth 2012 (расширение Facility); @c accept — строка
  * через редактор строки. Экран: @c page, @c at-xy, цвета @c fg и @c bg —
  * последовательностями ANSI в потоке вывода, поэтому они действуют и в
- * терминале ПК; @c video-mode и цвета его палитры @c palette!. Время: @c ms, а @c counter и @c timer
+ * терминале ПК; @c video-mode и цвета его палитры @c palette!; @c glyphs
+ * выводит все знаки шрифта. Время: @c ms, а @c counter и @c timer
  * засекают время кода. Звук: @c beep и @c tone. Плата: проверка
  * @c board-test и сводка памяти @c memstat. Словарь: @c save сохраняет
  * его на SD-карту (раздел 7.7), @c edit открывает слово в полноэкранном
@@ -304,6 +307,15 @@ const ff_native_word_t moka::shell::terminal_words::WORDS[] = {
                        "*fg* и *bg*; 8 — первые восемь из них; 4 — фон, текст, ярко-жёлтый и "
                        "красный; 2 — фон и текст. `0 255 0 1 palette!` в 2-цветном видеорежиме "
                        "делает текст зелёным. *video-mode* начинает палитру заново.")),
+    FF_NATIVE("glyphs", &moka::shell::terminal_words::glyphs,
+              FF_TR_EN("( -- )  Show the font's characters\n"
+                       "Prints every character the screen's font has, in the order of their "
+                       "codes, as one line that the screen wraps; the gaps in it are the font's "
+                       "spaces. A character the font lacks shows as ◆."),
+              FF_TR_RU("( -- )  Показать знаки шрифта\n"
+                       "Выводит все знаки шрифта экрана по порядку их кодов одной строкой, "
+                       "которую переносит экран; пустые места в ней — пробелы шрифта. Знак, "
+                       "которого в шрифте нет, выглядит как ◆.")),
 
     // Время и звук.
     FF_NATIVE("ms", &moka::shell::terminal_words::ms,
@@ -769,6 +781,40 @@ void moka::shell::terminal_words::palette_store(ff_t *ff)
                                  " in this video mode; they are 0-%d."),
                         FF_TR_RU("Цвета палитры %" PRId64 " в этом видеорежиме нет; есть 0–%d.")),
                   index, count - 1);
+}
+
+/**
+ * @brief Слово @c glyphs ( -- ): выводит все знаки шрифта терминала.
+ *
+ * Знаки — коды таблицы шрифта (moka::terminal_font::CODEPOINTS) по
+ * порядку, без разделителей: строку переносит экран, а кончает её
+ * перевод строки, как у @c words. Управляющих, форматирующих и
+ * комбинируемых знаков в таблице нет (их не берёт сценарий ttf2font.py),
+ * так что каждый знак занимает одно знакоместо. Знак, у которого в шрифте несколько кодов, —
+ * например, латинская и кириллическая А — выводится для каждого из них.
+ *
+ * @param ff Движок.
+ */
+void moka::shell::terminal_words::glyphs(ff_t *ff)
+{
+    // Знаки собираются кусками: вывод по одному знаку был бы медленнее.
+    std::array<char, 256> text{};
+    std::size_t length = 0;
+    for (const std::uint16_t code_point : moka::terminal_font::CODEPOINTS)
+    {
+        std::array<char, moka::vt::utf8::MAX_BYTES> bytes{};
+        const std::size_t size =
+            static_cast<std::size_t>(moka::vt::utf8::encode(code_point, bytes));
+        if (length + size > text.size())
+        {
+            shell(ff).write(std::string_view{text.data(), length});
+            length = 0;
+        }
+        std::copy_n(bytes.data(), size, text.data() + length);
+        length += size;
+    }
+    shell(ff).write(std::string_view{text.data(), length});
+    shell(ff).write("\n");
 }
 
 /**
