@@ -124,6 +124,19 @@ moka::editor::editor::result type_keys(moka::editor::editor &editor, std::string
 }
 
 /**
+ * @brief Собирает строку окна за концом текста: знаки ░ во всю ширину экрана.
+ * @param columns Ширина экрана.
+ * @return Текст строки.
+ */
+std::string filler(int columns)
+{
+    std::string text;
+    for (int i = 0; i < columns; ++i)
+        text.append("░");
+    return text;
+}
+
+/**
  * @brief Собирает строку заголовка, как её показывает экран без пробелов в конце.
  * @param left Начало: имя слова.
  * @param right Конец: признак изменений и место курсора.
@@ -223,8 +236,9 @@ void moka::editor::test::editor_tests(moka::test::context &context)
         MOKA_CHECK_EQUAL(context, out.row(1), std::string{": sq"});
         MOKA_CHECK_EQUAL(context, out.row(2), std::string{"    dup *"});
         MOKA_CHECK_EQUAL(context, out.row(3), std::string{";"});
-        MOKA_CHECK_EQUAL(context, out.row(4), std::string{});
+        MOKA_CHECK_EQUAL(context, out.row(4), moka::editor::test::p::filler(30));
         MOKA_CHECK_EQUAL(context, out.inverse(4), std::string{});
+        MOKA_CHECK_EQUAL(context, out.row(6), moka::editor::test::p::filler(30));
         MOKA_CHECK_EQUAL(context, out.row(7), std::string{" HINT"});
         MOKA_CHECK_EQUAL(context, out.inverse(7), std::string(30, '#'));
         MOKA_CHECK_EQUAL(context, out.screen.cursor_row(), 1);
@@ -288,7 +302,7 @@ void moka::editor::test::editor_tests(moka::test::context &context)
         moka::editor::test::p::type_keys(editor, "^[[B\x7f");
         MOKA_CHECK_EQUAL(context, std::string{editor.text()}, std::string{"abcd"});
         MOKA_CHECK_EQUAL(context, out.row(1), std::string{"abcd"});
-        MOKA_CHECK_EQUAL(context, out.row(2), std::string{});
+        MOKA_CHECK_EQUAL(context, out.row(2), moka::editor::test::p::filler(30));
         MOKA_CHECK_EQUAL(context, out.screen.cursor_column(), 2);
         moka::editor::test::p::type_keys(editor, "^[[3~");
         MOKA_CHECK_EQUAL(context, std::string{editor.text()}, std::string{"abd"});
@@ -589,7 +603,7 @@ void moka::editor::test::editor_tests(moka::test::context &context)
         MOKA_CHECK_EQUAL(context, out.screen.cursor_row(), 2);
         MOKA_CHECK_EQUAL(context, out.screen.cursor_column(), 8);
         moka::editor::test::p::type_keys(editor, "a");
-        MOKA_CHECK_EQUAL(context, out.row(6), std::string{});
+        MOKA_CHECK_EQUAL(context, out.row(6), moka::editor::test::p::filler(30));
         MOKA_CHECK_EQUAL(context, out.inverse(6), std::string{});
         MOKA_CHECK_EQUAL(context, out.row(7), std::string{" HINT"});
 

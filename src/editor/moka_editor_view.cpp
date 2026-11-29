@@ -43,6 +43,9 @@
  * байта, — а вид ролей тема (moka::editor::theme): последовательность
  * @c SGR на роль; выделение — инверсия поверх неё.
  *
+ * Строки окна за концом текста залиты знаком ░ во всю ширину — так в kilo
+ * их отмечает тильда, — чтобы было видно, где текст кончается.
+ *
  * Строка шире экрана не переносится. Строка с курсором сдвигается вбок
  * на полэкрана, когда курсор уходит за край, как в nano; в первом её
  * столбце тогда знак «, а у строки, которая не уместилась справа, в
@@ -64,6 +67,9 @@ constexpr std::string_view MORE_LEFT = "«";
 
 /** @brief Знак в последнем столбце строки, которая не уместилась: правее есть ещё текст. */
 constexpr std::string_view MORE_RIGHT = "»";
+
+/** @brief Знак, которым залиты строки окна за концом текста. */
+constexpr std::string_view FILLER = "░";
 
 /** @brief Включить инверсию (@c SGR 7). */
 constexpr std::string_view INVERSE_ON = "\x1b[7m";
@@ -379,7 +385,11 @@ void moka::editor::view::draw(const moka::editor::text &text, moka::editor::posi
         if (line < text.line_count())
             make_text_row(text, line, from, to, line == cursor.line ? cursor_shift : 0);
         else
-            _row.assign(moka::editor::p::BLANK_ROW);
+        {
+            _row.clear();
+            for (int column = 0; column < _columns; ++column)
+                _row.append(moka::editor::p::FILLER);
+        }
         update_row(1 + i);
     }
 

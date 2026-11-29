@@ -49,8 +49,10 @@
  * Работает в своей задаче. Создаёт движок ff, выводит подсказку и
  * повторяет: приглашение ff, строка из редактора строки, выполнение
  * строки ff_eval(). Приглашение показывает, что определение или
- * комментарий ещё не закрыты: «▶» — обычное, «:▶» — внутри определения,
- * «(▶» — внутри комментария; так определение пишется в несколько строк.
+ * комментарий ещё не закрыты: «►» — обычное, «:►» — внутри определения,
+ * «(►» — внутри комментария; так определение пишется в несколько строк.
+ * Знак ► — вместо ▶ приглашения ff: шрифты терминалов ПК часто рисуют ▶
+ * эмодзи шириной в два знакоместа.
  * Приглашение всегда начинается с начала строки экрана: если вывод
  * кончился не переводом строки, оболочка его добавляет.
  *
@@ -166,6 +168,18 @@ constexpr int INPUT_HISTORY_LINES = 32;
 
 /** @brief Цвет приглашения — ярко-жёлтый. */
 constexpr std::string_view PROMPT_COLOUR = "\x1b[93m";
+
+/** @brief Знак, которым кончается приглашение ff (ff_prompt()): ▶. */
+constexpr std::string_view FF_PROMPT_MARK = "▶";
+
+/**
+ * @brief Знак приглашения оболочки — ► вместо ▶ ff.
+ *
+ * Шрифты терминалов ПК часто рисуют ▶ эмодзи в два знакоместа, и строка
+ * после приглашения сдвигается; ► — обычный знак шириной в одно. В
+ * шрифте платы у него изображение ▶ (misc/fonts/INFO.md).
+ */
+constexpr std::string_view PROMPT_MARK = "►";
 
 /** @brief Цвет предупреждений ff — ярко-жёлтый: он есть во всех палитрах. */
 constexpr std::string_view WARNING_COLOUR = "\x1b[93m";
@@ -1501,26 +1515,33 @@ bool moka::shell::forth::is_top_level() const
 /**
  * @brief Собирает приглашение для редактора строки из приглашения ff.
  *
- * Приглашение — своим цветом, а после него возвращается вид текста,
- * который оставила программа (moka::vt::style::sgr()): после @c 1 @c bg
- * и приглашение, и набираемая строка — на красном фоне, как в
- * терминале Unix.
+ * Знак ▶ в конце приглашения ff заменяется знаком
+ * @c moka::shell::p::PROMPT_MARK. Приглашение — своим цветом, а после
+ * него возвращается вид текста, который оставила программа
+ * (moka::vt::style::sgr()): после @c 1 @c bg и приглашение, и набираемая
+ * строка — на красном фоне, как в терминале Unix.
  */
 void moka::shell::forth::update_prompt()
 {
-    const std::string_view prompt = ff_prompt(_ff.get());
+    std::string_view prompt = ff_prompt(_ff.get());
+    std::string_view mark{};
+    if (prompt.ends_with(moka::shell::p::FF_PROMPT_MARK))
+    {
+        prompt.remove_suffix(moka::shell::p::FF_PROMPT_MARK.size());
+        mark = moka::shell::p::PROMPT_MARK;
+    }
     std::array<char, moka::vt::style::SGR_SIZE> sgr{};
     const std::string_view restore = _terminal.current_style().sgr(sgr);
     std::size_t length = 0;
     for (const std::string_view part :
-         {moka::shell::p::PROMPT_COLOUR, prompt, restore, std::string_view{" "}})
+         {moka::shell::p::PROMPT_COLOUR, prompt, mark, restore, std::string_view{" "}})
     {
         const std::size_t size = std::min(part.size(), _prompt.size() - length);
         std::copy_n(part.data(), size, _prompt.data() + length);
         length += size;
     }
     _prompt_length = length;
-    _prompt_width = moka::vt::utf8::length(prompt) + 1;
+    _prompt_width = moka::vt::utf8::length(prompt) + moka::vt::utf8::length(mark) + 1;
 }
 
 /**
