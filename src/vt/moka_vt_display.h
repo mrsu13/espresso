@@ -41,6 +41,7 @@ public:
 
     static int mode_count();
     static const char *mode_label(int mode);
+    static int color_count(int mode);
 
 private:
 

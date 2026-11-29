@@ -1,7 +1,9 @@
 #pragma once
 
+#include "moka_editor_highlighter.h"
 #include "moka_editor_position.h"
 #include "moka_editor_text.h"
+#include "moka_editor_theme.h"
 #include "moka_non_copyable.h"
 #include "moka_vt_writer.h"
 
@@ -24,18 +26,21 @@ public:
     void start(int columns, int rows);
     void stop();
     void invalidate();
+    void set_theme(const moka::editor::theme &theme);
+    void set_highlighter(const moka::editor::highlighter *highlighter);
     void set_title(std::string_view left, std::string_view right);
     void set_status(std::string_view text, int max_rows);
     int text_rows() const;
     inline std::size_t top() const;
     void scroll(std::ptrdiff_t lines);
+    void scroll_to(const moka::editor::text &text, moka::editor::position cursor);
     void bell();
     void draw(const moka::editor::text &text, moka::editor::position cursor,
               moka::editor::position anchor);
 
 private:
 
-    void clamp_top(const moka::editor::text &text, moka::editor::position cursor);
+    std::string_view style(moka::editor::highlighter::role role) const;
     void scroll_screen(int text_rows);
     void update_row(int row);
     void make_text_row(const moka::editor::text &text, std::size_t line,
@@ -47,6 +52,12 @@ private:
 
     /** @brief Куда выводить: терминал или, в проверках, разборщик с экраном. */
     moka::vt::writer &_output;
+
+    /** @brief Вид ролей подсветки; все пустые — текст без подсветки. */
+    moka::editor::theme _theme;
+
+    /** @brief Роли байтов текста; @c nullptr — подсветки нет. */
+    const moka::editor::highlighter *_highlighter;
 
     /** @brief Ширина экрана, знакоместа. */
     int _columns;

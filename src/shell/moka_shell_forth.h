@@ -1,5 +1,6 @@
 #pragma once
 
+#include "moka_editor_dictionary.h"
 #include "moka_non_copyable.h"
 #include "moka_sdcard.h"
 #include "moka_shell_history_file.h"
@@ -42,7 +43,10 @@ class editor;
 namespace moka::shell
 {
 
-class forth : moka::non_copyable, public moka::vt::interrupt_handler, public moka::vt::word_source
+class forth : moka::non_copyable,
+              public moka::vt::interrupt_handler,
+              public moka::vt::word_source,
+              public moka::editor::dictionary
 {
 
 public:
@@ -53,6 +57,7 @@ public:
     bool button_pressed();
     bool interrupt() override;
     void for_each_word(const std::function<void(std::string_view)> &visit) override;
+    moka::editor::dictionary::word_kind find(std::string_view name) override;
 
     inline moka::vt::terminal &terminal();
     inline bool is_interrupted() const;
@@ -91,6 +96,8 @@ private:
     bool save_text(moka::editor::editor &editor, std::string &name, bool allow_losses);
     void report_error(std::string_view line, ff_error_t error, const char *file);
     void report_failure(std::string_view message);
+    void report_warning(std::string_view message);
+    void report(std::string_view colour, std::string_view label, std::string_view message);
     void mark_error(std::string_view line, std::size_t position);
     bool is_top_level() const;
     void update_prompt();

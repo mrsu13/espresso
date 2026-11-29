@@ -15,6 +15,7 @@ namespace moka::editor::test
 
 void text_tests(moka::test::context &context);
 void undo_history_tests(moka::test::context &context);
+void highlighter_tests(moka::test::context &context);
 void editor_tests(moka::test::context &context);
 
 }
@@ -34,6 +35,13 @@ void editor_tests(moka::test::context &context);
  * @fn void moka::editor::test::undo_history_tests(moka::test::context &context)
  * @brief Проверяет историю правок moka::editor::undo_history: слияние шагов, отмену и
  *        возврат, сохранённое состояние, предел памяти.
+ * @param context Счёт проверок.
+ */
+
+/**
+ * @fn void moka::editor::test::highlighter_tests(moka::test::context &context)
+ * @brief Проверяет подсветку синтаксиса moka::editor::highlighter со словарём настоящего ff:
+ *        роли, имена и входы областей, окно, изменения словаря.
  * @param context Счёт проверок.
  */
 

@@ -330,6 +330,21 @@ const char *moka::vt::display::mode_label(int mode)
     return moka::vt::p::VIDEO_MODES[mode].label;
 }
 
+/**
+ * @brief Возвращает, сколько цветов в палитре видеорежима.
+ *
+ * По нему выбирают, чем различать текст, — например, подсветку
+ * синтаксиса в полноэкранном редакторе.
+ *
+ * @param mode Номер видеорежима, от 0 до mode_count() − 1.
+ * @return 16, 8, 4 или 2.
+ */
+int moka::vt::display::color_count(int mode)
+{
+    assert(mode >= 0 && mode < mode_count());
+    return static_cast<int>(moka::vt::p::palette_for(moka::vt::p::VIDEO_MODES[mode].driver).size());
+}
+
 
 // Закрытые
 

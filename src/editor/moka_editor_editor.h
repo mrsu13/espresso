@@ -1,8 +1,11 @@
 #pragma once
 
+#include "moka_editor_dictionary.h"
+#include "moka_editor_highlighter.h"
 #include "moka_editor_messages.h"
 #include "moka_editor_position.h"
 #include "moka_editor_text.h"
+#include "moka_editor_theme.h"
 #include "moka_editor_undo_history.h"
 #include "moka_editor_view.h"
 #include "moka_non_copyable.h"
@@ -45,6 +48,8 @@ public:
     editor(moka::vt::writer &output, const moka::editor::messages &messages,
            std::string &clipboard);
 
+    void set_dictionary(moka::editor::dictionary *dictionary);
+    void set_theme(const moka::editor::theme &theme);
     void start(std::string_view title, std::string_view text, moka::editor::position cursor,
                int columns, int rows);
     void stop();
@@ -99,6 +104,9 @@ private:
 
     /** @brief Экран: рисует текст, заголовок и сообщение. */
     moka::editor::view _view;
+
+    /** @brief Подсветка синтаксиса: роли байтов в окне экрана. */
+    moka::editor::highlighter _highlighter;
 
     /** @brief Тексты для экрана на языке вызывающего. */
     moka::editor::messages _messages;

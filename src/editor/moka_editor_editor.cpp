@@ -45,6 +45,9 @@
  * Текст — не больше @c moka::editor::MAX_TEXT_BYTES: правку, после которой
  * он стал бы длиннее, редактор не делает и сообщает об этом. Esc выходит,
  * а если текст изменён и не сохранён — сначала спрашивает, сохранить ли его.
+ *
+ * Синтаксис Форта подсвечивается, если вызывающий задал словарь
+ * (set_dictionary()) и тему (set_theme()): тему выбирают по видеорежиму.
  */
 
 
@@ -100,6 +103,7 @@ constexpr std::uint32_t BACK_TAB =
 moka::editor::editor::editor(moka::vt::writer &output, const moka::editor::messages &messages,
                              std::string &clipboard)
     : _view{output}
+    , _highlighter{}
     , _messages{messages}
     , _clipboard{clipboard}
     , _text{}
@@ -113,6 +117,25 @@ moka::editor::editor::editor(moka::vt::writer &output, const moka::editor::messa
     , _was_vertical{false}
     , _was_kill{false}
 {
+    _view.set_highlighter(&_highlighter);
+}
+
+/**
+ * @brief Задаёт словарь Форта для подсветки синтаксиса.
+ * @param dictionary Словарь; должен жить дольше редактора; @c nullptr — без подсветки.
+ */
+void moka::editor::editor::set_dictionary(moka::editor::dictionary *dictionary)
+{
+    _highlighter.set_dictionary(dictionary);
+}
+
+/**
+ * @brief Задаёт вид ролей подсветки синтаксиса.
+ * @param theme Тема; её строки должны жить дольше редактора.
+ */
+void moka::editor::editor::set_theme(const moka::editor::theme &theme)
+{
+    _view.set_theme(theme);
 }
 
 /**
@@ -140,6 +163,7 @@ void moka::editor::editor::start(std::string_view title, std::string_view text,
     _goal_column = 0;
     _was_vertical = false;
     _was_kill = false;
+    _highlighter.invalidate();
     _view.start(columns, rows);
 }
 
@@ -204,6 +228,9 @@ void moka::editor::editor::draw()
         _view.set_status(_messages.hint, 1);
     else
         _view.set_status(_message, moka::editor::MAX_STATUS_ROWS);
+    // Подсветке нужно окно, каким его нарисует экран.
+    _view.scroll_to(_text, _cursor);
+    _highlighter.update(_text, _view.top(), static_cast<std::size_t>(_view.text_rows()));
     _view.draw(_text, _cursor, _anchor);
 }
 
@@ -218,12 +245,17 @@ void moka::editor::editor::set_title(std::string_view title)
 
 /**
  * @brief Отмечает, что текст сохранён, и показывает сообщение об этом.
+ *
+ * Словарь после сохранения другой, и подсветка спрашивает его заново.
+ *
  * @param message Сообщение; пустое — подсказка.
  */
 void moka::editor::editor::mark_saved(std::string_view message)
 {
     _history.mark_saved();
     _message.assign(message);
+    // Сохранение определило слова: они больше не неизвестные.
+    _highlighter.invalidate();
 }
 
 /**

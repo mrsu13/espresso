@@ -3,6 +3,7 @@
 #include "moka_editor_position.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -21,7 +22,9 @@ public:
     void set(std::string_view data);
     void clear();
     inline std::string_view data() const;
+    inline const char *c_str() const;
     inline std::size_t size() const;
+    inline std::uint32_t revision() const;
     inline std::size_t line_count() const;
     std::string_view line(std::size_t index) const;
     std::string_view slice(moka::editor::position from, moka::editor::position to) const;
@@ -56,6 +59,14 @@ private:
      * со строки, где правка началась (update_lines()).
      */
     std::vector<std::size_t> _starts;
+
+    /**
+     * @brief Номер правки: растёт с каждым изменением текста.
+     *
+     * По нему подсветка синтаксиса знает, что текст тот же, и не
+     * разбирает его заново.
+     */
+    std::uint32_t _revision;
 };
 
 }
@@ -75,12 +86,30 @@ std::string_view moka::editor::text::data() const
 }
 
 /**
+ * @brief Возвращает весь текст строкой C — для разбора ff (ff_scan()).
+ * @return Текст с нулевым байтом в конце; действителен до следующей правки.
+ */
+const char *moka::editor::text::c_str() const
+{
+    return _data.c_str();
+}
+
+/**
  * @brief Возвращает размер текста.
  * @return Байты UTF-8 вместе с переводами строк.
  */
 std::size_t moka::editor::text::size() const
 {
     return _data.size();
+}
+
+/**
+ * @brief Возвращает номер правки текста.
+ * @return Число, которое меняется с каждым изменением текста.
+ */
+std::uint32_t moka::editor::text::revision() const
+{
+    return _revision;
 }
 
 /**

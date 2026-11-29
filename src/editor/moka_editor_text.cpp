@@ -64,6 +64,7 @@ constexpr bool is_separator(char byte)
 moka::editor::text::text()
     : _data{}
     , _starts{0}
+    , _revision{0}
 {
 }
 
@@ -133,6 +134,7 @@ void moka::editor::text::clear()
 {
     _data = std::string{};
     _starts = std::vector<std::size_t>{0};
+    ++_revision;
 }
 
 /**
@@ -357,11 +359,12 @@ moka::editor::position moka::editor::text::advance(moka::editor::position at,
 // Закрытые
 
 /**
- * @brief Обновляет таблицу начал строк после правки.
+ * @brief Обновляет таблицу начал строк и номер правки после правки.
  * @param line Строка, с которой началась правка: начала строк до неё прежние.
  */
 void moka::editor::text::update_lines(std::size_t line)
 {
+    ++_revision;
     _starts.resize(line + 1);
     std::size_t from = _starts[line];
     while (true)

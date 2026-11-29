@@ -50,6 +50,7 @@ public:
     inline int mode() const;
     int columns();
     int rows();
+    int full_rows();
     int cursor_column();
     moka::vt::style current_style();
     bool is_wrap_pending();

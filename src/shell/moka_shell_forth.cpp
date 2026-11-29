@@ -16,6 +16,7 @@
 #include "moka_editor_editor.h"
 #include "moka_editor_messages.h"
 #include "moka_editor_position.h"
+#include "moka_editor_theme.h"
 #include "moka_log.h"
 #include "moka_shell_terminal_words.h"
 #include "moka_vt_controls.h"
@@ -83,7 +84,8 @@
  * Слово @c edit открывает полноэкранный редактор (edit(), раздел 8),
  * когда строка, в которой оно было, выполнится: тогда никакое слово не
  * выполняется, и пересборка правленого слова может забыть и создать
- * заново любые слова после него.
+ * заново любые слова после него. Подсветке синтаксиса в редакторе
+ * оболочка — словарь (find()), а её вид выбирает по видеорежиму.
  */
 
 
@@ -190,6 +192,64 @@ constexpr std::size_t EDITOR_HEAP = 16 * 1024;
 
 /** @brief Сколько вывода Форта во время пересборки собирается для сообщения редактора, байты. */
 constexpr std::size_t CAPTURE_LIMIT = 512;
+
+/**
+ * @brief Самое длинное имя слова, которое находит подсветка синтаксиса, байты.
+ *
+ * Длиннее ff слов не читает (@c FF_TOKEN_SIZE − 1): такое слово — не слово.
+ */
+constexpr std::size_t MAX_NAME_BYTES = 255;
+
+/**
+ * @brief Подсветка синтаксиса в редакторе при 16 цветах (раздел 8.1).
+ *
+ * Слова управления — ярко-жёлтым, как приглашение, неизвестные слова —
+ * ярко-красным, комментарии — бирюзовым, строки — ярко-зелёным, числа —
+ * ярко-сиреневым, новые имена — белым, входы областей — ярко-бирюзовым;
+ * слова словаря — цветом текста.
+ */
+constexpr moka::editor::theme THEME_16{.comment = "\x1b[36m",
+                                       .string = "\x1b[92m",
+                                       .number = "\x1b[95m",
+                                       .keyword = "\x1b[93m",
+                                       .name = "\x1b[97m",
+                                       .local = "\x1b[96m",
+                                       .unknown = "\x1b[91m"};
+
+/**
+ * @brief Подсветка при 8 цветах: те же роли теми из восьми цветов, что есть, — без
+ *        новых имён и входов областей.
+ */
+constexpr moka::editor::theme THEME_8{.comment = "\x1b[36m",
+                                      .string = "\x1b[32m",
+                                      .number = "\x1b[35m",
+                                      .keyword = "\x1b[33m",
+                                      .unknown = "\x1b[31m"};
+
+/**
+ * @brief Подсветка при 4 цветах: слова управления — ярко-жёлтым, неизвестные — красным;
+ *        другим ролям цветов в палитре не осталось.
+ */
+constexpr moka::editor::theme THEME_4{.keyword = "\x1b[93m", .unknown = "\x1b[31m"};
+
+/** @brief Подсветка при 2 цветах: слова управления — полужирным, неизвестные — подчёркнутыми. */
+constexpr moka::editor::theme THEME_2{.keyword = "\x1b[1m", .unknown = "\x1b[4m"};
+
+/**
+ * @brief Выбирает подсветку синтаксиса по числу цветов видеорежима.
+ * @param colors Сколько цветов в палитре (moka::vt::display::color_count()).
+ * @return Тема.
+ */
+const moka::editor::theme &editor_theme(int colors)
+{
+    if (colors >= 16)
+        return moka::shell::p::THEME_16;
+    if (colors >= 8)
+        return moka::shell::p::THEME_8;
+    if (colors >= 4)
+        return moka::shell::p::THEME_4;
+    return moka::shell::p::THEME_2;
+}
 
 
 /**
@@ -403,6 +463,29 @@ void moka::shell::forth::for_each_word(const std::function<void(std::string_view
 }
 
 /**
+ * @brief Говорит подсветке синтаксиса, что за слово находит имя (moka::editor::dictionary).
+ *
+ * Слово ищется, как его ищет интерпретатор, но не отмечается
+ * использованным (ff_lookup()): иначе каждое слово, которое редактор
+ * показал, выглядело бы использованным для @c wordsused.
+ *
+ * @param name Имя.
+ * @return Что за слово.
+ */
+moka::editor::dictionary::word_kind moka::shell::forth::find(std::string_view name)
+{
+    std::array<char, moka::shell::p::MAX_NAME_BYTES + 1> text{};
+    if (!_ff || name.size() > moka::shell::p::MAX_NAME_BYTES)
+        return moka::editor::dictionary::word_kind::unknown;
+    std::copy(name.begin(), name.end(), text.begin());
+    ff_word_info_t info{};
+    if (!ff_lookup(_ff.get(), text.data(), &info))
+        return moka::editor::dictionary::word_kind::unknown;
+    return (info.flags & FF_WORD_IMMEDIATE) ? moka::editor::dictionary::word_kind::immediate
+                                            : moka::editor::dictionary::word_kind::word;
+}
+
+/**
  * @brief Прерывает код Форта из ждущего слова, которое заметило прерывание.
  *
  * Бросает исключение −28, прерывание пользователем по стандарту Forth.
@@ -547,7 +630,10 @@ std::optional<std::string_view> moka::shell::forth::read_line()
  *
  * Экран создаётся заново, его текст пропадает (moka::vt::terminal::set_mode()).
  * Буфер кадра оставляет в куче память Форта и запас (heap_reserve()):
- * если на всё изображение её сверх них не хватает, изображение ниже.
+ * если на всё изображение её сверх них не хватает, изображение ниже, и
+ * оболочка предупреждает, сколько строк на экране из скольких: иначе
+ * короткий экран выдал бы только полноэкранный редактор, у которого
+ * нижняя строка — на последней строке экрана.
  *
  * @param mode Номер видеорежима в таблице moka::vt::display.
  * @return @c false, если такого видеорежима нет.
@@ -559,6 +645,18 @@ bool moka::shell::forth::set_video_mode(int mode)
     _terminal.set_heap_reserve(heap_reserve());
     _terminal.set_mode(mode);
     _has_output = true;
+    const int rows = _terminal.rows();
+    const int full_rows = _terminal.full_rows();
+    if (rows < full_rows)
+    {
+        std::array<char, 160> message{};
+        std::snprintf(message.data(), message.size(),
+                      FF_TR(_ff.get(),
+                            FF_TR_EN("Not enough memory for the whole image: %d rows of %d."),
+                            FF_TR_RU("Памяти хватило не на всё изображение: строк %d из %d.")),
+                      rows, full_rows);
+        report_warning(message.data());
+    }
     return true;
 }
 
@@ -964,6 +1062,10 @@ void moka::shell::forth::evaluate(std::string_view line)
  * клавиша: она копирует выделение. Клавиши читаются, пока редактор не
  * закончит, а экран рисуется, когда ввод иссяк: вставка из терминала ПК
  * не рисует экран на каждый знак. Сохраняет текст save_text().
+ *
+ * Синтаксис подсвечивается по словарю ff (find()), а вид подсветки —
+ * сколько ролей различать и чем — зависит от числа цветов видеорежима
+ * (moka::shell::p::editor_theme()).
  */
 void moka::shell::forth::edit()
 {
@@ -1031,6 +1133,9 @@ void moka::shell::forth::edit()
         .too_long = too_long.data()};
     const std::unique_ptr<moka::editor::editor> editor =
         std::make_unique<moka::editor::editor>(_terminal, messages, _clipboard);
+    editor->set_dictionary(this);
+    editor->set_theme(
+        moka::shell::p::editor_theme(moka::vt::display::color_count(_terminal.mode())));
     editor->start(name, text, cursor, _terminal.columns(), _terminal.rows());
     text = std::string{};
 
@@ -1289,11 +1394,38 @@ void moka::shell::forth::report_error(std::string_view line, ff_error_t error, c
  */
 void moka::shell::forth::report_failure(std::string_view message)
 {
+    report(moka::shell::p::ERROR_COLOUR,
+           FF_TR(_ff.get(), FF_TR_EN("Error: "), FF_TR_RU("Ошибка: ")), message);
+}
+
+/**
+ * @brief Предупреждает: сообщение ярко-жёлтым, как предупреждения ff (trace_callback()).
+ * @param message Сообщение.
+ */
+void moka::shell::forth::report_warning(std::string_view message)
+{
+    report(moka::shell::p::WARNING_COLOUR,
+           FF_TR(_ff.get(), FF_TR_EN("Warning: "), FF_TR_RU("Предупреждение: ")), message);
+}
+
+/**
+ * @brief Выводит сообщение оболочки своим цветом с начала строки экрана.
+ *
+ * Цвет — только на сообщение: после него возвращается вид текста,
+ * который оставила программа.
+ *
+ * @param colour Последовательность цвета.
+ * @param label Начало сообщения: «Error: », «Warning: ».
+ * @param message Сообщение.
+ */
+void moka::shell::forth::report(std::string_view colour, std::string_view label,
+                                std::string_view message)
+{
     start_line();
     std::array<char, moka::vt::style::SGR_SIZE> sgr{};
     const std::string_view restore = _terminal.current_style().sgr(sgr);
-    write(moka::shell::p::ERROR_COLOUR);
-    write(FF_TR(_ff.get(), FF_TR_EN("Error: "), FF_TR_RU("Ошибка: ")));
+    write(colour);
+    write(label);
     write(message);
     write(restore);
     write("\n");

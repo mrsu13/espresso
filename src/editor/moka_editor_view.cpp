@@ -39,6 +39,10 @@
  * буферах, которые служат каждой клавише, так что на клавишу память не
  * берётся, пока строки не станут длиннее прежних.
  *
+ * Подсветку синтаксиса даёт moka::editor::highlighter — роль каждого
+ * байта, — а вид ролей тема (moka::editor::theme): последовательность
+ * @c SGR на роль; выделение — инверсия поверх неё.
+ *
  * Строка шире экрана не переносится. Строка с курсором сдвигается вбок
  * на полэкрана, когда курсор уходит за край, как в nano; в первом её
  * столбце тогда знак «, а у строки, которая не уместилась справа, в
@@ -66,6 +70,9 @@ constexpr std::string_view INVERSE_ON = "\x1b[7m";
 
 /** @brief Выключить инверсию (@c SGR 27). */
 constexpr std::string_view INVERSE_OFF = "\x1b[27m";
+
+/** @brief Вид текста по умолчанию (@c SGR 0): после вида роли подсветки. */
+constexpr std::string_view RESET = "\x1b[0m";
 
 /**
  * @brief Добавляет к строке экрана знаки текста, пока они помещаются до столбца.
@@ -128,6 +135,8 @@ constexpr bool is_status_space(char byte)
  */
 moka::editor::view::view(moka::vt::writer &output)
     : _output{output}
+    , _theme{}
+    , _highlighter{nullptr}
     , _columns{0}
     , _rows{0}
     , _top{0}
@@ -195,6 +204,24 @@ void moka::editor::view::invalidate()
     for (std::string &shown : _shown)
         shown.assign(moka::editor::p::BLANK_ROW);
     _drawn_text_rows = 0;
+}
+
+/**
+ * @brief Задаёт вид ролей подсветки синтаксиса.
+ * @param theme Тема; её строки должны жить дольше экрана.
+ */
+void moka::editor::view::set_theme(const moka::editor::theme &theme)
+{
+    _theme = theme;
+}
+
+/**
+ * @brief Задаёт подсветку синтаксиса: по ней строки текста получают вид ролей.
+ * @param highlighter Подсветка; должна жить дольше экрана; @c nullptr — подсветки нет.
+ */
+void moka::editor::view::set_highlighter(const moka::editor::highlighter *highlighter)
+{
+    _highlighter = highlighter;
 }
 
 /**
@@ -307,7 +334,7 @@ void moka::editor::view::draw(const moka::editor::text &text, moka::editor::posi
                               moka::editor::position anchor)
 {
     const int rows = text_rows();
-    clamp_top(text, cursor);
+    scroll_to(text, cursor);
     _out.append("\x1b[?25l");
     scroll_screen(rows);
 
@@ -343,18 +370,18 @@ void moka::editor::view::draw(const moka::editor::text &text, moka::editor::posi
 }
 
 
-// Закрытые
-
 /**
  * @brief Сдвигает окно текста так, чтобы курсор был виден.
  *
  * За концом текста окно не оставляет пустых строк, если выше есть текст:
- * так после удаления строк в конце окно поднимается.
+ * так после удаления строк в конце окно поднимается. draw() делает это
+ * сам; до него — чтобы знать, какие строки будут видны (top(),
+ * text_rows()), например для подсветки.
  *
  * @param text Текст.
  * @param cursor Курсор.
  */
-void moka::editor::view::clamp_top(const moka::editor::text &text, moka::editor::position cursor)
+void moka::editor::view::scroll_to(const moka::editor::text &text, moka::editor::position cursor)
 {
     const std::size_t rows = static_cast<std::size_t>(text_rows());
     if (cursor.line < _top)
@@ -363,6 +390,48 @@ void moka::editor::view::clamp_top(const moka::editor::text &text, moka::editor:
         _top = cursor.line - rows + 1;
     const std::size_t count = text.line_count();
     _top = std::min(_top, count > rows ? count - rows : 0);
+}
+
+
+// Закрытые
+
+/**
+ * @brief Возвращает вид роли подсветки по теме.
+ * @param role Роль.
+ * @return Последовательность @c SGR; пустая — вид по умолчанию.
+ */
+std::string_view moka::editor::view::style(moka::editor::highlighter::role role) const
+{
+    switch (role)
+    {
+        case moka::editor::highlighter::role::plain:
+            break;
+
+        case moka::editor::highlighter::role::comment:
+            return _theme.comment;
+
+        case moka::editor::highlighter::role::string:
+            return _theme.string;
+
+        case moka::editor::highlighter::role::number:
+            return _theme.number;
+
+        case moka::editor::highlighter::role::keyword:
+            return _theme.keyword;
+
+        case moka::editor::highlighter::role::name:
+            return _theme.name;
+
+        case moka::editor::highlighter::role::local:
+            return _theme.local;
+
+        case moka::editor::highlighter::role::word:
+            return _theme.word;
+
+        case moka::editor::highlighter::role::unknown:
+            return _theme.unknown;
+    }
+    return {};
 }
 
 /**
@@ -431,13 +500,29 @@ void moka::editor::view::make_text_row(const moka::editor::text &text, std::size
                                        int shift)
 {
     const std::string_view chars = text.line(line);
+    const std::size_t line_offset = text.offset(moka::editor::position{.line = line});
     const int width = moka::vt::utf8::length(chars);
     _row.clear();
+
+    // Вид, с которым выведен последний знак: вид роли и инверсия
+    // выделения. Строка начинается и кончается видом по умолчанию.
+    std::string_view shown_style{};
     bool is_inverse = false;
-    const auto set_inverse = [this, &is_inverse](bool is_on)
+    const auto set_style = [this, &shown_style, &is_inverse](std::string_view style, bool is_on)
     {
-        if (is_on != is_inverse)
+        if (style == shown_style && is_on == is_inverse)
+            return;
+        if (style == shown_style)
             _row.append(is_on ? moka::editor::p::INVERSE_ON : moka::editor::p::INVERSE_OFF);
+        else
+        {
+            if (!shown_style.empty() || is_inverse)
+                _row.append(moka::editor::p::RESET);
+            _row.append(style);
+            if (is_on)
+                _row.append(moka::editor::p::INVERSE_ON);
+        }
+        shown_style = style;
         is_inverse = is_on;
     };
 
@@ -452,14 +537,17 @@ void moka::editor::view::make_text_row(const moka::editor::text &text, std::size
     {
         if (column == _columns - 1 && width > shift + _columns)
         {
-            set_inverse(false);
+            set_style({}, false);
             _row.append(moka::editor::p::MORE_RIGHT);
             ++column;
             break;
         }
         const std::size_t next = moka::vt::utf8::next(chars, byte);
         const moka::editor::position at{.line = line, .byte = byte};
-        set_inverse(from <= at && at < to);
+        const moka::editor::highlighter::role role = _highlighter
+            ? _highlighter->role_at(line_offset + byte)
+            : moka::editor::highlighter::role::plain;
+        set_style(style(role), from <= at && at < to);
         _row.append(chars.substr(byte, next - byte));
         byte = next;
         ++column;
@@ -470,11 +558,11 @@ void moka::editor::view::make_text_row(const moka::editor::text &text, std::size
     if (byte == chars.size() && column < _columns && line + 1 < text.line_count() && from <= end
         && end < to)
     {
-        set_inverse(true);
+        set_style({}, true);
         _row.push_back(' ');
         ++column;
     }
-    set_inverse(false);
+    set_style({}, false);
     if (column < _columns)
         _row.append(moka::editor::p::BLANK_ROW);
 }

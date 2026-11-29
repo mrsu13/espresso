@@ -27,6 +27,7 @@ int main()
     moka::vt::test::line_edit_tests(context);
     moka::editor::test::text_tests(context);
     moka::editor::test::undo_history_tests(context);
+    moka::editor::test::highlighter_tests(context);
     moka::editor::test::editor_tests(context);
     std::printf("%d checks, %d failed.\n", context.checks(), context.failures());
     return context.failures() == 0 ? 0 : 1;

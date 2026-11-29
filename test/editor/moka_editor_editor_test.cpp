@@ -7,9 +7,11 @@
 #include "moka_editor_tests.h"
 
 #include "moka_editor_config.h"
+#include "moka_editor_dictionary.h"
 #include "moka_editor_editor.h"
 #include "moka_editor_messages.h"
 #include "moka_editor_position.h"
+#include "moka_editor_theme.h"
 #include "moka_vt_input_parser.h"
 #include "moka_vt_key_event.h"
 #include "moka_vt_parser.h"
@@ -59,6 +61,34 @@ public:
 /** @brief Тексты редактора для проверок: короткие, чтобы их было легко узнать на экране. */
 constexpr moka::editor::messages MESSAGES{
     .hint = "HINT", .modified = "*", .quit_question = "Save? Y/N/Esc", .too_long = "Too long"};
+
+/** @brief Тема для проверок: цвета, которые легко узнать в знакоместах экрана. */
+constexpr moka::editor::theme THEME{
+    .comment = "\x1b[36m", .keyword = "\x1b[93m", .name = "\x1b[97m", .unknown = "\x1b[4m"};
+
+/**
+ * @brief Словарь для проверок экрана: несколько слов ff.
+ */
+class small_dictionary : public moka::editor::dictionary
+{
+
+public:
+
+    /**
+     * @brief Говорит, что за слово: @c : и @c dup — слова, @c ; и @c if — немедленного
+     *        исполнения, остальные неизвестны.
+     * @param name Имя.
+     * @return Что за слово.
+     */
+    moka::editor::dictionary::word_kind find(std::string_view name) override
+    {
+        if (name == ":" || name == "dup")
+            return moka::editor::dictionary::word_kind::word;
+        if (name == ";" || name == "if")
+            return moka::editor::dictionary::word_kind::immediate;
+        return moka::editor::dictionary::word_kind::unknown;
+    }
+};
 
 /**
  * @brief Набирает клавиши: байты идут через разборщик ввода, каждое событие — в редактор;
@@ -596,6 +626,42 @@ void moka::editor::test::editor_tests(moka::test::context &context)
                          static_cast<long long>(moka::editor::MAX_TEXT_BYTES));
         MOKA_CHECK_EQUAL(context, out.row(7), std::string{" Too long"});
         MOKA_CHECK_EQUAL(context, std::string{editor.text().substr(0, 2)}, std::string{"ba"});
+    }
+
+    context.set_case("editor highlighting");
+    {
+        moka::editor::test::p::editor_screen out{30, 8};
+        std::string clipboard;
+        moka::editor::test::p::small_dictionary dictionary;
+        moka::editor::editor editor{out, moka::editor::test::p::MESSAGES, clipboard};
+        editor.set_dictionary(&dictionary);
+        editor.set_theme(moka::editor::test::p::THEME);
+        editor.start("w", ": w ( c ) dup nosuch ;", moka::editor::position{}, 30, 8);
+        editor.draw();
+        MOKA_CHECK_EQUAL(context, out.row(1), std::string{": w ( c ) dup nosuch ;"});
+        const moka::vt::screen &screen = out.screen;
+        MOKA_CHECK_EQUAL(context, screen.cell(1, 0).style.foreground, 11);
+        MOKA_CHECK_EQUAL(context, screen.cell(1, 1).style.foreground, 7);
+        MOKA_CHECK_EQUAL(context, screen.cell(1, 2).style.foreground, 15);
+        MOKA_CHECK_EQUAL(context, screen.cell(1, 4).style.foreground, 6);
+        MOKA_CHECK_EQUAL(context, screen.cell(1, 8).style.foreground, 6);
+        MOKA_CHECK_EQUAL(context, screen.cell(1, 10).style.foreground, 7);
+        MOKA_CHECK(context, !screen.cell(1, 10).style.underlined);
+        MOKA_CHECK(context, screen.cell(1, 14).style.underlined);
+        MOKA_CHECK(context, screen.cell(1, 19).style.underlined);
+        MOKA_CHECK(context, !screen.cell(1, 20).style.underlined);
+        MOKA_CHECK_EQUAL(context, screen.cell(1, 21).style.foreground, 11);
+        // Выделение — инверсия поверх цвета роли.
+        moka::editor::test::p::type_keys(editor, "^[[1;2C");
+        MOKA_CHECK(context, screen.cell(1, 0).style.inverse);
+        MOKA_CHECK_EQUAL(context, screen.cell(1, 0).style.foreground, 11);
+        MOKA_CHECK(context, !screen.cell(1, 1).style.inverse);
+        // Правка меняет роли: неизвестное слово, исправленное на известное.
+        moka::editor::test::p::type_keys(editor, "^[[F^[[D^[[D\x17if");
+        MOKA_CHECK_EQUAL(context, out.row(1), std::string{": w ( c ) dup if ;"});
+        MOKA_CHECK_EQUAL(context, screen.cell(1, 14).style.foreground, 11);
+        MOKA_CHECK(context, !screen.cell(1, 14).style.underlined);
+        MOKA_CHECK_EQUAL(context, screen.cell(1, 17).style.foreground, 11);
     }
 
     context.set_case("editor UTF-8");
