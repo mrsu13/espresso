@@ -752,6 +752,20 @@ void moka::ps2::keyboard::get_leds(bool *num_lock, bool *caps_lock, bool *scroll
 }
 
 /**
+ * @brief Переключает SCROLL LOCK, как его клавиша: состояние и индикатор.
+ *
+ * Новое состояние получают события, собранные после вызова
+ * (moka::ps2::virtual_key_item::scrolllock). Вызывать — из обработчика
+ * on_virtual_key: он работает в задаче клавиатуры, и следующее событие
+ * она соберёт уже с новым состоянием.
+ */
+void moka::ps2::keyboard::toggle_scroll_lock()
+{
+    _scrolllock = !_scrolllock;
+    update_leds();
+}
+
+/**
  * @brief Задаёт набор скан-кодов.
  *
  * Набор 1 — от IBM PC XT, 2 — от IBM PC AT, 3 — от терминалов IBM 3270.

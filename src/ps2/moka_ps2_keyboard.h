@@ -59,6 +59,7 @@ public:
 
     bool set_leds(bool num_lock, bool caps_lock, bool scroll_lock);
     void get_leds(bool *num_lock, bool *caps_lock, bool *scroll_lock) const;
+    void toggle_scroll_lock();
     inline bool set_typematic_rate_and_delay(int repeat_rate_ms, int repeat_delay_ms);
 
     bool set_scancode_set(int value);

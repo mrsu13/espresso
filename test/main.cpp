@@ -18,6 +18,7 @@ int main()
 {
     moka::test::context context;
     moka::vt::test::keys_tests(context);
+    moka::vt::test::layout_switch_tests(context);
     moka::vt::test::parser_tests(context);
     moka::vt::test::scrollback_tests(context);
     moka::vt::test::screen_tests(context);

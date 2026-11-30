@@ -59,6 +59,11 @@
  * на основном экране листают историю экрана и в ввод не попадают; любая
  * другая клавиша возвращает показ к текущим строкам.
  *
+ * Раскладка клавиатуры PS/2 — US, а с включённым SCROLL LOCK — русская
+ * ЙЦУКЕН: его индикатор и показывает раскладку. Переключают её клавиша
+ * SCROLL LOCK и Ctrl+Shift без других клавиш (moka::vt::layout_switch).
+ * Терминал ПК шлёт знаки в своей раскладке, и этой она не касается.
+ *
  * Мышь — как в xterm: пока программа просит отчёты мыши (@c CSI ?1000h,
  * @c ?1002h или @c ?1003h вместе с @c ?1006h — кодировкой SGR), терминал
  * показывает указатель мыши PS/2 и кладёт в ввод её отчёты —
@@ -138,6 +143,7 @@ moka::vt::terminal::terminal()
     , _blink_timer{nullptr}
     , _keyboard_task{nullptr}
     , _keyboard_released{nullptr}
+    , _layout_switch{}
     , _interrupt_handler{nullptr}
     , _uart_task{nullptr}
     , _previous_log{nullptr}
@@ -185,9 +191,11 @@ moka::vt::terminal::~terminal()
  * @brief Запускает терминал.
  *
  * Включает видеорежим @c moka::vt::DEFAULT_MODE, контроллер PS/2 (клавиатура
- * на порту 0, раскладка US), драйвер UART0, задачи ввода, мигание курсора
- * и вывод журнала ESP-IDF через терминал. Без чего терминал работать не
- * может, проверяется @c ESP_ERROR_CHECK.
+ * на порту 0, раскладка драйвера — US, русскую по SCROLL LOCK даёт
+ * moka::vt::key_sequence()), переключение раскладки по Ctrl+Shift, драйвер
+ * UART0, задачи ввода, мигание курсора и вывод журнала ESP-IDF через
+ * терминал. Без чего терминал работать не может, проверяется
+ * @c ESP_ERROR_CHECK.
  */
 void moka::vt::terminal::begin()
 {
@@ -204,7 +212,16 @@ void moka::vt::terminal::begin()
     set_mode(moka::vt::DEFAULT_MODE);
 
     moka::ps2::ps2_controller::begin(moka::ps2::ps2_preset::keyboard_port_0_mouse_port_1);
-    moka::ps2::ps2_controller::keyboard()->set_layout(&moka::ps2::US_LAYOUT);
+    moka::ps2::keyboard *const keyboard = moka::ps2::ps2_controller::keyboard();
+    keyboard->set_layout(&moka::ps2::US_LAYOUT);
+    // Ctrl+Shift переключает SCROLL LOCK — русскую раскладку — в задаче
+    // драйвера, до того как она соберёт следующее нажатие: оно придёт уже
+    // в новой раскладке, как бы быстро его ни набрали.
+    keyboard->on_virtual_key = [this, keyboard](moka::ps2::virtual_key *vk, bool is_down)
+    {
+        if (_layout_switch.feed(*vk, is_down))
+            keyboard->toggle_scroll_lock();
+    };
 
     // С драйвером UART принимает байты по прерыванию, а консоль ESP-IDF
     // пишет через тот же драйвер, а не в обход него.

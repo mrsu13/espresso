@@ -10,6 +10,7 @@
 #include "moka_vt_input_parser.h"
 #include "moka_vt_interrupt_handler.h"
 #include "moka_vt_key_event.h"
+#include "moka_vt_layout_switch.h"
 #include "moka_vt_parser.h"
 #include "moka_vt_renderer.h"
 #include "moka_vt_screen.h"
@@ -151,6 +152,14 @@ private:
 
     /** @brief Двоичный семафор: его отдаёт задача клавиатуры, когда после suspend() отпустила клавиатуру. */
     SemaphoreHandle_t _keyboard_released;
+
+    /**
+     * @brief Переключатель раскладки: узнаёт Ctrl+Shift.
+     *
+     * Им пользуется только задача драйвера клавиатуры PS/2 — в обработчике
+     * moka::ps2::keyboard::on_virtual_key (begin()).
+     */
+    moka::vt::layout_switch _layout_switch;
 
     /**
      * @brief Получатель прерывания: ему задачи ввода передают Ctrl+C; @c nullptr — некому.

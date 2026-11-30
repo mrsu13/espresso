@@ -18,6 +18,7 @@ namespace moka::vt::test
 {
 
 void keys_tests(moka::test::context &context);
+void layout_switch_tests(moka::test::context &context);
 void parser_tests(moka::test::context &context);
 void scrollback_tests(moka::test::context &context);
 void screen_tests(moka::test::context &context);

@@ -19,6 +19,7 @@ add_executable(moka_tests
                editor/moka_editor_text_test.cpp
                vt/moka_vt_input_parser_test.cpp
                vt/moka_vt_keys_test.cpp
+               vt/moka_vt_layout_switch_test.cpp
                vt/moka_vt_line_edit_test.cpp
                vt/moka_vt_line_history_test.cpp
                vt/moka_vt_parser_test.cpp
@@ -32,6 +33,7 @@ add_executable(moka_tests
                "${moka_src_dir}/vt/moka_vt_command.cpp"
                "${moka_src_dir}/vt/moka_vt_input_parser.cpp"
                "${moka_src_dir}/vt/moka_vt_keys.cpp"
+               "${moka_src_dir}/vt/moka_vt_layout_switch.cpp"
                "${moka_src_dir}/vt/moka_vt_line_edit.cpp"
                "${moka_src_dir}/vt/moka_vt_line_history.cpp"
                "${moka_src_dir}/vt/moka_vt_parser.cpp"
