@@ -221,19 +221,19 @@ void moka::app::hello()
     // Строка формата для printf: каждая строка — кусок рисунка и одно
     // поле сведений.
     static const char *const BANNER_FMT =
-        R"(                         Version ........... %s
-        (  (             Chip .............. %s
-         )  )            Silicon revision .. v%d.%d
-        (  (             CPU cores ......... %d
-     .---------.         Wireless .......... %s
-     |         |--.      Flash ............. %s
-     |         |  |      PSRAM ............. %s
-     \         /--'      Available memory .. %zu kB
-   ___`-------'___       Free memory ....... %zu kB
-  `---------------'      SD card ........... %s
-        Moka             MAC address ....... %02x:%02x:%02x:%02x:%02x:%02x
-                         ESP-IDF ........... %s
-                         ff ................ %s
+R"(                         Version ........ %s
+        (  (             Chip ........... %s
+         )  )            Silicon ........ v%d.%d
+        (  (             CPU cores ...... %d
+     .---------.         Wireless ....... %s
+     |         |--.      Flash .......... %s
+     |         |  |      PSRAM .......... %s
+     \         /--'      RAM available .. %zu kB
+   ___`-------'___       RAM free ....... %zu kB
+  `---------------'      SD card ........ %s
+         Moka            MAC ............ %02x:%02x:%02x:%02x:%02x:%02x
+                         ESP-IDF ........ %s
+                         ff ............. %s
 )";
 
     esp_chip_info_t info;
