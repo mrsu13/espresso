@@ -56,13 +56,16 @@ public:
     highlighter();
 
     void set_dictionary(moka::editor::dictionary *dictionary);
+    void reserve(std::size_t window_bytes, std::size_t names);
     void invalidate();
     void update(const moka::editor::text &text, std::size_t first, std::size_t count);
+    void scan(const char *text, std::size_t window_start, std::size_t window_end);
     moka::editor::highlighter::role role_at(std::size_t offset) const;
 
 private:
 
     static bool visit(void *context, const ff_piece_t *piece);
+    void scan_window(const char *text, std::size_t window_start, std::size_t window_end);
     void classify(const ff_piece_t &piece);
     moka::editor::highlighter::role word_role(std::string_view word);
     void mark(std::size_t start, std::size_t length, moka::editor::highlighter::role role);
@@ -70,20 +73,23 @@ private:
     /** @brief Словарь Форта; @c nullptr — подсветки нет. */
     moka::editor::dictionary *_dictionary;
 
-    /** @brief Текст, который разбирает update(); @c nullptr вне её. */
+    /** @brief Текст, который разбирают update() и scan(); @c nullptr вне них. */
     const char *_text;
 
-    /** @brief Где начинаются строки окна — первая из update(), байты от начала текста. */
+    /**
+     * @brief Где начинается окно, байты от начала текста: первая строка из update() или
+     *        начало из scan().
+     */
     std::size_t _window_start;
 
-    /** @brief Где кончаются строки окна, байты от начала текста. */
+    /** @brief Где кончается окно, байты от начала текста. */
     std::size_t _window_end;
 
     /**
      * @brief Роли байтов окна: байт @c _window_start + @c i — роль @c _roles[i].
      *
-     * Память служит каждой клавише: её размер — байты строк окна, и
-     * update() её не отдаёт.
+     * Память служит каждой клавише: её размер — байты окна, и разбор её не
+     * отдаёт; reserve() берёт её заранее.
      */
     std::vector<moka::editor::highlighter::role> _roles;
 
@@ -91,7 +97,7 @@ private:
      * @brief Имена, которые текст определил до разбираемого места: такое
      *        слово известно, хотя его ещё нет в словаре.
      *
-     * Имена — куски текста, они действительны только во время update().
+     * Имена — куски текста, они действительны только во время разбора.
      */
     std::vector<std::string_view> _names;
 

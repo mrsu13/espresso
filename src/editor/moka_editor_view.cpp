@@ -440,36 +440,7 @@ void moka::editor::view::scroll_to(const moka::editor::text &text, moka::editor:
  */
 std::string_view moka::editor::view::style(moka::editor::highlighter::role role) const
 {
-    switch (role)
-    {
-        case moka::editor::highlighter::role::plain:
-            break;
-
-        case moka::editor::highlighter::role::comment:
-            return _theme.comment;
-
-        case moka::editor::highlighter::role::string:
-            return _theme.string;
-
-        case moka::editor::highlighter::role::number:
-            return _theme.number;
-
-        case moka::editor::highlighter::role::keyword:
-            return _theme.keyword;
-
-        case moka::editor::highlighter::role::name:
-            return _theme.name;
-
-        case moka::editor::highlighter::role::local:
-            return _theme.local;
-
-        case moka::editor::highlighter::role::word:
-            return _theme.word;
-
-        case moka::editor::highlighter::role::unknown:
-            return _theme.unknown;
-    }
-    return {};
+    return _theme.style(role);
 }
 
 /**

@@ -1,7 +1,7 @@
-# Проверки на ПК. Части терминала moka::vt и полноэкранный редактор
-# moka::editor, которые не зависят от ESP-IDF, собираются обычным
-# компилятором вместе с наборами проверок из этого каталога; запуск —
-# test/run.sh.
+# Проверки на ПК. Части терминала moka::vt, полноэкранный редактор
+# moka::editor и подсветка строки оболочки moka::shell::line_highlighter,
+# которые не зависят от ESP-IDF, собираются обычным компилятором вместе с
+# наборами проверок из этого каталога; запуск — test/run.sh.
 cmake_minimum_required(VERSION 3.20)
 project(moka_tests LANGUAGES CXX)
 
@@ -17,6 +17,7 @@ add_executable(moka_tests
                editor/moka_editor_editor_test.cpp
                editor/moka_editor_highlighter_test.cpp
                editor/moka_editor_text_test.cpp
+               shell/moka_shell_line_highlighter_test.cpp
                vt/moka_vt_input_parser_test.cpp
                vt/moka_vt_keys_test.cpp
                vt/moka_vt_layout_switch_test.cpp
@@ -30,6 +31,7 @@ add_executable(moka_tests
                "${moka_src_dir}/editor/moka_editor_text.cpp"
                "${moka_src_dir}/editor/moka_editor_undo_history.cpp"
                "${moka_src_dir}/editor/moka_editor_view.cpp"
+               "${moka_src_dir}/shell/moka_shell_line_highlighter.cpp"
                "${moka_src_dir}/vt/moka_vt_command.cpp"
                "${moka_src_dir}/vt/moka_vt_input_parser.cpp"
                "${moka_src_dir}/vt/moka_vt_keys.cpp"
@@ -45,9 +47,11 @@ add_executable(moka_tests
 target_include_directories(moka_tests PRIVATE
                            "${CMAKE_CURRENT_LIST_DIR}"
                            "${CMAKE_CURRENT_LIST_DIR}/editor"
+                           "${CMAKE_CURRENT_LIST_DIR}/shell"
                            "${CMAKE_CURRENT_LIST_DIR}/vt"
                            "${moka_src_dir}/3rdparty"
                            "${moka_src_dir}/editor"
+                           "${moka_src_dir}/shell"
                            "${moka_src_dir}/vt"
                            "${moka_src_dir}/ps2"
                            "${moka_src_dir}/tools")

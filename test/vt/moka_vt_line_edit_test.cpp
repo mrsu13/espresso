@@ -7,6 +7,7 @@
 #include "moka_vt_tests.h"
 
 #include "moka_vt_config.h"
+#include "moka_vt_highlight_source.h"
 #include "moka_vt_input_parser.h"
 #include "moka_vt_key_event.h"
 #include "moka_vt_line_edit.h"
@@ -17,11 +18,13 @@
 #include "moka_vt_word_source.h"
 #include "moka_vt_writer.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -41,6 +44,8 @@ public:
 
     void write(std::string_view bytes) override;
     std::string row(int row) const;
+    std::string colours(int row, int column, int count) const;
+    std::string backgrounds(int row, int column, int count) const;
 
     /** @brief Экран, на котором видно, что вывел редактор. */
     moka::vt::screen screen;
@@ -71,6 +76,83 @@ public:
             visit(word);
     }
 };
+
+/**
+ * @brief Источник подсветки для проверок: слова между пробелами по простым правилам.
+ *
+ * Слово из цифр — вид 1, ярко-сиреневый; @c if — вид 2, ярко-жёлтый;
+ * @c dup — без подсветки; остальное — вид 3, ярко-красный, неизвестное
+ * слово, кроме слова у курсора: его ещё набирают. Вид 0 — синий фон: по
+ * нему видно, что после подсвеченного слова редактор возвращает вид
+ * текста строки, а не сбрасывает его.
+ */
+class test_highlighter : public moka::vt::highlight_source
+{
+
+public:
+
+    /**
+     * @brief Находит вид байтов строки и считает вызовы.
+     * @param line Строка.
+     * @param cursor Курсор; слово, в котором он или сразу за которым, ещё набирают.
+     * @param styles Вид каждого байта.
+     */
+    void highlight(std::string_view line, std::size_t cursor,
+                   std::span<std::uint8_t> styles) override
+    {
+        ++calls;
+        std::size_t start = 0;
+        while (start < line.size())
+        {
+            std::size_t end = start;
+            while (end < line.size() && line[end] != ' ')
+                ++end;
+            const std::string_view word = line.substr(start, end - start);
+            std::uint8_t style = 3;
+            if (word.empty() || word == "dup" || (start < cursor && cursor <= end))
+                style = 0;
+            if (!word.empty() && word.find_first_not_of("0123456789") == std::string_view::npos)
+                style = 1;
+            else if (word == "if")
+                style = 2;
+            std::fill(styles.begin() + static_cast<std::ptrdiff_t>(start),
+                      styles.begin() + static_cast<std::ptrdiff_t>(end), style);
+            if (end < line.size())
+                styles[end] = 0;
+            start = end + 1;
+        }
+    }
+
+    /**
+     * @brief Возвращает последовательность вида.
+     * @param number Номер вида.
+     * @return Последовательность @c SGR.
+     */
+    std::string_view style(std::uint8_t number) const override
+    {
+        switch (number)
+        {
+            case 1:
+                return "\x1b[95m";
+
+            case 2:
+                return "\x1b[93m";
+
+            case 3:
+                return "\x1b[91m";
+
+            default:
+                break;
+        }
+        return "\x1b[0;44m";
+    }
+
+    /** @brief Сколько раз редактор спрашивал вид знаков. */
+    int calls = 0;
+};
+
+/** @brief Приглашение для проверок подсветки: оно задаёт вид текста строки — синий фон. */
+constexpr std::string_view HIGHLIGHT_PROMPT = "\x1b[0;44m> ";
 
 /**
  * @brief Набирает клавиши: байты идут через разборщик ввода, каждое событие — в редактор.
@@ -144,6 +226,71 @@ std::string moka::vt::test::p::edit_screen::row(int row) const
     }
     text.erase(text.find_last_not_of(' ') + 1);
     return text;
+}
+
+/**
+ * @brief Записывает цвет текста знакомест буквами — для проверок подсветки.
+ *
+ * Точка — цвет по умолчанию, @c n — ярко-сиреневый, @c k — ярко-жёлтый,
+ * @c u — ярко-красный (moka::vt::test::p::test_highlighter), @c ? — другой.
+ *
+ * @param row Строка, с 0.
+ * @param column Первый столбец.
+ * @param count Сколько знакомест.
+ * @return По букве на знакоместо.
+ */
+std::string moka::vt::test::p::edit_screen::colours(int row, int column, int count) const
+{
+    std::string marks;
+    for (int i = column; i < column + count; ++i)
+    {
+        switch (screen.cell(row, i).style.foreground)
+        {
+            case moka::vt::DEFAULT_FOREGROUND:
+                marks.push_back('.');
+                break;
+
+            case 13:
+                marks.push_back('n');
+                break;
+
+            case 11:
+                marks.push_back('k');
+                break;
+
+            case 9:
+                marks.push_back('u');
+                break;
+
+            default:
+                marks.push_back('?');
+                break;
+        }
+    }
+    return marks;
+}
+
+/**
+ * @brief Записывает фон знакомест буквами: @c b — синий, точка — по умолчанию, @c ? — другой.
+ * @param row Строка, с 0.
+ * @param column Первый столбец.
+ * @param count Сколько знакомест.
+ * @return По букве на знакоместо.
+ */
+std::string moka::vt::test::p::edit_screen::backgrounds(int row, int column, int count) const
+{
+    std::string marks;
+    for (int i = column; i < column + count; ++i)
+    {
+        const std::uint8_t background = screen.cell(row, i).style.background;
+        if (background == 4)
+            marks.push_back('b');
+        else if (background == moka::vt::DEFAULT_BACKGROUND)
+            marks.push_back('.');
+        else
+            marks.push_back('?');
+    }
+    return marks;
 }
 
 
@@ -562,5 +709,118 @@ void moka::vt::test::line_edit_tests(moka::test::context &context)
         moka::vt::test::p::type_keys(edit, "a");
         MOKA_CHECK_EQUAL(context, out.row(0), std::string{"> a"});
         MOKA_CHECK_EQUAL(context, out.screen.cursor_column(), 3);
+    }
+
+    context.set_case("highlighting when keys stop");
+    {
+        moka::vt::test::p::edit_screen out{30, 6};
+        moka::vt::line_history history{1024, 32};
+        moka::vt::test::p::test_highlighter highlighter;
+        moka::vt::line_edit edit{out, history};
+        edit.set_highlight_source(&highlighter);
+        edit.start(moka::vt::test::p::HIGHLIGHT_PROMPT, 30);
+        moka::vt::test::p::type_keys(edit, "if 12 foo");
+        // Правка вида не ищет: новые знаки — вида знака перед ними.
+        MOKA_CHECK_EQUAL(context, highlighter.calls, 1);
+        MOKA_CHECK_EQUAL(context, out.colours(0, 2, 9), std::string{"........."});
+        edit.highlight();
+        MOKA_CHECK_EQUAL(context, highlighter.calls, 2);
+        // Слово у курсора ещё набирают, и неизвестным оно не выглядит.
+        MOKA_CHECK_EQUAL(context, out.colours(0, 2, 9), std::string{"kk.nn...."});
+        MOKA_CHECK_EQUAL(context, out.backgrounds(0, 0, 11), std::string(11, 'b'));
+        MOKA_CHECK_EQUAL(context, out.row(0), std::string{"> if 12 foo"});
+        MOKA_CHECK_EQUAL(context, out.screen.cursor_column(), 11);
+        moka::vt::test::p::type_keys(edit, " 34");
+        edit.highlight();
+        MOKA_CHECK_EQUAL(context, out.colours(0, 2, 12), std::string{"kk.nn.uuu.nn"});
+        MOKA_CHECK_EQUAL(context, out.backgrounds(0, 0, 14), std::string(14, 'b'));
+        MOKA_CHECK_EQUAL(context, out.screen.cursor_column(), 14);
+        // Знак, вставленный в слово, — его вида, пока подсветка не обновится.
+        moka::vt::test::p::type_keys(edit, "^[[D5");
+        MOKA_CHECK_EQUAL(context, out.row(0), std::string{"> if 12 foo 354"});
+        MOKA_CHECK_EQUAL(context, out.colours(0, 2, 13), std::string{"kk.nn.uuu.nnn"});
+        MOKA_CHECK_EQUAL(context, out.screen.cursor_column(), 14);
+        // Знак, который делает слово неизвестным, — тоже.
+        moka::vt::test::p::type_keys(edit, "x");
+        MOKA_CHECK_EQUAL(context, out.colours(0, 2, 14), std::string{"kk.nn.uuu.nnnn"});
+        edit.highlight();
+        MOKA_CHECK_EQUAL(context, out.colours(0, 2, 14), std::string{"kk.nn.uuu....."});
+        MOKA_CHECK_EQUAL(context, out.backgrounds(0, 0, 16), std::string(16, 'b'));
+        MOKA_CHECK_EQUAL(context, out.screen.cursor_column(), 15);
+    }
+
+    context.set_case("highlighting and the cursor");
+    {
+        moka::vt::test::p::edit_screen out{30, 6};
+        moka::vt::line_history history{1024, 32};
+        moka::vt::test::p::test_highlighter highlighter;
+        moka::vt::line_edit edit{out, history};
+        edit.set_highlight_source(&highlighter);
+        edit.start(moka::vt::test::p::HIGHLIGHT_PROMPT, 30);
+        moka::vt::test::p::type_keys(edit, "foo bar");
+        edit.highlight();
+        MOKA_CHECK_EQUAL(context, out.colours(0, 2, 7), std::string{"uuu...."});
+        // В начале слова курсор его не правит.
+        moka::vt::test::p::type_keys(edit, "^[[D^[[D^[[D");
+        edit.highlight();
+        MOKA_CHECK_EQUAL(context, out.colours(0, 2, 7), std::string{"uuu.uuu"});
+        MOKA_CHECK_EQUAL(context, out.screen.cursor_column(), 6);
+        // Сразу за словом — правит.
+        moka::vt::test::p::type_keys(edit, "^[[D");
+        edit.highlight();
+        MOKA_CHECK_EQUAL(context, out.colours(0, 2, 7), std::string{"....uuu"});
+        MOKA_CHECK_EQUAL(context, out.screen.cursor_column(), 5);
+        // Набранная строка подсвечена вся.
+        MOKA_CHECK(context,
+                   moka::vt::test::p::type_keys(edit, "\r")
+                       == moka::vt::line_edit::result::accepted);
+        MOKA_CHECK_EQUAL(context, out.colours(0, 2, 7), std::string{"uuu.uuu"});
+        MOKA_CHECK_EQUAL(context, out.backgrounds(0, 0, 9), std::string(9, 'b'));
+        MOKA_CHECK_EQUAL(context, out.screen.cursor_row(), 1);
+        MOKA_CHECK_EQUAL(context, out.screen.cursor_column(), 0);
+    }
+
+    context.set_case("highlighting of pasted text");
+    {
+        moka::vt::test::p::edit_screen out{30, 6};
+        moka::vt::line_history history{1024, 32};
+        moka::vt::test::p::test_highlighter highlighter;
+        moka::vt::line_edit edit{out, history};
+        edit.set_highlight_source(&highlighter);
+        edit.start(moka::vt::test::p::HIGHLIGHT_PROMPT, 30);
+        // Строку правили после подсветки: Enter вида не ищет.
+        MOKA_CHECK(context,
+                   moka::vt::test::p::type_keys(edit, "if 1 x\r")
+                       == moka::vt::line_edit::result::accepted);
+        MOKA_CHECK_EQUAL(context, highlighter.calls, 1);
+        MOKA_CHECK_EQUAL(context, out.row(0), std::string{"> if 1 x"});
+        MOKA_CHECK_EQUAL(context, out.colours(0, 2, 6), std::string{"......"});
+    }
+
+    context.set_case("highlighting of whole lines");
+    {
+        moka::vt::test::p::edit_screen out{30, 6};
+        moka::vt::line_history history{1024, 32};
+        history.add("if 7");
+        moka::vt::test::p::test_highlighter highlighter;
+        moka::vt::line_edit edit{out, history};
+        edit.set_highlight_source(&highlighter);
+        edit.start(moka::vt::test::p::HIGHLIGHT_PROMPT, 30);
+        // Строка из истории подсвечена сразу.
+        moka::vt::test::p::type_keys(edit, "^[[A");
+        MOKA_CHECK_EQUAL(context, out.row(0), std::string{"> if 7"});
+        MOKA_CHECK_EQUAL(context, out.colours(0, 2, 4), std::string{"kk.n"});
+        moka::vt::test::p::type_keys(edit, " zz\x0c");
+        MOKA_CHECK_EQUAL(context, out.colours(0, 2, 7), std::string{"kk.n..."});
+        moka::vt::test::p::type_keys(edit, "\x01");
+        edit.highlight();
+        MOKA_CHECK_EQUAL(context, out.colours(0, 2, 7), std::string{"kk.n.uu"});
+        // Строка, найденная поиском, — тоже.
+        moka::vt::test::p::type_keys(edit,
+                                     "\x05\x15\x12"
+                                     "7");
+        MOKA_CHECK_EQUAL(context, out.row(0), std::string{"(reverse-i-search)`7': if 7"});
+        MOKA_CHECK_EQUAL(context, out.colours(0, 23, 4), std::string{"kk.n"});
+        MOKA_CHECK_EQUAL(context, out.backgrounds(0, 23, 4), std::string(4, 'b'));
     }
 }

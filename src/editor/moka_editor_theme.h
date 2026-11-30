@@ -3,9 +3,12 @@
 
 /**
  * @file
- * @brief Вид подсвеченного текста в полноэкранном редакторе moka::editor::theme.
+ * @brief Вид подсвеченного текста moka::editor::theme — в полноэкранном редакторе и в
+ *        редакторе строки.
  */
 
+
+#include "moka_editor_highlighter.h"
 
 #include <string_view>
 
@@ -19,7 +22,8 @@ namespace moka::editor
  * Пустая последовательность — вид текста по умолчанию. Тему выбирает
  * вызывающий по видеорежиму: сколько в нём цветов, столько ролей можно
  * различить (раздел 8.1 документа об устройстве); тема, где все роли
- * пустые, — текст без подсветки. Строки должны жить, пока живёт
+ * пустые, — текст без подсветки. Ту же тему берёт подсветка в редакторе
+ * строки оболочки (раздел 7.4). Строки должны жить, пока живёт
  * редактор, — например, быть литералами.
  */
 struct theme
@@ -47,6 +51,52 @@ struct theme
 
     /** @brief Слово, которого нет в словаре: скорее всего, опечатка. */
     std::string_view unknown{};
+
+    inline std::string_view style(moka::editor::highlighter::role role) const;
 };
 
+}
+
+
+// Реализация
+
+// Открытые
+
+/**
+ * @brief Возвращает вид роли подсветки.
+ * @param role Роль.
+ * @return Последовательность @c SGR; пустая — вид по умолчанию.
+ */
+std::string_view moka::editor::theme::style(moka::editor::highlighter::role role) const
+{
+    switch (role)
+    {
+        case moka::editor::highlighter::role::plain:
+            break;
+
+        case moka::editor::highlighter::role::comment:
+            return comment;
+
+        case moka::editor::highlighter::role::string:
+            return string;
+
+        case moka::editor::highlighter::role::number:
+            return number;
+
+        case moka::editor::highlighter::role::keyword:
+            return keyword;
+
+        case moka::editor::highlighter::role::name:
+            return name;
+
+        case moka::editor::highlighter::role::local:
+            return local;
+
+        case moka::editor::highlighter::role::word:
+            return word;
+
+        case moka::editor::highlighter::role::unknown:
+            return unknown;
+    }
+    return {};
 }

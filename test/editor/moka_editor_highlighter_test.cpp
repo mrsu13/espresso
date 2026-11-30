@@ -226,4 +226,26 @@ void moka::editor::test::highlighter_tests(moka::test::context &context)
         MOKA_CHECK_EQUAL(context, moka::editor::test::p::roles(highlighter, text, 0),
                          std::string{"wwwwww uuuu"});
     }
+
+    context.set_case("highlighter caller's text");
+    {
+        moka::editor::text text;
+        text.set("dup nosuch");
+        moka::editor::highlighter highlighter;
+        highlighter.set_dictionary(&dictionary);
+        highlighter.update(text, 0, 1);
+        // Текст вызывающего — строки определения и строка, окно — строка.
+        const std::string source{": half 2 / ;\nhalf nosuch"};
+        const std::size_t start = source.find('\n') + 1;
+        highlighter.scan(source.c_str(), start, source.size());
+        std::string marks;
+        for (std::size_t i = start; i < source.size(); ++i)
+            marks.push_back(" csnkdlwu"[static_cast<std::size_t>(highlighter.role_at(i))]);
+        MOKA_CHECK_EQUAL(context, marks, std::string{"wwww uuuuuu"});
+        MOKA_CHECK(context, highlighter.role_at(0) == moka::editor::highlighter::role::plain);
+        // После scan() update() разбирает свой текст заново, хотя он и окно те же.
+        highlighter.update(text, 0, 1);
+        MOKA_CHECK_EQUAL(context, moka::editor::test::p::roles(highlighter, text, 0),
+                         std::string{"www uuuuuu"});
+    }
 }

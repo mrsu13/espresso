@@ -91,6 +91,13 @@
  * выполняется, и пересборка правленого слова может забыть и создать
  * заново любые слова после него. Подсветке синтаксиса в редакторе
  * оболочка — словарь (find()), а её вид выбирает по видеорежиму.
+ *
+ * Строку оболочки подсвечивает moka::shell::line_highlighter — тем же
+ * видом и со словарём ff (раздел 7.4). Подсветку редактор строки
+ * обновляет, когда клавиши не приходят @c moka::shell::p::HIGHLIGHT_DELAY_MS:
+ * вставленный в терминал ПК текст она не задерживает. Строки
+ * незаконченного определения или комментария оболочка отдаёт подсветке,
+ * а когда ff ждёт новую строку вне определения, — забывает.
  */
 
 
@@ -153,6 +160,16 @@ constexpr int POLL_PERIOD_MS = 10;
  * доходит до него не позже чем через шаг.
  */
 constexpr int WAIT_STEP_MS = 50;
+
+/**
+ * @brief Сколько клавиши должны не приходить, чтобы редактор строки обновил подсветку, мс.
+ *
+ * Текст, вставленный в терминал ПК, приходит по байту за 87 мкс, и
+ * подсветка его не задерживает: разбор строки на каждую клавишу
+ * отставал бы от UART0, и очередь ввода переполнялась бы. Набирают
+ * медленнее, и подсветка успевает после каждой клавиши (раздел 7.4).
+ */
+constexpr int HIGHLIGHT_DELAY_MS = 20;
 
 /** @brief Код исключения «прерывание пользователем» по стандарту Forth: Ctrl+C или K1. */
 constexpr std::int64_t USER_INTERRUPT = -28;
@@ -218,7 +235,8 @@ constexpr std::size_t CAPTURE_LIMIT = 512;
 constexpr std::size_t MAX_NAME_BYTES = 255;
 
 /**
- * @brief Подсветка синтаксиса в редакторе при 16 цветах (раздел 8.1).
+ * @brief Подсветка синтаксиса при 16 цветах — в полноэкранном редакторе и в редакторе
+ *        строки (разделы 8.1, 7.4).
  *
  * Слова управления — ярко-жёлтым, как приглашение, неизвестные слова —
  * ярко-красным, комментарии — бирюзовым, строки — ярко-зелёным, числа —
@@ -380,6 +398,7 @@ moka::shell::forth::forth(moka::vt::terminal &terminal, const moka::sd_card &sd_
     , _history{moka::vt::HISTORY_BYTES, moka::vt::HISTORY_LINES}
     , _history_file{sd_card}
     , _editor{terminal, _history}
+    , _line_highlighter{}
     , _input_history{moka::shell::p::INPUT_HISTORY_BYTES, moka::shell::p::INPUT_HISTORY_LINES}
     , _input_editor{terminal, _input_history}
     , _prompt{}
@@ -398,9 +417,12 @@ moka::shell::forth::forth(moka::vt::terminal &terminal, const moka::sd_card &sd_
     , _clipboard{}
     , _capture{nullptr}
 {
-    // Слова Форта дополняются в строке оболочки; строку слова accept
-    // набирают для программы, и там дополнять нечем.
+    // Слова Форта дополняются и подсвечиваются в строке оболочки; строку
+    // слова accept набирают для программы, и там дополнять и подсвечивать
+    // нечего.
     _editor.set_word_source(this);
+    _line_highlighter.set_dictionary(this);
+    _editor.set_highlight_source(&_line_highlighter);
 }
 
 /**
@@ -996,11 +1018,25 @@ void moka::shell::forth::run()
     {
         start_line();
         update_prompt();
+        // Подсветка — видом полноэкранного редактора для этого видеорежима,
+        // поверх вида текста, который оставила программа.
+        std::array<char, moka::vt::style::SGR_SIZE> sgr{};
+        _line_highlighter.start(
+            moka::shell::p::editor_theme(moka::vt::display::color_count(_terminal.mode())),
+            _terminal.current_style().sgr(sgr));
         _editor.start(std::string_view{_prompt.data(), _prompt_length}, _terminal.columns());
         moka::vt::line_edit::result result = moka::vt::line_edit::result::editing;
         while (result == moka::vt::line_edit::result::editing)
         {
-            if (const std::optional<moka::vt::key_event> key = _terminal.read_key(-1))
+            // Подсветка обновляется, когда клавиши перестали приходить.
+            std::optional<moka::vt::key_event> key =
+                _terminal.read_key(moka::shell::p::HIGHLIGHT_DELAY_MS);
+            if (!key)
+            {
+                _editor.highlight();
+                key = _terminal.read_key(-1);
+            }
+            if (key)
                 result = _editor.feed(*key);
         }
         if (result != moka::vt::line_edit::result::accepted)
@@ -1060,6 +1096,12 @@ void moka::shell::forth::evaluate(std::string_view line)
     _is_running = false;
     if (error != FF_OK)
         report_error(source, error, nullptr);
+    // Строку незаконченного определения или комментария подсветка
+    // разбирает вместе со следующими строками; ошибка определение бросает.
+    if (is_top_level())
+        _line_highlighter.clear_lines();
+    else
+        _line_highlighter.add_line(source);
     if (is_top_level() && ff_depth(_ff.get()) == 0)
         ff_release_strings(_ff.get());
     if (error == FF_OK && _is_edit_requested)

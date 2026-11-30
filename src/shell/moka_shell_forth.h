@@ -4,6 +4,7 @@
 #include "moka_non_copyable.h"
 #include "moka_sdcard.h"
 #include "moka_shell_history_file.h"
+#include "moka_shell_line_highlighter.h"
 #include "moka_vt_config.h"
 #include "moka_vt_interrupt_handler.h"
 #include "moka_vt_key_event.h"
@@ -125,6 +126,12 @@ private:
 
     /** @brief Редактор строки: через него набирается каждая строка. */
     moka::vt::line_edit _editor;
+
+    /**
+     * @brief Подсветка синтаксиса Форта в редакторе строки — с тем же видом, что в
+     *        полноэкранном редакторе, и со строками незаконченного определения.
+     */
+    moka::shell::line_highlighter _line_highlighter;
 
     /** @brief История строк, которые набирали для слова @c accept, — своя, не история оболочки. */
     moka::vt::line_history _input_history;

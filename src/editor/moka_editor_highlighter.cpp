@@ -36,7 +36,9 @@
  * ни в словаре, ни среди имён текста, — неизвестное.
  *
  * Разбор повторяется, только когда изменились текст, окно или словарь
- * (invalidate()); роли окна хранятся по байту.
+ * (invalidate()); роли окна хранятся по байту. Текст, который хранит не
+ * moka::editor::text, а вызывающий, — строку в редакторе строки оболочки,
+ * — разбирает scan(), всякий раз заново.
  */
 
 
@@ -140,6 +142,22 @@ void moka::editor::highlighter::set_dictionary(moka::editor::dictionary *diction
 }
 
 /**
+ * @brief Берёт память под роли и имена заранее, чтобы разбор её не брал.
+ *
+ * Без этого память растёт по мере надобности и не отдаётся. Оболочка
+ * берёт её при запуске под самую длинную строку: разбор идёт на каждую
+ * клавишу, а память на клавишу не берётся.
+ *
+ * @param window_bytes Сколько байтов бывает в окне.
+ * @param names Сколько имён определяет текст; если больше, память растёт.
+ */
+void moka::editor::highlighter::reserve(std::size_t window_bytes, std::size_t names)
+{
+    _roles.reserve(window_bytes);
+    _names.reserve(names);
+}
+
+/**
  * @brief Велит разобрать текст заново при следующем update(): изменился словарь.
  */
 void moka::editor::highlighter::invalidate()
@@ -168,25 +186,37 @@ void moka::editor::highlighter::update(const moka::editor::text &text, std::size
     _count = count;
 
     const std::size_t lines = text.line_count();
-    _window_start =
+    const std::size_t window_start =
         first < lines ? text.offset(moka::editor::position{.line = first}) : text.size();
-    _window_end = first + count < lines ? text.offset(moka::editor::position{.line = first + count})
-                                        : text.size();
-    _roles.assign(_window_end - _window_start, moka::editor::highlighter::role::plain);
-    if (!_dictionary)
-        return;
+    const std::size_t window_end = first + count < lines
+        ? text.offset(moka::editor::position{.line = first + count})
+        : text.size();
+    scan_window(text.c_str(), window_start, window_end);
+}
 
-    _names.clear();
-    _is_name_next = false;
-    _text = text.c_str();
-    ff_scan(_text, &moka::editor::highlighter::visit, this);
-    _text = nullptr;
+/**
+ * @brief Находит роли байтов окна в тексте, который хранит вызывающий, — всякий раз заново.
+ *
+ * Так подсвечивает строку оболочка: текст — строки незаконченного
+ * определения и строка, которую набирают, окно — эта строка (раздел 7.4
+ * документа об устройстве).
+ *
+ * @param text Текст UTF-8 с нулевым байтом в конце; нужен только на время вызова.
+ * @param window_start Начало окна, байты от начала текста.
+ * @param window_end Конец окна, не дальше конца текста.
+ */
+void moka::editor::highlighter::scan(const char *text, std::size_t window_start,
+                                     std::size_t window_end)
+{
+    // Роли теперь не от moka::editor::text: update() разберёт свой текст заново.
+    _is_valid = false;
+    scan_window(text, window_start, window_end);
 }
 
 /**
  * @brief Возвращает роль байта текста.
  * @param offset Смещение байта от начала текста.
- * @return Роль; вне окна последнего update() — без роли.
+ * @return Роль; вне окна последнего разбора — без роли.
  */
 moka::editor::highlighter::role moka::editor::highlighter::role_at(std::size_t offset) const
 {
@@ -211,6 +241,28 @@ bool moka::editor::highlighter::visit(void *context, const ff_piece_t *piece)
         return false;
     self.classify(*piece);
     return true;
+}
+
+/**
+ * @brief Разбирает текст с начала и отмечает роли байтов окна.
+ * @param text Текст UTF-8 с нулевым байтом в конце.
+ * @param window_start Начало окна, байты от начала текста.
+ * @param window_end Его конец.
+ */
+void moka::editor::highlighter::scan_window(const char *text, std::size_t window_start,
+                                            std::size_t window_end)
+{
+    _window_start = window_start;
+    _window_end = window_end;
+    _roles.assign(_window_end - _window_start, moka::editor::highlighter::role::plain);
+    if (!_dictionary)
+        return;
+
+    _names.clear();
+    _is_name_next = false;
+    _text = text;
+    ff_scan(_text, &moka::editor::highlighter::visit, this);
+    _text = nullptr;
 }
 
 /**

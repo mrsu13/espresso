@@ -44,6 +44,14 @@
  *
  * Строки в историю добавляет вызывающий: так он может и записать их в файл.
  * Вывод копится в буфере и уходит к получателю в конце обработки клавиши.
+ *
+ * Подсветку синтаксиса даёт источник (set_highlight_source()): вид каждого
+ * байта строки. Правка его не спрашивает — новые знаки выводятся видом
+ * знака перед ними, — а вызывающий зовёт highlight(), когда клавиши
+ * перестали приходить: тогда выводятся заново только знаки, вид которых
+ * изменился, и текст, вставленный в терминал ПК, идёт без задержки.
+ * Строку, выведенную заново целиком, — из истории, после Ctrl+L, при
+ * поиске — редактор подсвечивает сразу.
  */
 
 
@@ -157,6 +165,7 @@ moka::vt::line_edit::line_edit(moka::vt::writer &output, const moka::vt::line_hi
     : _output{output}
     , _history{history}
     , _word_source{nullptr}
+    , _highlight_source{nullptr}
     , _prompt{}
     , _columns{1}
     , _origin{0}
@@ -177,6 +186,8 @@ moka::vt::line_edit::line_edit(moka::vt::writer &output, const moka::vt::line_hi
     , _is_searching{false}
     , _is_search_failed{false}
     , _was_tab{false}
+    , _styles{}
+    , _is_styled{false}
     , _drawn_cursor{0}
     , _out{}
     , _out_length{0}
@@ -195,6 +206,20 @@ moka::vt::line_edit::line_edit(moka::vt::writer &output, const moka::vt::line_hi
 void moka::vt::line_edit::set_word_source(moka::vt::word_source *source)
 {
     _word_source = source;
+}
+
+/**
+ * @brief Задаёт источник подсветки синтаксиса.
+ *
+ * Вид знаков редактор спрашивает у источника, когда выводит строку заново
+ * целиком, в highlight() и когда строку набрали (Enter).
+ *
+ * @param source Источник; должен жить, пока редактор им пользуется;
+ *        @c nullptr — строка без подсветки. Задаётся до start().
+ */
+void moka::vt::line_edit::set_highlight_source(moka::vt::highlight_source *source)
+{
+    _highlight_source = source;
 }
 
 /**
@@ -240,6 +265,20 @@ moka::vt::line_edit::result moka::vt::line_edit::feed(moka::vt::key_event key)
         _is_searching ? edit_search(key) : edit(key, was_tab);
     flush();
     return result;
+}
+
+/**
+ * @brief Обновляет подсветку: выводит заново знаки строки, вид которых изменился.
+ *
+ * Правка строки подсветку не обновляет, и вид знаков после неё может быть
+ * прежним; вызывающий зовёт highlight(), когда клавиши перестали
+ * приходить. Слово у курсора источник подсветки считает ещё не набранным.
+ * Без источника (set_highlight_source()) ничего не делает.
+ */
+void moka::vt::line_edit::highlight()
+{
+    restyle(shown_cursor());
+    flush();
 }
 
 
@@ -449,10 +488,18 @@ moka::vt::line_edit::result moka::vt::line_edit::edit_search(moka::vt::key_event
 
 /**
  * @brief Заканчивает строку: курсор уходит в начало строки экрана под ней.
+ *
+ * Слово у курсора больше не набирают, и подсветка показывает его, как
+ * остальные. Если строку правили после highlight() — например, её
+ * вставили в терминал ПК, — подсветка не обновляется: вставленный текст
+ * идёт без задержки.
+ *
  * @return @c moka::vt::line_edit::result::accepted.
  */
 moka::vt::line_edit::result moka::vt::line_edit::accept()
 {
+    if (_is_styled)
+        restyle(moka::vt::highlight_source::NO_CURSOR);
     move_cursor(position(line(), _length));
     // Если строка кончилась ровно на краю экрана, курсор уже на новой строке.
     if (_drawn_cursor % _columns != 0 || _drawn_cursor == 0)
@@ -500,6 +547,12 @@ void moka::vt::line_edit::replace(std::size_t from, std::size_t to, std::string_
     char *const data = _line.data();
     std::memmove(data + from + text.size(), data + to, _length - to);
     std::copy_n(text.data(), text.size(), data + from);
+    // Вид сдвигается вместе со знаками. Новые знаки до highlight() — вида
+    // знака перед ними: набранное подряд обычно продолжает тот же кусок.
+    std::uint8_t *const styles = _styles.data();
+    std::memmove(styles + from + text.size(), styles + to, _length - to);
+    std::fill_n(styles + from, text.size(), from > 0 ? styles[from - 1] : std::uint8_t{0});
+    _is_styled = false;
     _length = _length - (to - from) + text.size();
     _cursor = from + text.size();
     redraw_from(from);
@@ -577,6 +630,7 @@ void moka::vt::line_edit::set_line(std::string_view text, std::size_t cursor)
     _length = std::min(text.size(), _line.size());
     std::copy_n(text.data(), _length, _line.data());
     _cursor = std::min(cursor, _length);
+    find_styles(_cursor);
     redraw_from(0);
 }
 
@@ -820,9 +874,63 @@ std::size_t moka::vt::line_edit::shown_cursor() const
 }
 
 /**
+ * @brief Находит вид знаков показанного текста, который выводится заново целиком.
+ * @param cursor Курсор для источника подсветки.
+ */
+void moka::vt::line_edit::find_styles(std::size_t cursor)
+{
+    if (!_highlight_source)
+        return;
+    const std::string_view text = shown_text();
+    assert(text.size() <= _styles.size());
+    _highlight_source->highlight(text, cursor, std::span{_styles.data(), text.size()});
+    _is_styled = true;
+}
+
+/**
+ * @brief Находит вид знаков показанного текста и выводит заново знаки, вид которых изменился.
+ *
+ * Текст на экране тот же, меняется только вид; курсор возвращается на место.
+ *
+ * @param cursor Курсор для источника подсветки;
+ *        @c moka::vt::highlight_source::NO_CURSOR — строка набрана.
+ */
+void moka::vt::line_edit::restyle(std::size_t cursor)
+{
+    if (!_highlight_source)
+        return;
+    const std::string_view text = shown_text();
+    assert(text.size() <= _styles.size());
+    std::array<std::uint8_t, moka::vt::MAX_LINE_BYTES> styles{};
+    _highlight_source->highlight(text, cursor, std::span{styles.data(), text.size()});
+    _is_styled = true;
+
+    // Выводится заново всё от первого байта, вид которого изменился, до последнего.
+    std::size_t from = text.size();
+    std::size_t to = 0;
+    for (std::size_t i = 0; i < text.size(); ++i)
+    {
+        if (styles[i] != _styles[i])
+        {
+            from = std::min(from, i);
+            to = i + 1;
+        }
+    }
+    std::copy_n(styles.data(), text.size(), _styles.data());
+    if (from >= to)
+        return;
+    // Целыми знаками: с начала знака, в котором первый такой байт.
+    from = moka::vt::utf8::previous(text, from + 1);
+    move_cursor(position(text, from));
+    put_styled(text, from, to);
+    move_cursor(position(text, shown_cursor()));
+}
+
+/**
  * @brief Выводит заново приглашение и текст, начиная с места приглашения.
  *
- * Остаток прежнего вывода стирается до конца экрана.
+ * Вид знаков находится заново. Остаток прежнего вывода стирается до конца
+ * экрана.
  */
 void moka::vt::line_edit::redraw()
 {
@@ -830,7 +938,8 @@ void moka::vt::line_edit::redraw()
     put(shown_prompt());
     _text_start = _drawn_cursor;
     const std::string_view text = shown_text();
-    put(text);
+    find_styles(shown_cursor());
+    put_styled(text, 0, text.size());
     write("\x1b[J");
     move_cursor(position(text, shown_cursor()));
 }
@@ -838,8 +947,8 @@ void moka::vt::line_edit::redraw()
 /**
  * @brief Выводит заново строку с заданного места до конца.
  *
- * Остаток прежнего вывода стирается до конца экрана, затем курсор встаёт
- * на место.
+ * Знаки выводятся с видом, который у них уже есть (@c _styles). Остаток
+ * прежнего вывода стирается до конца экрана, затем курсор встаёт на место.
  *
  * @param index С какого места строки, байты.
  */
@@ -847,7 +956,7 @@ void moka::vt::line_edit::redraw_from(std::size_t index)
 {
     const std::string_view text = line();
     move_cursor(position(text, index));
-    put(text.substr(index));
+    put_styled(text, index, text.size());
     write("\x1b[J");
     move_cursor(position(text, _cursor));
 }
@@ -925,6 +1034,48 @@ void moka::vt::line_edit::put(std::string_view text)
         if (_drawn_cursor % _columns == 0)
             write("\r\n");
     }
+}
+
+/**
+ * @brief Выводит часть показанного текста с её видом (@c _styles) и после неё возвращает
+ *        вид текста строки.
+ *
+ * Перед частью на экране — вид текста строки, вид 0. Без источника
+ * подсветки — то же, что put().
+ *
+ * @param text Показанный текст.
+ * @param from Начало части, байты: начало знака.
+ * @param to Её конец; знак, в котором он, выводится целиком.
+ */
+void moka::vt::line_edit::put_styled(std::string_view text, std::size_t from, std::size_t to)
+{
+    if (!_highlight_source)
+    {
+        put(text.substr(from, to - from));
+        return;
+    }
+    std::uint8_t shown = 0;
+    std::size_t index = from;
+    while (index < to)
+    {
+        const std::size_t next = moka::vt::utf8::next(text, index);
+        const std::uint8_t style = _styles[index];
+        if (style != shown)
+        {
+            // Вид знака — поверх вида текста строки, поэтому прежний
+            // сначала сбрасывается: полужирный не должен остаться под
+            // подчёркнутым.
+            if (shown != 0)
+                write(_highlight_source->style(0));
+            if (style != 0)
+                write(_highlight_source->style(style));
+            shown = style;
+        }
+        put(text.substr(index, next - index));
+        index = next;
+    }
+    if (shown != 0)
+        write(_highlight_source->style(0));
 }
 
 /**
