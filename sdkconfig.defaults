@@ -13,6 +13,20 @@ CONFIG_LOG_COLORS=y
 # 2 МБ. Настоящий объём выводится в сведениях о плате при запуске.
 CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
 
+# На плате есть PSRAM на 8 МБ (U10 на схеме платы): ESP-IDF находит её при
+# запуске, и сведения о плате показывают её объём. Программа PSRAM не
+# использует: из 8 МБ в адресное пространство ESP32 попадают 4 МБ, в кучу
+# они не входят и при запуске не проверяются; без микросхемы плата всё
+# равно запускается. Обход ошибки кэша PSRAM у ESP32 ревизии 1 выключен:
+# он меняет код всей программы, а нужен только коду, который пишет в
+# PSRAM. Если PSRAM понадобится программе, обход включают снова.
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_USE_MEMMAP=y
+CONFIG_SPIRAM_IGNORE_NOTFOUND=y
+CONFIG_SPIRAM_MEMTEST=n
+CONFIG_SPIRAM_CACHE_WORKAROUND=n
+CONFIG_SPIRAM_BANKSWITCH_ENABLE=n
+
 # Дальше — настройки, которых требует код, полученный из FabGL (src/gfx,
 # src/vga, src/ps2, src/sound). Они взяты из файла idf/sdkconfig.fabgl
 # порта FabGL на ESP-IDF 6.

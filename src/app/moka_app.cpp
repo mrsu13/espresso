@@ -24,6 +24,7 @@
 #include <esp_idf_version.h>
 #include <esp_log.h>
 #include <esp_mac.h>
+#include <esp_psram.h>
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
@@ -286,18 +287,24 @@ R"(          _              Version .... %s
             std::snprintf(flash, sizeof(flash), "%s", "unknown");
     }
 
-    // PSRAM, подключённая к куче; ноль, если её поддержка выключена в
-    // настройках, даже когда микросхема есть.
+    // PSRAM: объём микросхемы, которую ESP-IDF нашёл при запуске. Программа
+    // её не использует (sdkconfig.defaults): в кучу она не входит, и
+    // объём кучи PSRAM тогда нулевой.
     char psram[48];
     {
-        const size_t size = heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
-        if (size)
-            std::snprintf(psram, sizeof(psram), "%zu kB %s", size / 1024,
-                          (info.features & CHIP_FEATURE_EMB_PSRAM) ? "embedded" : "external");
+#if CONFIG_SPIRAM
+        const size_t size = esp_psram_is_initialized() ? esp_psram_get_size() : 0;
+        const char *const where =
+            (info.features & CHIP_FEATURE_EMB_PSRAM) ? "embedded" : "external";
+        if (!size)
+            std::snprintf(psram, sizeof(psram), "%s", "not found");
+        else if (heap_caps_get_total_size(MALLOC_CAP_SPIRAM))
+            std::snprintf(psram, sizeof(psram), "%zu MB %s", size / (1024 * 1024), where);
         else
-            std::snprintf(psram, sizeof(psram), "%s",
-                          (info.features & CHIP_FEATURE_EMB_PSRAM) ? "embedded, not enabled"
-                                                                   : "not used");
+            std::snprintf(psram, sizeof(psram), "%zu MB %s, not used", size / (1024 * 1024), where);
+#else
+        std::snprintf(psram, sizeof(psram), "%s", "not enabled");
+#endif
     }
 
     char sdcard[48];
