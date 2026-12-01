@@ -51,3 +51,6 @@ doc/*.pdf
 doc/*.docx
 doc/last-modified.tex
 doc/md/01-changelog.md
+
+# Презентация, которую собирает slides/Makefile (промежуточные файлы — в slides/build/)
+slides/*.pdf

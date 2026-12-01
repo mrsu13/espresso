@@ -1,0 +1,21 @@
+% Презентация о Moka. Сборка: make в каталоге slides (см. Makefile).
+% Каждый пункт плана ~--- отдельный файл content/NN-*.tex с подразделом
+% \subsection и его кадрами; части плана ~--- разделы \section.
+\input{preamble.tex}
+
+\title{\decktitle}
+\subtitle{\decksubtitle}
+
+\begin{document}
+\maketitle
+
+\begin{frame}{План}
+    \tableofcontents
+\end{frame}
+
+
+\section{Аппаратная часть}
+
+\input{content/01-fabgl.tex}
+
+\end{document}

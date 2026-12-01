@@ -1,0 +1,176 @@
+% Пункт плана <<Фабрицио Ди Витторио и FabGL>>: автор библиотеки, её
+% возможности и приёмы, хронология, платы для неё, что на ней построено и
+% что из неё взяла Moka. Источники~--- на последнем кадре.
+
+\subsection{Фабрицио Ди Витторио и FabGL}
+
+\begin{frame}{Фабрицио Ди Витторио}
+    \small
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}
+            \item Итальянский разработчик, автор FabGL~--- библиотеки, которая делает из ESP32 основу ретрокомпьютера или терминала: изображение VGA, клавиатура и мышь PS/2, звук, эмуляторы процессоров.
+            \item Открытый проект с февраля 2019 года, около 1700 звёзд на GitHub.
+            \item Канал YouTube: демонстрации и уроки, в том числе установка на плату TTGO VGA32.
+            \item Платы для FabGL: собственные, продаются через Tindie, и ESP32-SBC-FabGL фирмы Olimex; покупка этих плат поддерживает разработку.
+            \item Лицензия GPL~v3, коммерческая~--- по запросу.
+        \end{itemize}
+        \column{0.4\textwidth}
+        \begin{block}{Надпись на схеме выводов TTGO VGA32}
+            \footnotesize\raggedright
+            VGA Controller, PS/2 Mouse and Keyboard Controller, Graphics Library, Game Engine and ANSI/VT Terminal for the ESP32
+        \end{block}
+        \footnotesize
+        Это перечень возможностей FabGL: плата LilyGO сделана под эту библиотеку, и её выводы совпадают с выводами FabGL по умолчанию.
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Возможности FabGL}
+    \small
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{itemize}
+            \item \textbf{Изображение:} VGA на 2, 4, 8, 16 и 64 цвета, развёртки задаются строками modeline, как в Linux; композитный сигнал PAL и NTSC; дисплеи I2C и SPI.
+            \item \textbf{Графика:} примитивы, шрифты, спрайты с обнаружением столкновений, двойная буферизация; рисование во время обратного хода луча~--- без мерцания.
+            \item \textbf{Ввод:} клавиатура PS/2 с национальными раскладками и мышь PS/2.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \begin{itemize}
+            \item \textbf{Звук:} каналы с синусом, меандром, треугольником, пилой, шумом и записанными отсчётами, смешанные в один выход.
+            \item \textbf{Интерфейс:} перекрывающиеся окна, мышь, кнопки, поля ввода, списки.
+            \item \textbf{Терминал:} ANSI/VT100, VT52, ADM-3A, ADM-31, Hazeltine~1500, Osborne~I, Kaypro.
+            \item \textbf{Эмуляция:} ядра 8080, Z80, 6502 и 8086; примеры~--- Altair~8800, Commodore VIC-20, IBM PC/XT.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Изображение, ввод и звук без специальных микросхем}
+    \centering
+    \begin{tikzpicture}[node distance=3mm and 10mm]
+        \node[blk=c4, text width=26mm] (i2s) {I2S1 в режиме LCD,\\DMA, частота от APLL};
+        \node[blk=c6, text width=26mm, below=of i2s] (ulp) {сопроцессор ULP};
+        \node[blk=c1, text width=26mm, below=of ulp] (dac) {8-разрядный ЦАП};
+        \begin{scope}[on background layer]
+            \node[fit=(i2s)(ulp)(dac), draw=bc, fill=c8!40, inner sep=2.5mm,
+                  label={[font=\sffamily\scriptsize\bfseries, text=tc]left:ESP32}] {};
+        \end{scope}
+        \node[blk=c5, text width=27mm, right=19mm of i2s] (res) {резисторы:\\2 разряда на цвет};
+        \node[blk=c5, text width=27mm, right=19mm of ulp] (lvl) {преобразователи\\уровней 3,3 и 5~В};
+        \node[blk=c2, text width=22mm, right=of res] (vga) {разъём VGA,\\64 цвета};
+        \node[blk=c2, text width=22mm, right=of lvl] (ps2) {клавиатура\\и мышь PS/2};
+        \node[blk=c2, text width=22mm] (jack) at (ps2 |- dac) {гнездо 3,5~мм};
+        \draw[wire, -{Stealth}] (i2s) -- node[note, above, pos=0.55]{R, G, B} (res);
+        \draw[wire, -{Stealth}] (res) -- (vga);
+        \draw[wire, -{Stealth}] (i2s.north) -- ++(0,5mm) -| node[note, above, pos=0.25]{HSYNC, VSYNC} (vga.north);
+        \draw[wire, {Stealth}-{Stealth}] (ulp) -- node[note, above, pos=0.55]{CLK, DATA} (lvl);
+        \draw[wire, {Stealth}-{Stealth}] (lvl) -- (ps2);
+        \draw[wire, -{Stealth}] (dac) -- node[note, above]{GPIO25} (jack);
+    \end{tikzpicture}
+
+    \raggedright\footnotesize
+    \begin{itemize}
+        \item \textbf{VGA:} на каждую точку I2S1 выдаёт по DMA байт~--- по 2 разряда красного, зелёного и синего и разряды HSYNC и VSYNC; частота точек при 640~$\times$~480~--- около 25{,}175~МГц.
+        \item \textbf{PS/2:} программа ULP принимает и передаёт кадры на двух портах, основные ядра получают готовые байты.
+        \item \textbf{Звук:} отсчёты смешанных каналов выводит встроенный ЦАП или сигма-дельта-модулятор.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Хронология FabGL}
+    \centering
+    \begin{tikzpicture}[x=16mm, y=1mm]
+        % Годы ~--- отрезки шкалы с подписями посередине; дата события ~---
+        % доля года от начала отрезка.
+        \foreach \i/\y in {0/2019,1/2020,2/2021,3/2022,4/2023,5/2024,6/2025,7/2026} {
+            \draw[draw=bc, fill=c8!60] (\i,-2.5) rectangle (\i+1,2.5);
+            \node[font=\sffamily\scriptsize\bfseries, text=tc] at (\i+0.5,0) {\y};
+        }
+        % Отметки событий над шкалой и под ней.
+        \foreach \x in {0.1, 5.38, 7.89} {
+            \draw[wire] (\x,2.5) -- (\x,8);
+            \fill[c3] (\x,2.5) circle (0.7mm);
+        }
+        \foreach \x in {1.6, 1.94, 3.66, 7.9} {
+            \draw[wire] (\x,-2.5) -- (\x,-8);
+            \fill[c3] (\x,-2.5) circle (0.7mm);
+        }
+        \node[event, text width=30mm, anchor=south west] at (0,8) {\textbf{Февраль 2019:} репозиторий FabGL на GitHub; в марте~--- версия 0.0.2};
+        \node[event, text width=27mm, anchor=south] at (5.38,8) {\textbf{Май 2024:} arduino-esp32 2.0.17~--- последнее ядро Arduino, с которым работает FabGL};
+        \node[event, text width=26mm, anchor=south east] at (8,8) {\textbf{21--23 ноября 2026:} Moka берёт драйверы FabGL 1.0.9 и переделывает их под ESP-IDF~6.1};
+        \node[event, text width=30mm, anchor=north] at (1.77,-8) {\textbf{2020:} в августе~--- в продаже TTGO VGA32 v1.4, в декабре~--- версия 1.0.0};
+        \node[event, text width=26mm, anchor=north] at (3.66,-8) {\textbf{Август 2022:} версия 1.0.9, последняя};
+        \node[event, text width=33mm, anchor=north east] at (8,-8) {\textbf{24 ноября 2026:} FabGL уходит в архив, автор начинает FabGL2~--- компонент ESP-IDF~6.1};
+    \end{tikzpicture}
+
+    \vspace{5mm}
+    \raggedright\footnotesize
+    Причина перехода~--- память: по словам автора, новые версии ядра Arduino для ESP32 оставляют приложению слишком мало памяти для библиотеки размера FabGL.
+\end{frame}
+
+\begin{frame}{Платы для FabGL}
+    \scriptsize
+    \setlength{\tabcolsep}{4pt}
+    \renewcommand{\arraystretch}{1.1}
+    \begin{tabular}{@{}L{24mm}L{27mm}L{34mm}L{46mm}@{}}
+        \toprule
+        \textbf{Плата} & \textbf{Кто выпускает} & \textbf{Модуль и память} & \textbf{Особенности} \\
+        \midrule
+        TTGO VGA32 v1.2 & LilyGO & ESP32 & два порта PS/2, VGA на 64 цвета, звук, второй UART \\
+        TTGO VGA32 v1.4 & LilyGO & ESP32-PICO-D4 (модуль T-Micro32), PSRAM на плате & к тому же SD-карта и зарядка Li-ion; MOSI и MISO карты~--- \gpio{12} и \gpio{2} вместо \gpio{16} и \gpio{17} \\
+        ESP32-SBC-FabGL & Olimex, открытое оборудование & ESP32-WROVER-E: флеш 4~МБ, PSRAM 8~МБ & разъёмы UEXT и для дисплея, зуммер, USB-C \\
+        FabGL Development Board & Ф.~Ди Витторио, Tindie & ESP32-WROVER-E: флеш 16~МБ, PSRAM 4~МБ & расширитель на 16 выводов (MCP23S17) \\
+        FabGL Serial Terminal & Ф.~Ди Витторио, Tindie & ~--- & готовый терминал: порты TTL 5~В и RS-232, питание для платы MBC2 на Z80 \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{1mm}
+    \footnotesize
+    \begin{itemize}
+        \item Выводы TTGO VGA32 совпадают с выводами FabGL по умолчанию: на них рассчитаны все примеры библиотеки.
+        \item Буфер кадра FabGL держит во внутренней памяти ESP32; PSRAM нужна большим программам, например эмулятору IBM PC/XT.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Что построено на FabGL}
+    \small
+    \begin{itemize}
+        \item \textbf{Примеры самой библиотеки:} эмулятор IBM PC/XT (MS-DOS, Windows~3.0, GEOS), Altair~8800 с CP/M, Commodore VIC-20, многозадачная CP/M~3, терминал VT/ANSI, игра Space Invaders.
+        \item \textbf{Agon Light}~--- компьютер на процессоре eZ80: изображение и звук даёт ESP32 с прошивкой видеопроцессора (VDP) на vdp-gl~--- ответвлении FabGL 1.0.8.
+        \item \textbf{ESP32forthStation} (Ульрих Хоффманн, 2022--2023)~--- компьютер с Фортом на TTGO VGA32: ESP32forth, дополненный вызовами FabGL для клавиатуры и монитора.
+        \item \textbf{Moka}~--- тоже компьютер с Фортом на TTGO VGA32, но на ESP-IDF~6.1, со своим терминалом, редакторами и движком Форта ff.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{FabGL в Moka}
+    \small
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{Взято из FabGL 1.0.9}
+        \begin{itemize}
+            \item Контроллеры VGA на 2, 4, 8, 16 и 64 цвета.
+            \item Графика: холст, примитивы, растры, спрайты.
+            \item Клавиатура и мышь PS/2 на сопроцессоре ULP.
+            \item Генератор звука: ЦАП и сигма-дельта-модулятор.
+            \item Источник~--- перенос FabGL на ESP-IDF~6 из ответвления \fpath{shaeberling/FabGL}; в спрайтах~--- исправление Дина Белфилда из vdp-gl.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{Переделано и своё}
+        \begin{itemize}
+            \item Код приведён к руководству по стилю Moka: пространства имён \class{moka::vga}, \class{moka::gfx}, \class{moka::ps2}, \class{moka::sound}; лишнее удалено.
+            \item Только ESP-IDF~6.1, без Arduino.
+            \item Свой терминал \class{moka::vt} (подмножество VT220), шрифт Unicode Terminus 10~$\times$~18 с кириллицей, редакторы, оболочка Форта.
+            \item Лицензия GPL-3.0~--- от FabGL.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Ссылки}
+    \begin{itemize}
+        \item FabGL: \link{https://github.com/fdivitto/FabGL}, документация~--- \link{https://www.fabglib.org}
+        \item FabGL2: \link{https://github.com/fdivitto/FabGL2}
+        \item Платы для FabGL: \link{https://github.com/fdivitto/FabGL/wiki/Boards}
+        \item Схема TTGO VGA32 v1.4: \link{https://github.com/LilyGO/FabGL/blob/master/Schematic/vga32_v1.4.pdf}
+        \item TTGO VGA32 v1.4 и выводы SD-карты: \link{https://github.com/fdivitto/FabGL/issues/74}
+        \item vdp-gl для Agon Light: \link{https://github.com/avalonbits/vdp-gl}
+        \item ESP32forthStation: \link{https://github.com/uho/ESP32forthStation}
+    \end{itemize}
+\end{frame}

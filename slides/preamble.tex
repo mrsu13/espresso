@@ -1,0 +1,105 @@
+% Преамбула презентации о Moka. Оформление то же, что у презентаций курса
+% <<Разработка приложений для ESP32>>: Beamer, тема metropolis, шрифты
+% IBM Plex, палитра схем tc, bc, c0--c9. Сборка идёт из каталога slides
+% (см. Makefile), поэтому пути к картинкам~--- content/images/... и
+% build/images/... (картинки, которые получаются при сборке).
+\documentclass[aspectratio=169,10pt,xcolor={dvipsnames,svgnames,table}]{beamer}
+
+\usetheme{metropolis}
+% Страница-разделитель ~--- перед каждым пунктом плана (\subsection): на
+% ней и часть (\section), и пункт; своей страницы у части нет, иначе два
+% разделителя шли бы подряд.
+\metroset{sectionpage=none,subsectionpage=progressbar,numbering=fraction,progressbar=frametitle,block=fill}
+
+\usepackage{fontspec}
+\setsansfont{IBM Plex Sans}
+\setmonofont{IBM Plex Mono}[Scale=MatchLowercase]
+\usepackage[english,russian]{babel}
+\usepackage[autostyle]{csquotes}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+% Столбец таблицы заданной ширины с выравниванием влево.
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc,shapes,fit,backgrounds,shadows}
+
+% Палитра схем ~--- та же, что в презентациях курса ESP32.
+\definecolor{tc}{HTML}{444444}
+\definecolor{bc}{HTML}{777777}
+\definecolor{c0}{HTML}{8DD3C7}
+\definecolor{c1}{HTML}{FFFFB3}
+\definecolor{c2}{HTML}{BEBADA}
+\definecolor{c3}{HTML}{FB8072}
+\definecolor{c4}{HTML}{80B1D3}
+\definecolor{c5}{HTML}{FDB462}
+\definecolor{c6}{HTML}{B3DE69}
+\definecolor{c7}{HTML}{FCCDE5}
+\definecolor{c8}{HTML}{D9D9D9}
+\definecolor{c9}{HTML}{BC80BD}
+
+% Общие стили схем; параметр ~--- цвет заливки. Стили с параметром (#1)
+% задаются вне кадров: внутри кадра Beamer символ # недопустим.
+\tikzset{
+    % Блок схемы.
+    blk/.style={rectangle, color=tc, draw=bc, fill=#1, drop shadow, align=center,
+                inner sep=1.2mm, minimum height=8mm, font=\sffamily\scriptsize},
+    % Соединительная линия и подпись к ней.
+    wire/.style={thick, color=bc},
+    note/.style={font=\sffamily\scriptsize, color=tc, align=center, inner sep=0.6mm},
+    % Подпись события на шкале времени: текст без переносов.
+    event/.style={font=\sffamily\scriptsize, color=tc, align=left, inner sep=0.6mm,
+                  execute at begin node={\hyphenpenalty=10000\relax}},
+}
+
+\input{content/meta.tex}
+
+% Подсветка кода: minted и стиль, как в курсе ESP32. Промежуточные файлы
+% minted кладутся туда же, куда latexmk пишет остальное (см. Makefile).
+\usepackage[outputdir=build]{minted}
+\usemintedstyle{tango}
+\definecolor{colorSourceCodeBgLight}{HTML}{FEFCD8}
+\setminted{
+    fontsize=\footnotesize,
+    frame=none,
+    bgcolor=colorSourceCodeBgLight,
+    tabsize=4,
+    breaklines,
+    autogobble,
+}
+\newminted[forth]{forth}{}
+\newminted[cpp]{cpp}{}
+\newminted[console]{console}{}
+\newminted[txt]{text}{}
+
+% Оформление терминов и идентификаторов.
+\newcommand{\term}[1]{\emph{#1}}
+\newcommand{\tterm}[1]{\texttt{#1}}
+\newcommand{\fn}[1]{\texttt{#1}}
+\newcommand{\cmd}[1]{\texttt{#1}}
+\newcommand{\fpath}[1]{\texttt{#1}}
+\newcommand{\class}[1]{\texttt{#1}}
+\newcommand{\word}[1]{\texttt{#1}}
+\newcommand{\gpio}[1]{\texttt{GPIO#1}}
+\newcommand{\pin}[1]{\texttt{#1}}
+
+% Ссылка мелким моноширинным шрифтом (кадры <<Ссылки>>).
+\newcommand{\link}[1]{{\scriptsize\url{#1}}}
+
+\author{\deckauthor}
+\institute{\company\\\department\\\chair}
+\date{\input{build/last-modified.tex}}
+
+% Кофеварка из заставки Moka, нарисованная шрифтом платы, ~--- в правом
+% нижнем углу титульного слайда (overlay, чтобы не толкать заголовок;
+% требует двух проходов, latexmk справляется сам). Шаблон metropolis
+% кладёт графику в \vbox to 0pt с отступом 2em, что даёт ложное
+% <<Overfull \vbox (20pt)>>; этот шаблон занимает ноль места по-честному.
+\setbeamertemplate{title graphic}{%
+    \vbox to 0pt{%
+        \hbox{\begin{tikzpicture}[remember picture,overlay]
+            \node[anchor=south east, inner sep=0pt] at ([xshift=-10mm,yshift=7mm]current page.south east) {\includegraphics[width=32mm]{build/images/moka-pot.png}};
+        \end{tikzpicture}}%
+        \vss}%
+    \nointerlineskip}
+\titlegraphic{\relax}
