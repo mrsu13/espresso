@@ -26,7 +26,7 @@ CROPS     := $(BUILD)/images/vga32-dac.pdf $(BUILD)/images/vga32-connector.pdf \
              $(BUILD)/images/sound-amplifier.pdf $(BUILD)/images/board-power.pdf \
              $(BUILD)/images/board-uart.pdf
 
-.PHONY: all images clean deps-ubuntu FORCE
+.PHONY: all images clean deps-ubuntu deps-arch FORCE
 
 # latexmk сам прогоняет xelatex столько раз, сколько нужно (оглавление,
 # картинка титульного слайда), и ничего не делает, если PDF свежий.
@@ -122,3 +122,26 @@ deps-ubuntu:
 	    imagemagick \
 	    poppler-utils \
 	    fonts-ibm-plex
+
+# То же для Arch Linux. TeX Live там разбит по коллекциям: TikZ и circuitikz —
+# в texlive-pictures, latexmk — в texlive-binextra; pdftocairo и pdftoppm —
+# в poppler. Чтение WebP и запись JPEG у ImageMagick — необязательные
+# зависимости, поэтому libwebp и libjpeg-turbo названы явно.
+deps-arch:
+	sudo pacman -S --needed \
+	    texlive-basic \
+	    texlive-latex \
+	    texlive-latexrecommended \
+	    texlive-latexextra \
+	    texlive-fontsrecommended \
+	    texlive-pictures \
+	    texlive-xetex \
+	    texlive-langcyrillic \
+	    texlive-binextra \
+	    python-pygments \
+	    python-pillow \
+	    imagemagick \
+	    libwebp \
+	    libjpeg-turbo \
+	    poppler \
+	    ttf-ibm-plex

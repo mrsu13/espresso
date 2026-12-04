@@ -1,5 +1,6 @@
 .PHONY: all doxygen pdf pdf-pandoc docx clean changelog dots puml copy-img \
-        install-deps install-deps-html install-deps-pdf last-modified
+        deps-ubuntu deps-ubuntu-html deps-ubuntu-pdf \
+        deps-arch deps-arch-html deps-arch-pdf last-modified
 
 # Часовой пояс для дат: PST оставлен как в исходном Makefile, чтобы метки
 # совпадали с уже сгенерированными артефактами.
@@ -14,24 +15,24 @@ timestamp := $(shell TZ=PST git log -1 --remove-empty --no-merges --format='%cd'
 # как $(MOKA_VERSION).
 export MOKA_VERSION := $(shell tr -d '" \n' < ../../VERSION)
 
-# PlantUML: команда из пакета (apt install plantuml). Можно переопределить
-# через `make puml PLANTUML='java -jar /path/to/plantuml.jar'`.
+# PlantUML: команда из пакета plantuml (есть и в Ubuntu, и в Arch). Можно
+# переопределить через `make puml PLANTUML='java -jar /path/to/plantuml.jar'`.
 PLANTUML ?= plantuml
 
 
 all: doxygen
 
 
-# Полный набор зависимостей: и для HTML, и для PDF. Сохранён для
-# обратной совместимости; ставит ~1ГБ texlive.
-install-deps: install-deps-html install-deps-pdf
+# Зависимости для Ubuntu: всё сразу или по частям — минимум для HTML и
+# пакеты для PDF и DOCX. Полный набор ставит около 1 ГБ TeX Live.
+deps-ubuntu: deps-ubuntu-html deps-ubuntu-pdf
 
 # Минимум для HTML-документации.
-install-deps-html:
+deps-ubuntu-html:
 	sudo apt install -y doxygen doxygen-gui graphviz plantuml
 
 # Дополнительные пакеты для сборки PDF / DOCX через XeLaTeX и pandoc.
-install-deps-pdf:
+deps-ubuntu-pdf:
 	sudo apt install -y build-essential clang \
 	                    pandoc pandoc-plantuml-filter \
 	                    texlive-xetex \
@@ -39,6 +40,32 @@ install-deps-pdf:
 	                    texlive-lang-cyrillic texlive-latex-extra \
 	                    texlive-pstricks texlive-science \
 	                    fonts-dejavu fonts-cmu
+
+# То же для Arch Linux.
+deps-arch: deps-arch-html deps-arch-pdf
+
+# Минимум для HTML-документации; doxywizard входит в пакет doxygen.
+deps-arch-html:
+	sudo pacman -S --needed doxygen graphviz plantuml
+
+# Пакеты для PDF и DOCX. texlive-science у Arch называется
+# texlive-mathscience, pandoc — pandoc-cli. pandoc-plantuml-filter в
+# репозиториях Arch нет: он ставится из PyPI через pipx, в ~/.local/bin,
+# который должен быть в PATH (pipx ensurepath). Шрифты CMU лежат в
+# texlive-fontsextra, но XeLaTeX ищет шрифты по имени через fontconfig, а
+# шрифты TeX Live ему не видны, пока не подключён 09-texlive-fonts.conf из
+# texlive-basic.
+deps-arch-pdf:
+	sudo pacman -S --needed base-devel clang \
+	                        pandoc-cli python-pipx \
+	                        texlive-xetex \
+	                        texlive-fontsextra texlive-fontsrecommended \
+	                        texlive-langcyrillic texlive-latexextra \
+	                        texlive-pstricks texlive-mathscience \
+	                        ttf-dejavu
+	pipx list --short | grep -q '^pandoc-plantuml-filter ' || pipx install pandoc-plantuml-filter
+	sudo ln -sf /usr/share/fontconfig/conf.avail/09-texlive-fonts.conf /etc/fonts/conf.d/
+	fc-cache -f
 
 
 # Старый вывод удаляется до того, как картинки из dot, puml и md/images
