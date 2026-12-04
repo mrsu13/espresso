@@ -1,0 +1,177 @@
+% Пункт плана <<Терминал>>: части терминала moka::vt, знакоместо,
+% разборщик VT220, быстрый вывод, альтернативный экран и история экрана,
+% шрифт Terminus, клавиатура PS/2 и раскладка ЙЦУКЕН. Факты~--- по
+% разделу 6 документа об устройстве (doc/md/40-design.md); образец шрифта
+% (content/images/terminus-sample.txt) рисуется при сборке шрифтом платы.
+
+\subsection{Терминал}
+
+\begin{frame}{Из чего состоит терминал}
+    \centering
+    \begin{tikzpicture}[node distance=5mm and 6mm,
+            nohyph/.style={execute at begin node={\hyphenpenalty=10000\relax}}]
+        \node[blk=c8, nohyph, text width=24mm] (in) {ввод: клавиатура PS/2 и UART0};
+        \node[blk=c1, nohyph, text width=30mm, right=of in] (ip) {\fn{input\_parser}: события клавиш и мыши};
+        \node[blk=c1, nohyph, text width=30mm, right=of ip] (le) {\fn{line\_edit}: редактор строки};
+        \node[blk=c8, nohyph, text width=24mm, below=of in] (out) {поток вывода: ff, оболочка, редакторы};
+        \node[blk=c4, nohyph, text width=30mm, right=of out] (pa) {\fn{parser}: автомат VT220 и xterm, сборка UTF-8};
+        \node[blk=c4, nohyph, text width=30mm, right=of pa] (sc) {\fn{screen}: сетка знакомест};
+        \node[blk=c6, nohyph, text width=18mm, right=of sc] (vga) {рисование на VGA};
+        \draw[wire, -{Stealth}] (in) -- (ip);
+        \draw[wire, -{Stealth}] (ip) -- (le);
+        \draw[wire, -{Stealth}] (le.south) -- ++(0,-2mm) -| (out.north);
+        \draw[wire, -{Stealth}] (out) -- (pa);
+        \draw[wire, -{Stealth}] (pa) -- (sc);
+        \draw[wire, -{Stealth}] (sc) -- (vga);
+    \end{tikzpicture}
+
+    \vspace{4mm}
+    \raggedright\small
+    \begin{itemize}
+        \item Разборщик выходного потока~--- автомат Пола Уильямса для VT220 и xterm (vt100.net). Последовательности OSC, DCS и APC он разбирает и пропускает, ничего не накапливая.
+        \item Редактор строки выводит эхо и перерисовку тоже байтами в поток, поэтому одинаково работает на мониторе и в терминале ПК.
+        \item Все четыре части от ESP-IDF не зависят. Проверки на ПК подают байты на вход и смотрят, что стало на модели экрана.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Знакоместо: 4 байта}
+    \centering
+    \begin{tikzpicture}[x=3.6mm, y=1mm]
+        \draw[draw=bc, fill=c2] (0,0) rectangle (8,8);
+        \draw[draw=bc, fill=c4] (8,0) rectangle (12,8);
+        \draw[draw=bc, fill=c1] (12,0) rectangle (16,8);
+        \draw[draw=bc, fill=c6] (16,0) rectangle (32,8);
+        \node[note] at (4,4) {признаки};
+        \node[note] at (10,4) {фон};
+        \node[note] at (14,4) {цвет};
+        \node[note] at (24,4) {код знака Unicode};
+        \foreach \x/\b in {0.5/31, 7.5/24, 8.5/23, 11.5/20, 12.5/19, 15.5/16, 16.5/15, 31.5/0}
+            \node[note, font=\ttfamily\scriptsize] at (\x,10.5) {\b};
+    \end{tikzpicture}
+
+    \vspace{4mm}
+    \raggedright\small
+    \begin{itemize}
+        \item UTF-8 в знакоместе не хранится: разборщик собирает код знака из байтов. Все знаки шрифта лежат в основной плоскости Unicode, поэтому хватает 16 разрядов.
+        \item Цвет и фон~--- номера цветов ANSI, 0--15. С палитрой видеорежима их сопоставляет рисование, поэтому смена палитры или режима перекрашивает экран.
+        \item Признаки: жирный, тусклый, курсив, подчёркнутый, инверсия, скрытый; два разряда в запасе.
+        \item Сеток две, основная и альтернативная, по 6,5~КБ при 64 $\times$ 26. По основной экран перерисовывается после смены видеорежима или проверки платы.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Что понимает разборщик}
+    \centering
+    \footnotesize
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{@{}L{28mm}L{102mm}@{}}
+        \toprule
+        \textbf{Что} & \textbf{Последовательности} \\
+        \midrule
+        курсор & \texttt{ESC [ n A}, \texttt{B}, \texttt{C}, \texttt{D}; \texttt{ESC [ r ; c H}; \texttt{ESC 7} и \texttt{ESC 8}; \texttt{ESC [ s} и \texttt{u} \\
+        очистка & \texttt{ESC [ n J}~--- экран, \texttt{ESC [ 3 J}~--- история экрана; \texttt{ESC [ n K}~--- строка; \texttt{ESC [ n X} \\
+        вставка и удаление & \texttt{ESC [ n L}, \texttt{M}~--- строки; \texttt{ESC [ n @}, \texttt{P}~--- знаки \\
+        прокрутка & \texttt{ESC [ t ; b r}~--- область; \texttt{ESC [ n S}, \texttt{T}; \texttt{ESC D}, \texttt{ESC M} \\
+        вид текста & \texttt{ESC [ \dots{} m}: жирный, тусклый, курсив, подчёркнутый, инверсия, скрытый; 16, 256 и 24-разрядные цвета~--- ближайший из 16 цветов ANSI \\
+        режимы & \texttt{ESC [ ? 25 h}~--- курсор, \texttt{ESC [ ? 7 h}~--- перенос, \texttt{ESC [ ? 1049 h}~--- альтернативный экран; \texttt{l}~--- выключить \\
+        мышь & \texttt{ESC [ ? 1000 h}, \texttt{1002}, \texttt{1003} вместе с \texttt{ESC [ ? 1006 h}~--- отчёты мыши xterm в кодировке SGR \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{3mm}
+    \raggedright\small
+    Слова Форта \word{page}, \word{at-xy}, \word{fg} и \word{bg} выводят такие последовательности, поэтому работают и на мониторе, и в терминале ПК. Набор расширяется по мере надобности.
+\end{frame}
+
+\begin{frame}{Быстрый вывод}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \centering
+        \footnotesize
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{@{}lrr@{}}
+            \toprule
+            & \textbf{было} & \textbf{стало} \\
+            \midrule
+            одна строка & 9 мс & 1,1 мс \\
+            200 строк \word{i . cr} & 1,77 с & 0,21 с \\
+            2000 строк & 18,4 с & 2,16 с \\
+            \bottomrule
+        \end{tabular}
+        \column{0.53\textwidth}
+        \small
+        \begin{itemize}
+            \item Медленным было рисование: на каждую строку вывода экран перерисовывал две свои строки целиком~--- 128 знакомест.
+            \item Теперь экран отмечает в каждой строке изменённые столбцы, и рисуются только они.
+            \item Прокрутка на строку~--- команда холста: драйверы с палитрой меняют местами указатели строк. Пустую строку снизу холст сам заливает фоном.
+            \item Дело было не в UART0: при 115\,200 бод строки шли бы в 17 раз быстрее, чем их рисовал экран.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Альтернативный экран и история экрана}
+    \small
+    \begin{itemize}
+        \item \texttt{ESC [ ? 1049 h} запоминает курсор и вид текста и переключает вывод на вторую, чистую сетку; \texttt{ESC [ ? 1049 l} возвращает первую и перерисовывает по ней экран. Так в xterm работают vi, less и mc.
+        \item Полноэкранный редактор работает на альтернативном экране: после выхода экран оболочки возвращается таким, каким был,~--- и на мониторе, и в терминале ПК.
+        \item Строки, ушедшие за верхний край основного экрана, попадают в историю экрана: кольцевой буфер на 4096 знакомест (16~КБ) и список на 512 строк. Строка хранится до последнего непустого знакоместа, поэтому помещается 100--400 строк.
+        \item Историю листают Shift+PgUp и Shift+PgDn, по полэкрана. Любой вывод и любая другая клавиша возвращают экран вниз.
+        \item У терминала ПК история своя, поэтому история экрана нужна только монитору.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Шрифт Terminus 10 $\times$ 18}
+    \begin{columns}[c,onlytextwidth]
+        \column{0.55\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{build/images/terminus-sample.png}
+        \column{0.42\textwidth}
+        \small
+        \begin{itemize}
+            \item Растровый шрифт консоли Linux, набор Uni2: латиница, кириллица, псевдографика.
+            \item Сначала пробовали шрифт IBM 3270, но его контуры не ложатся на сетку точек, и в 8--10 точек ширины штрихи расплываются.
+            \item Таблицы строит при сборке \fpath{ttf2font.py}. Всего 821 знак; слово \word{glyphs} выводит их все.
+            \item Экран: 64 $\times$ 26 при 640 $\times$ 480, 80 $\times$ 33 при 800 $\times$ 600, 102 $\times$ 42 при 1024 $\times$ 768.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Клавиатура: из PS/2 в байты VT220}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.42\textwidth}
+        \centering
+        \footnotesize
+        \renewcommand{\arraystretch}{1.15}
+        \begin{tabular}{@{}L{21mm}L{33mm}@{}}
+            \toprule
+            \textbf{Клавиша} & \textbf{Байты} \\
+            \midrule
+            знак & UTF-8 \\
+            Ctrl+буква & управляющий знак 1--26 \\
+            Enter, Tab, Backspace & 13, 9, 127 \\
+            Alt+клавиша & ESC, затем байты клавиши \\
+            стрелки & \texttt{ESC [ A} \dots{} \texttt{ESC [ D} \\
+            F1--F4 & \texttt{ESC O P} \dots{} \texttt{ESC O S} \\
+            Ctrl+$\leftarrow$ & \texttt{ESC [ 1 ; 5 D} \\
+            \bottomrule
+        \end{tabular}
+        \column{0.55\textwidth}
+        \small
+        \begin{itemize}
+            \item Задача клавиатуры переводит нажатия PS/2 в те же байты, что шлёт терминал VT220, и кладёт их в одну очередь с вводом из UART0.
+            \item Последовательности собирает обратно \fn{input\_parser}. Он понимает и варианты других терминалов ПК: Home приходит и как \texttt{ESC [ 1}\textasciitilde, и как \texttt{ESC O H}.
+            \item Форт получает байты словом \word{key}, а целые клавиши~--- словами \word{ekey} стандарта Forth 2012: знак или номер особой клавиши с признаками Shift, Ctrl и Alt, как в gforth.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Раскладка ЙЦУКЕН}
+    \small
+    \begin{itemize}
+        \item Русская раскладка~--- как в Windows: клавиша \texttt{\textasciigrave} даёт ё, Shift+3~--- №, клавиша \texttt{/}~--- точку, а с Shift~--- запятую.
+        \item Драйвер клавиатуры знает только раскладку US, поэтому русская сама переводит скан-коды (набор 2) в знаки кириллицы.
+        \item Переключают раскладку Ctrl+Shift и клавиша SCROLL LOCK. Ctrl+Shift срабатывает, когда одну из клавиш отпустили и других клавиш между тем не нажимали, так что Ctrl+Shift+стрелки раскладку не трогают.
+        \item Раскладку показывает индикатор SCROLL LOCK на клавиатуре.
+        \item С Ctrl и Alt клавиши~--- как в раскладке US: Ctrl+Ы~--- это Ctrl+S, и сочетания редакторов действуют в обеих раскладках.
+        \item Терминал ПК шлёт знаки в раскладке своей системы, и раскладка платы его не касается.
+    \end{itemize}
+\end{frame}
