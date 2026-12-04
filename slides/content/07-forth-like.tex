@@ -1,0 +1,144 @@
+% Пункт плана <<Форт-подобные языки сейчас>>: Форты и стековые языки
+% сегодня, PostScript, PDF, Open Firmware и загрузчики, Bitcoin Script,
+% стековые машины в компиляторах, почему стековые языки живут.
+
+\subsection{Форт-подобные языки сейчас}
+
+\begin{frame}{Форт и его родня сегодня}
+    \centering
+    \begin{tikzpicture}[node distance=4mm and 5mm]
+        \node[blk=c6, text width=38mm, align=left, font=\sffamily\small] (forths)
+            {\textbf{Форты}\\gforth (GNU), SwiftForth, VFX Forth, Mecrisp-Stellaris, ESP32forth, Open Firmware, ff в Moka};
+        \node[blk=c1, text width=38mm, align=left, font=\sffamily\small, right=of forths] (stack)
+            {\textbf{Языки со стеком}\\PostScript, содержимое страниц PDF, Bitcoin Script, RPL калькуляторов HP, Factor, Joy};
+        \node[blk=c4, text width=38mm, align=left, font=\sffamily\small, right=of stack] (vm)
+            {\textbf{Стековые машины внутри}\\байт-код JVM, байт-код CPython, WebAssembly};
+    \end{tikzpicture}
+
+    \vspace{5mm}
+    \raggedright\small
+    \begin{itemize}
+        \item Общее у них~--- стек и обратная польская запись: сначала данные, потом операция.
+        \item Форты пишут люди; PostScript и PDF чаще порождают программы; в стековый байт-код переводят компиляторы.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{PostScript}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+\begin{minted}[fontsize=\footnotesize]{postscript}
+%!PS
+/Helvetica findfont 24 scalefont setfont
+72 720 moveto (Hello, Moka) show
+/square { dup mul } def
+5 square =    % 25
+showpage
+\end{minted}
+\begin{forth}
+: square  dup * ;
+5 square .    \ 25
+\end{forth}
+        \column{0.46\textwidth}
+        \small
+        \begin{itemize}
+            \item Язык описания страниц Adobe, 1984: интерпретируемый язык со стеком, <<похожий на Форт>>; полный по Тьюрингу.
+            \item Идеи~--- от Джона Гаффни (Evans \& Sutherland, 1976) и языка JaM (Xerox PARC, 1978), а не от Форта.
+            \item Принтер получает программу и выполняет её: первым таким принтером в 1985 году стал Apple LaserWriter.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{PDF: PostScript без программирования}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.42\textwidth}
+\begin{txt}
+BT
+  /F1 24 Tf
+  72 720 Td
+  (Hello, Moka) Tj
+ET
+\end{txt}
+        \footnotesize
+        Текст страницы: начать текст, шрифт F1 размером 24, сместиться в (72, 720), вывести строку, закончить текст.
+        \column{0.54\textwidth}
+        \small
+        \begin{itemize}
+            \item PDF (Adobe, 1993; ISO 32000) взял у PostScript модель изображения и запись <<сначала операнды, потом оператор>>.
+            \item Но страница PDF~--- не программа: нет процедур, циклов и переменных, только последовательность операторов. Любую страницу можно показать, не выполняя предыдущих; в PostScript для этого пришлось бы выполнить всю программу до неё.
+            \item Небольшая стековая машина в PDF осталась: функции типа 4~--- подмножество PostScript для вычислений.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Open Firmware и загрузчики}
+    \small
+    \begin{itemize}
+        \item Open Firmware (IEEE 1275, 1994) вырос из OpenBoot фирмы Sun: прошивка, которая запускает компьютер,~--- это Форт с командной строкой. Он запускал рабочие станции SPARC, компьютеры Apple на PowerPC, ноутбук OLPC XO.
+        \item Платы расширения несут драйверы на FCode~--- байт-коде Форта: один драйвер работает с любым процессором, на котором есть Open Firmware.
+        \item Загрузчик FreeBSD рисовал меню на Форте (интерпретатор FICL); с FreeBSD 12.0 по умолчанию~--- Lua, но Форт остался одним из трёх интерпретаторов загрузчика.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Bitcoin Script}
+    \begin{columns}[c,onlytextwidth]
+        \column{0.5\textwidth}
+\begin{txt}
+OP_DUP OP_HASH160 <хеш ключа>
+OP_EQUALVERIFY OP_CHECKSIG
+\end{txt}
+        \footnotesize
+        Условие траты: на стеке подпись и открытый ключ. Ключ дублируется, хешируется, хеш сравнивается с заданным, затем проверяется подпись.
+        \column{0.46\textwidth}
+        \small
+        \begin{itemize}
+            \item Язык условий траты биткоинов: как Форт, со стеком, выполняется слева направо.
+            \item Нарочно не полный по Тьюрингу: циклов нет, поэтому каждая проверка заведомо кончается.
+            \item Тот же приём, что у PDF: от стекового языка оставлено ровно столько, сколько безопасно.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Стековые машины в компиляторах}
+    \centering
+    \footnotesize
+    \begin{tabular}{@{}llll@{}}
+        \toprule
+        \textbf{Форт} & \textbf{JVM} & \textbf{CPython} & \textbf{WebAssembly} \\
+        \midrule
+        \texttt{a @} & \texttt{iload\_1} & \texttt{LOAD\_FAST a} & \texttt{local.get \$a} \\
+        \texttt{b @} & \texttt{iload\_2} & \texttt{LOAD\_FAST b} & \texttt{local.get \$b} \\
+        \texttt{c @} & \texttt{iload\_3} & \texttt{LOAD\_FAST c} & \texttt{local.get \$c} \\
+        \texttt{*} & \texttt{imul} & \texttt{BINARY\_OP *} & \texttt{i32.mul} \\
+        \texttt{+} & \texttt{iadd} & \texttt{BINARY\_OP +} & \texttt{i32.add} \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{4mm}
+    \raggedright\small
+    \begin{itemize}
+        \item Выражение \texttt{a + b * c} в разных стековых машинах: компиляторы Java, Python и WebAssembly переводят его в тот же порядок, в каком программист на Форте пишет сам.
+        \item Стековый код короткий: операндам не нужны адреса регистров. Поэтому его выбирают для переносимых виртуальных машин.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Почему стековые языки живут}
+    \small
+    \begin{itemize}
+        \item \textbf{Простой исполнитель:} цикл, стек и таблица слов; его легко написать для нового процессора или встроить в программу.
+        \item \textbf{Компактный код:} слово~--- адрес или байт, без регистров и разбора выражений.
+        \item \textbf{Легко порождать:} принтерный PostScript и байт-код пишут программы, а не люди.
+        \item \textbf{Легко ограничить:} PDF и Bitcoin Script убирают циклы и процедуры~--- и получают предсказуемый язык.
+        \item Те же свойства делают Форт кандидатом в язык действий для LLM~--- об этом через пункт.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Ссылки}
+    \begin{itemize}
+        \item PostScript: \link{https://en.wikipedia.org/wiki/PostScript}
+        \item PDF, ISO 32000: \link{https://pdfa.org/resource/iso-32000-pdf/}
+        \item Open Firmware: \link{https://en.wikipedia.org/wiki/Open_Firmware}
+        \item Загрузчик FreeBSD, loader(8): \link{https://man.freebsd.org/cgi/man.cgi?query=loader}
+        \item Bitcoin Script: \link{https://en.bitcoin.it/wiki/Script}
+        \item WebAssembly: \link{https://webassembly.org}
+    \end{itemize}
+\end{frame}
