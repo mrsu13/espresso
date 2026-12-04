@@ -1,0 +1,383 @@
+% Пункт плана <<VGA: сигналы и временные диаграммы>>: разъём, развёртка,
+% временные диаграммы строки и кадра, схема платы, ЦАП из резисторов,
+% выходные транзисторы выводов ESP32, вывод через I2S1 и DMA,
+% видеорежимы Moka. Числа развёрток ~--- из src/vga/moka_vga_modelines.h,
+% уровни ~--- расчёт по схеме платы.
+
+\subsection{VGA: сигналы и временные диаграммы}
+
+% Разряд байта точки на кадре <<Байт на точку>>; параметр ~--- цвет заливки.
+% Стиль с параметром задаётся вне кадров: внутри кадра Beamer символ #
+% недопустим.
+\tikzset{
+    bit/.style={rectangle, draw=bc, minimum width=13mm, minimum height=6mm, text=tc, fill=#1},
+}
+
+\begin{frame}{Разъём VGA}
+    \begin{columns}[c,onlytextwidth]
+        \column{0.3\textwidth}
+        \centering
+        \begin{tikzpicture}[x=1mm, y=1mm,
+                            pin/.style={circle, draw=tc, minimum size=4.2mm, inner sep=0pt,
+                                        font=\sffamily\tiny, text=tc}]
+            % Гнездо на плате, вид спереди: вывод 1 ~--- справа вверху.
+            \draw[thick, color=tc, fill=c8!35, rounded corners=2mm]
+                (-20,8.5) -- (20,8.5) -- (16.5,-8.5) -- (-16.5,-8.5) -- cycle;
+            \foreach \n/\x in {1/12, 2/6, 3/0, 4/-6, 5/-12} {
+                \node[pin] at (\x,4.5) {\n};
+            }
+            \foreach \n/\x in {6/9, 7/3, 8/-3, 9/-9, 10/-15} {
+                \node[pin] at (\x,0) {\n};
+            }
+            \foreach \n/\x in {11/12, 12/6, 13/0, 14/-6, 15/-12} {
+                \node[pin] at (\x,-4.5) {\n};
+            }
+            % Цвета, синхроимпульсы и земля ~--- заливкой.
+            \node[pin, fill=c3!70] at (12,4.5) {1};
+            \node[pin, fill=c6] at (6,4.5) {2};
+            \node[pin, fill=c4] at (0,4.5) {3};
+            \node[pin, fill=bc!60] at (-12,4.5) {5};
+            \node[pin, fill=bc!60] at (9,0) {6};
+            \node[pin, fill=bc!60] at (3,0) {7};
+            \node[pin, fill=bc!60] at (-3,0) {8};
+            \node[pin, fill=bc!60] at (-15,0) {10};
+            \node[pin, fill=c5] at (0,-4.5) {13};
+            \node[pin, fill=c5] at (-6,-4.5) {14};
+        \end{tikzpicture}
+
+        \scriptsize
+        Гнездо на плате, вид спереди
+        \column{0.67\textwidth}
+        \scriptsize
+        \setlength{\tabcolsep}{4pt}
+        \renewcommand{\arraystretch}{1.15}
+        \begin{tabular}{@{}L{11mm}L{37mm}L{39mm}@{}}
+            \toprule
+            \textbf{Выводы} & \textbf{Сигнал} & \textbf{На плате TTGO VGA32} \\
+            \midrule
+            1, 2, 3 & красный, зелёный, синий: 0--0,7~В на нагрузке 75~Ом & резисторы от \gpio{22} и \gpio{21}, \gpio{19} и \gpio{18}, \gpio{5} и \gpio{4} \\
+            13, 14 & HSYNC и VSYNC: строчный и кадровый синхроимпульсы, уровни ТТЛ & прямо от \gpio{23} и \gpio{15}, 0 и 3,3~В \\
+            5--8, 10 & земля & земля \\
+            9 & +5~В от компьютера & не подключён \\
+            12, 15 & DDC: данные о мониторе по I2C & не подключены \\
+            4, 11 & не используются & не подключены \\
+            \bottomrule
+        \end{tabular}
+
+        \vspace{3mm}
+        \small
+        Цвет передаётся напряжением: каждый канал~--- аналоговый сигнал от 0 (тёмный) до 0,7~В (самый яркий). Синхроимпульсы~--- цифровые: они отмечают начало строки и кадра.
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Развёртка: кадр из строк}
+    \begin{columns}[c,onlytextwidth]
+        \column{0.56\textwidth}
+        \centering
+        \begin{tikzpicture}[x=0.068mm, y=-0.068mm, font=\sffamily\scriptsize]
+            \fill[c8!50] (0,0) rectangle (800,525);
+            \fill[c4!40] (0,0) rectangle (640,480);
+            \fill[c3!80] (656,0) rectangle (752,525);
+            \fill[c3!80] (0,490) rectangle (800,492);
+            \draw[bc] (0,0) rectangle (800,525);
+            \draw[bc] (640,0) -- (640,525) (656,0) -- (656,525) (752,0) -- (752,525);
+            \draw[bc] (0,480) -- (800,480) (0,490) -- (800,490);
+            \node[align=center, text=tc] at (320,240) {видимая область\\640~$\times$~480 точек};
+            % Длины частей строки ~--- над рамкой, части кадра ~--- слева.
+            \draw[decorate, decoration={brace, amplitude=4pt}, color=tc]
+                (0,-12) -- node[above=3pt, text=tc] {640} (640,-12);
+            \draw[decorate, decoration={brace, amplitude=4pt}, color=tc]
+                (640,-12) -- node[above=3pt, text=tc, align=center] {16 + 96 + 48} (800,-12);
+            \draw[decorate, decoration={brace, amplitude=4pt}, color=tc]
+                (-12,480) -- node[left=3pt, text=tc] {480} (-12,0);
+            \draw[decorate, decoration={brace, amplitude=4pt}, color=tc]
+                (-12,525) -- node[left=3pt, text=tc] {10 + 2 + 33} (-12,480);
+            % Обозначения.
+            \fill[c4!40] (0,575) rectangle (30,605);
+            \node[anchor=west, text=tc] at (40,590) {изображение};
+            \fill[c8!50] (290,575) rectangle (320,605);
+            \node[anchor=west, text=tc] at (330,590) {гашение};
+            \fill[c3!80] (530,575) rectangle (560,605);
+            \node[anchor=west, text=tc] at (570,590) {синхроимпульсы};
+        \end{tikzpicture}
+        \column{0.4\textwidth}
+        \small
+        \begin{itemize}
+            \item Изображение идёт по строкам слева направо, строки~--- сверху вниз.
+            \item Строка~--- 800 точек: 640 видимых и 160 гашения; кадр~--- 525 строк: 480 видимых и 45 гашения.
+            \item В гашении цвет чёрный: у ЭЛТ луч в это время возвращался назад.
+            \item Режим 640~$\times$~480 при 60~Гц: точка~--- 39,7~нс (25,175~МГц), строка~--- 31,78~мкс (31,47~кГц), кадр~--- 16,68~мс (59,94~Гц).
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Строка: временная диаграмма}
+    \centering
+    \begin{tikzpicture}[x=1mm, y=1mm, font=\sffamily\scriptsize]
+        % Видимая часть сжата (разрыв), гашение ~--- в масштабе 0,38 мм на
+        % точку. Уровни красного: 1~В ~--- 20~мм; HSYNC: 3,3~В ~--- 9~мм.
+        \foreach \y in {22.8, 27.6, 32.4} {
+            \draw[c8, dotted] (-3,\y) -- (112,\y);
+        }
+        \foreach \x in {0, 44, 50.08, 86.56, 104.8} {
+            \draw[bc, dashed] (\x,-2) -- (\x,36);
+        }
+        % Красный канал: ступени уровней в видимой части, 0 в гашении.
+        \draw[very thick, c3] (-3,18) -- (0,18) -- (0,22.8) -- (5,22.8) -- (5,27.6) -- (10,27.6)
+            -- (10,32.4) -- (15,32.4) -- (15,27.6) -- (19,27.6);
+        \draw[very thick, c3] (25,32.4) -- (30,32.4) -- (30,22.8) -- (35,22.8) -- (35,18)
+            -- (39,18) -- (39,32.4) -- (44,32.4) -- (44,18) -- (104.8,18) -- (104.8,27.6)
+            -- (112,27.6);
+        % Строчный синхроимпульс: отрицательный, 96 точек.
+        \draw[very thick, tc] (-3,9) -- (19,9);
+        \draw[very thick, tc] (25,9) -- (50.08,9) -- (50.08,0) -- (86.56,0) -- (86.56,9) -- (112,9);
+        % Разрыв.
+        \foreach \y in {16, -2} {
+            \draw[tc] (20.5,\y) -- (21.5,\y+19);
+            \draw[tc] (22.5,\y) -- (23.5,\y+19);
+        }
+        % Уровни и имена сигналов.
+        \node[anchor=east, text=tc] at (-4,32.4) {0,72};
+        \node[anchor=east, text=tc] at (-4,27.6) {0,48};
+        \node[anchor=east, text=tc] at (-4,22.8) {0,24};
+        \node[anchor=east, text=tc] at (-4,18) {0};
+        \node[anchor=east, text=tc] at (-4,9) {3,3};
+        \node[anchor=east, text=tc] at (-4,0) {0};
+        \node[anchor=west, text=tc, font=\sffamily\scriptsize\bfseries] at (-14,38) {R, В};
+        \node[anchor=west, text=tc, font=\sffamily\scriptsize\bfseries] at (-14,12.5) {HSYNC, В};
+        % Длительности частей строки.
+        \node[text=tc] at (22,-5) {видимая часть: 640 точек, 25,42 мкс};
+        \draw[bc] (68.3,-2) -- (68.3,-3);
+        \node[text=tc] at (68.3,-5) {синхроимпульс: 96 точек, 3,81 мкс};
+        \draw[bc] (47.04,-2) -- (47.04,-8.5);
+        \node[text=tc, anchor=east] at (49,-10.5) {передняя площадка: 16 точек, 0,64 мкс};
+        \draw[bc] (95.68,-2) -- (95.68,-8.5);
+        \node[text=tc] at (95.68,-10.5) {задняя площадка: 48 точек, 1,91 мкс};
+    \end{tikzpicture}
+
+    \vspace{2mm}
+    \raggedright\small
+    Строка~--- 800 точек по 39,7~нс, 31,78~мкс; строчная частота~--- 31,47~кГц. Синхроимпульс отрицательный: в паузе 3,3~В, в импульсе~--- 0. В гашении все цвета~--- 0~В.
+\end{frame}
+
+\begin{frame}{Кадр: временная диаграмма}
+    \centering
+    \begin{tikzpicture}[x=1mm, y=1mm, font=\sffamily\scriptsize]
+        % Видимые строки сжаты (разрыв), гашение ~--- 1,3 мм на строку.
+        \foreach \x in {0, 44, 57, 59.6, 102.5} {
+            \draw[bc, dashed] (\x,-2) -- (\x,42);
+        }
+        % Изображение: в видимых строках уровни меняются от 0 до 0,72~В.
+        \fill[c3!35] (0,26) rectangle (19,40.4);
+        \fill[c3!35] (25,26) rectangle (44,40.4);
+        \fill[c3!35] (102.5,26) rectangle (110,40.4);
+        \draw[very thick, c3] (-3,26) -- (0,26) (44,26) -- (102.5,26);
+        \node[text=tc] at (9.5,33.2) {изображение};
+        \node[text=tc] at (34.5,33.2) {изображение};
+        % Строчные синхроимпульсы: по одному на строку, и в гашении кадра тоже.
+        \draw[thick, tc] (-3,22) -- (19,22) (25,22) -- (110,22);
+        \foreach \x in {0, 1.3, ..., 18.3} {
+            \draw[tc] (\x,22) -- (\x,13);
+        }
+        \foreach \x in {25.3, 26.6, ..., 43.5} {
+            \draw[tc] (\x,22) -- (\x,13);
+        }
+        \foreach \x in {44, 45.3, ..., 110} {
+            \draw[tc] (\x,22) -- (\x,13);
+        }
+        % Кадровый синхроимпульс: отрицательный, 2 строки.
+        \draw[very thick, tc] (-3,9) -- (19,9);
+        \draw[very thick, tc] (25,9) -- (57,9) -- (57,0) -- (59.6,0) -- (59.6,9) -- (110,9);
+        % Разрыв.
+        \foreach \y in {-2, 11.5, 25} {
+            \draw[tc] (20.5,\y) -- (21.5,\y+12);
+            \draw[tc] (22.5,\y) -- (23.5,\y+12);
+        }
+        % Уровни и имена сигналов ~--- слева.
+        \foreach \y/\v in {40.4/0{,}72, 26/0, 22/3{,}3, 13/0, 9/3{,}3, 0/0} {
+            \node[anchor=east, text=tc] at (-4,\y) {\v};
+        }
+        \node[anchor=east, text=tc, font=\sffamily\scriptsize\bfseries] at (-11,33.2) {R, В};
+        \node[anchor=east, text=tc, font=\sffamily\scriptsize\bfseries] at (-11,17.5) {HSYNC, В};
+        \node[anchor=east, text=tc, font=\sffamily\scriptsize\bfseries] at (-11,4.5) {VSYNC, В};
+        % Длительности частей кадра.
+        \node[text=tc] at (22,-5) {видимые строки: 480, 15,25 мс};
+        \draw[bc] (81,-2) -- (81,-3);
+        \node[text=tc] at (81,-5) {задняя площадка: 33 строки, 1,05 мс};
+        \draw[bc] (50.5,-2) -- (50.5,-8.5);
+        \node[text=tc, anchor=east] at (52,-10.5) {передняя площадка: 10 строк, 0,32 мс};
+        \draw[bc] (58.3,-2) -- (58.3,-8.5);
+        \node[text=tc, anchor=west] at (57,-10.5) {синхроимпульс: 2 строки, 64 мкс};
+    \end{tikzpicture}
+
+    \raggedright\small
+    Кадр~--- 525 строк, 16,68~мс; кадровая частота~--- 59,94~Гц. Строчные синхроимпульсы идут и во время гашения кадра: монитор не теряет строчную синхронизацию.
+\end{frame}
+
+\begin{frame}{Схема платы: резисторы и разъём}
+    \begin{columns}[c,onlytextwidth]
+        \column{0.45\textwidth}
+        \centering
+        \includegraphics[height=31mm]{build/images/vga32-dac.pdf}
+        \column{0.52\textwidth}
+        \centering
+        \includegraphics[height=38mm]{build/images/vga32-connector.pdf}
+    \end{columns}
+
+    \vspace{1mm}
+    \footnotesize
+    \begin{itemize}
+        \item Цвет: на канал два резистора, 400 и 800~Ом (1R1--1R6), от старшего и младшего разрядов; их общая точка~--- вывод 1, 2 или 3 разъёма.
+        \item Синхроимпульсы: от \gpio{23} и \gpio{15} через перемычки 0~Ом (1R7, 1R8) прямо на выводы 13 и 14.
+        \item Транзисторов в тракте VGA на плате нет; транзисторы WNM3008 на листе 2~--- преобразователи уровней PS/2. Выводы 4, 9, 11 и DDC (12, 15) не подключены.
+    \end{itemize}
+
+    \vfill
+    \hfill\tiny Схема TTGO VGA32 v1.4, LilyGO, листы 1 и 2
+\end{frame}
+
+\begin{frame}{Цифро-аналоговый преобразователь из двух резисторов}
+    \begin{columns}[c,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \begin{circuitikz}[scale=0.75, transform shape, font=\sffamily\small]
+            \draw (0,2.4) node[ocirc]{} node[left]{\gpio{22}: $b_1$} to[R, l=400~Ом] (3,2.4) -- (3,1.2);
+            \draw (0,0) node[ocirc]{} node[left]{\gpio{21}: $b_0$} to[R, l_=800~Ом] (3,0) -- (3,1.2);
+            \draw (3,1.2) node[circ]{} -- node[above]{кабель} (5.4,1.2) -- (5.4,1)
+                to[R, l=75~Ом] (5.4,-0.8) node[ground]{};
+            \node[anchor=south west] at (3,1.25) {$U$};
+            \draw[dashed, bc] (4.6,1.8) rectangle (6.9,-1.5);
+            \node[text=tc, anchor=north] at (5.75,-1.5) {монитор};
+        \end{circuitikz}
+        \column{0.47\textwidth}
+        \small
+        Вывод ESP32 даёт 3,3~В или 0, монитор нагружает канал на 75~Ом:
+        \[
+            U = 3{,}3\,\text{В} \cdot \frac{b_1/400 + b_0/800}{1/400 + 1/800 + 1/75}
+        \]
+        \centering
+        \footnotesize
+        \begin{tabular}{@{}cccl@{}}
+            \toprule
+            $b_1$ & $b_0$ & $U$, В & яркость \\
+            \midrule
+            0 & 0 & 0 & нет \\
+            0 & 1 & 0,24 & треть \\
+            1 & 0 & 0,48 & две трети \\
+            1 & 1 & 0,72 & полная \\
+            \bottomrule
+        \end{tabular}
+    \end{columns}
+
+    \vspace{3mm}
+    \small
+    \begin{itemize}
+        \item Сопротивления 2 : 1 дают четыре равных шага: 4 уровня на канал, $4^3 = 64$ цвета.
+        \item Самый яркий уровень, 0,72~В,~--- почти ровно 0,7~В стандарта VGA. Это расчёт: сопротивление открытых транзисторов вывода немного снижает уровни.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Транзисторы: выходной каскад вывода ESP32}
+    \begin{columns}[c,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \begin{circuitikz}[scale=0.76, transform shape, font=\sffamily\small]
+            \draw (0,0) node[pmos] (P) {};
+            \draw (P.D) node[nmos, anchor=D] (N) {};
+            \draw (P.S) node[vcc]{3,3~В};
+            \draw (N.S) node[ground]{};
+            \draw (P.G) -- ++(-0.5,0) coordinate (g1);
+            \draw (N.G) -- ++(-0.5,0) coordinate (g2);
+            \draw (g1) -- (g2);
+            % Затворы управляет инвертор: разряд 1 открывает верхний транзистор.
+            \draw ($(g1)!0.5!(g2)$) node[circ]{} -- ++(-0.3,0) node[not port, anchor=out, scale=0.5] (inv) {};
+            \draw (inv.in) -- ++(-0.3,0) node[left, align=right]{разряд\\из I2S1};
+            \draw (P.D) to[short, *-] ++(1.3,0) coordinate (o) node[ocirc]{} node[below left]{вывод}
+                to[R, l=400~Ом] ++(2.1,0) -- ++(0.3,0) coordinate (m) to[R, l=75~Ом] ++(0,-2.2) node[ground]{};
+            \draw[dashed, bc] ($(P.S)+(-2.6,0.3)$) rectangle ($(o)+(0.4,-2.6)$);
+            \node[text=tc, anchor=north west] at ($(P.S)+(-2.6,0.3)$) {ESP32};
+            \draw[->, thick, c3] ($(o)+(0.4,-0.45)$) -- node[below, text=c3]{6,4~мА} ($(o)+(2.0,-0.45)$);
+        \end{circuitikz}
+        \column{0.47\textwidth}
+        \footnotesize
+        \begin{itemize}
+            \item Каждый вывод~--- пара МОП-транзисторов за инвертором. При 1 открыт верхний, p-канальный: вывод соединён с 3,3~В. При 0 открыт нижний, n-канальный: вывод соединён с землёй.
+            \item Транзисторы работают ключами, а уровень задают резисторы и нагрузка 75~Ом.
+            \item Для белого: 6,4~мА через 400~Ом и 3,2~мА через 800~Ом~--- вместе 9,7~мА на 75~Ом, 0,72~В.
+            \item Ключи переключаются с частотой точек: до 25~млн раз в секунду при 640~$\times$~480.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Байт на точку: I2S1, DMA и APLL}
+    \centering
+    \begin{tikzpicture}[x=1mm, y=1mm, font=\sffamily\scriptsize]
+        \foreach \i/\name/\pin/\col in {7/VSYNC/15/c5, 6/HSYNC/23/c5, 5/B1/5/c4, 4/B0/4/c4,
+                                        3/G1/19/c6, 2/G0/18/c6, 1/R1/22/c3, 0/R0/21/c3} {
+            \node[bit=\col] at ({(7-\i)*13},0) {\name};
+            \node[text=bc] at ({(7-\i)*13},5) {\i};
+            \node[text=tc] at ({(7-\i)*13},-5.5) {\gpio{\pin}};
+        }
+    \end{tikzpicture}
+
+    \vspace{3mm}
+    \begin{tikzpicture}[node distance=3mm and 5mm]
+        \node[blk=c8, text width=21mm] (fb) {буфер кадра:\\номера цветов};
+        \node[blk=c1, text width=26mm, right=of fb] (isr) {прерывание на ядре~1: строка~$\to$~байты};
+        \node[blk=c8, text width=17mm, right=of isr] (lines) {строки DMA};
+        \node[blk=c4, text width=23mm, right=of lines] (i2s) {I2S1, режим LCD: 8~разрядов};
+        \node[blk=c2, text width=17mm, right=of i2s] (pins) {матрица GPIO, 8 выводов};
+        \node[blk=c6, text width=25mm, below=of i2s] (apll) {APLL: частота точек};
+        \draw[wire, -{Stealth}] (fb) -- (isr);
+        \draw[wire, -{Stealth}] (isr) -- (lines);
+        \draw[wire, -{Stealth}] (lines) -- (i2s);
+        \draw[wire, -{Stealth}] (i2s) -- (pins);
+        \draw[wire, -{Stealth}] (apll) -- (i2s);
+    \end{tikzpicture}
+
+    \vspace{2mm}
+    \raggedright\footnotesize
+    \begin{itemize}
+        \item Кольцо дескрипторов DMA описывает весь кадр: видимые строки~--- буферы, которые заполняет обработчик прерывания, гасящие~--- заготовленные строки, где меняются только разряды синхроимпульсов.
+        \item I2S1 выдаёт байт за такт частоты точек, процессор только готовит строки.
+        \item APLL даёт до 125~МГц, делитель I2S~--- не меньше 2, поэтому частота точек не выше 62,5~МГц.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Видеорежимы Moka}
+    \centering
+    \footnotesize
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabular}{@{}clrrrrr@{}}
+        \toprule
+        \textbf{№} & \textbf{Развёртка} & \textbf{Цвета} & \textbf{Точки, МГц} & \textbf{Строки, кГц} & \textbf{Кадры, Гц} & \textbf{Буфер кадра} \\
+        \midrule
+        0 & 640~$\times$~480 & 16 & 25,175 & 31,5 & 59,9 & 150~КБ \\
+        1 & 640~$\times$~480 & 8 & 25,175 & 31,5 & 59,9 & 113~КБ \\
+        \textbf{2} & \textbf{640~$\times$~480} & \textbf{4} & \textbf{25,175} & \textbf{31,5} & \textbf{59,9} & \textbf{75~КБ} \\
+        3 & 640~$\times$~480 & 2 & 25,175 & 31,5 & 59,9 & 38~КБ \\
+        4 & 800~$\times$~600 & 4 & 40 & 37,9 & 60,3 & 117~КБ \\
+        5 & 800~$\times$~600 & 2 & 40 & 37,9 & 60,3 & 59~КБ \\
+        6 & 1024~$\times$~768 & 2 & 62,5 & 46,5 & 57,7 & 96~КБ \\
+        7 & 1024~$\times$~768\textsuperscript{*} & 2 & 56 & 47,3 & 59,9 & 96~КБ \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{2mm}
+    \raggedright\footnotesize
+    \begin{itemize}
+        \item При запуске~--- режим 2; меняет режим слово Форта \word{video-mode}.
+        \item Стандарт для 1024~$\times$~768 при 60~Гц требует 65~МГц; ESP32 даёт не больше 62,5, поэтому кадров~--- 57,7 в секунду. Режим 7\textsuperscript{*} с сокращённым гашением укладывается в 56~МГц и 60~Гц; его принимает большинство ЖК-мониторов.
+        \item Буфер кадра~--- во внутренней памяти; в больших режимах он может не поместиться целиком, и тогда изображение ниже экрана.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Ссылки}
+    \begin{itemize}
+        \item Развёртки 640~$\times$~480, 800~$\times$~600 и 1024~$\times$~768: \link{https://projectf.io/posts/video-timings-vga-720p-1080p/}
+        \item Разъём VGA: \link{https://en.wikipedia.org/wiki/VGA_connector}
+        \item Схема TTGO VGA32 v1.4: \link{https://github.com/LilyGO/FabGL/blob/master/Schematic/vga32_v1.4.pdf}
+        \item ESP32: I2S в режиме LCD и APLL~--- Technical Reference Manual: \link{https://www.espressif.com/sites/default/files/documentation/esp32_technical_reference_manual_en.pdf}
+        \item Строки режимов Moka: \fpath{src/vga/moka\_vga\_modelines.h}
+    \end{itemize}
+\end{frame}

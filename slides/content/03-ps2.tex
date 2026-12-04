@@ -1,0 +1,343 @@
+% Пункт плана <<PS/2: сигналы и временные диаграммы>>: разъём, линии с
+% открытым стоком, слово из 11 разрядов, временные диаграммы обоих
+% направлений, скан-коды и команды, пакет мыши, схема платы,
+% преобразователь уровней на транзисторе, приём на сопроцессоре ULP.
+% Правила протокола ~--- по описанию А. Чапвески (ссылка на последнем
+% кадре), числа Moka ~--- из src/ps2.
+
+\subsection{PS/2: сигналы и временные диаграммы}
+
+% Разряд слова PS/2 или байта пакета мыши; параметр ~--- цвет заливки.
+% Стиль с параметром задаётся вне кадров: внутри кадра Beamer символ #
+% недопустим.
+\tikzset{
+    pbit/.style={rectangle, draw=bc, minimum width=9.6mm, minimum height=6mm, inner sep=0.5mm,
+                 text=tc, font=\sffamily\scriptsize, fill=#1},
+}
+
+\begin{frame}{Разъём PS/2}
+    \begin{columns}[c,onlytextwidth]
+        \column{0.3\textwidth}
+        \centering
+        \begin{tikzpicture}[x=1mm, y=1mm,
+                            pin/.style={circle, draw=tc, minimum size=4.6mm, inner sep=0pt,
+                                        font=\sffamily\scriptsize, text=tc}]
+            % Гнездо mini-DIN на 6 контактов, вид спереди: ключ сверху.
+            \draw[thick, color=tc, fill=c8!35] (0,0) circle (14);
+            \fill[bc!45] (-2,4) rectangle (2,9.5);
+            \node[pin, fill=white] at (-6.5,5) {6};
+            \node[pin, fill=c5] at (6.5,5) {5};
+            \node[pin, fill=c3!70] at (-9.5,-1.5) {4};
+            \node[pin, fill=bc!60] at (9.5,-1.5) {3};
+            \node[pin, fill=white] at (-5.5,-8) {2};
+            \node[pin, fill=c4] at (5.5,-8) {1};
+        \end{tikzpicture}
+
+        \scriptsize
+        Гнездо на плате, вид спереди
+        \column{0.67\textwidth}
+        \scriptsize
+        \setlength{\tabcolsep}{4pt}
+        \renewcommand{\arraystretch}{1.15}
+        \begin{tabular}{@{}L{11mm}L{25mm}L{23mm}L{23mm}@{}}
+            \toprule
+            \textbf{Вывод} & \textbf{Сигнал} & \textbf{Клавиатура, порт 0} & \textbf{Мышь, порт 1} \\
+            \midrule
+            1 & DATA: данные & \gpio{32} & \gpio{27} \\
+            5 & CLK: синхросигнал & \gpio{33} & \gpio{26} \\
+            4 & +5~В & \multicolumn{2}{l}{питание платы} \\
+            3 & земля & & \\
+            2, 6 & не используются & & \\
+            \bottomrule
+        \end{tabular}
+
+        \vspace{3mm}
+        \small
+        \begin{itemize}
+            \item Две сигнальные линии, обе двунаправленные; в покое на обеих~--- 1.
+            \item Клавиатура и мышь работают от 5~В, ESP32~--- от 3,3~В: между ними на плате~--- преобразователи уровней на транзисторах.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Линии с открытым стоком}
+    \begin{columns}[c,onlytextwidth]
+        \column{0.46\textwidth}
+        \centering
+        \begin{circuitikz}[scale=0.8, transform shape, font=\sffamily\small]
+            \draw (3,3.4) node[vcc]{5~В} to[R, l=22~кОм] (3,1.6);
+            \draw (0.4,1.6) -- node[above, pos=0.85]{CLK или DATA} (5.6,1.6);
+            \draw (0.9,1.6) node[circ]{} node[nmos, anchor=D] (A) {};
+            \draw (A.S) node[ground]{};
+            \draw (A.G) -- ++(-0.4,0);
+            \node[text=tc, below=6mm] at (A.S) {ESP32};
+            \draw (5.1,1.6) node[circ]{} node[nmos, anchor=D, xscale=-1] (B) {};
+            \draw (B.S) node[ground]{};
+            \draw (B.G) -- ++(0.4,0);
+            \node[text=tc, below=6mm] at (B.S) {клавиатура};
+        \end{circuitikz}
+        \column{0.5\textwidth}
+        \small
+        \begin{itemize}
+            \item Каждая сторона только прижимает линию к земле, 1 даёт резистор: если прижимает хотя бы одна сторона, на линии 0. Две стороны, выдавшие разное, не спорят током.
+            \item Синхросигнал CLK всегда даёт устройство: 10--16,7~кГц, разряд~--- 60--100~мкс.
+            \item Компьютер может запретить передачу, прижав CLK. С этого же начинается его собственная передача, но такты и тогда даёт устройство.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Слово PS/2: 11 разрядов}
+    \centering
+    \begin{tikzpicture}[x=1mm, y=1mm]
+        \node[anchor=west, text=tc, font=\sffamily\scriptsize\bfseries] at (-5,10) {Устройство $\to$ ESP32};
+        \foreach \i/\t/\c in {0/старт~0/c8, 1/D0/c1, 2/D1/c1, 3/D2/c1, 4/D3/c1, 5/D4/c1, 6/D5/c1,
+                              7/D6/c1, 8/D7/c1, 9/чётн./c6, 10/стоп~1/c8} {
+            \node[pbit=\c] at (\i*9.6,4) {\t};
+        }
+        \node[anchor=west, text=tc, font=\sffamily\scriptsize\bfseries] at (-5,-4) {ESP32 $\to$ устройство};
+        \foreach \i/\t/\c in {0/старт~0/c8, 1/D0/c1, 2/D1/c1, 3/D2/c1, 4/D3/c1, 5/D4/c1, 6/D5/c1,
+                              7/D6/c1, 8/D7/c1, 9/чётн./c6, 10/стоп~1/c8, 11/подтв.~0/c3!45} {
+            \node[pbit=\c] at (\i*9.6,-10) {\t};
+        }
+    \end{tikzpicture}
+
+    \vspace{4mm}
+    \raggedright\small
+    \begin{itemize}
+        \item Данные~--- младшим разрядом вперёд; разряд чётности дополняет число единиц до нечётного.
+        \item От устройства: оно меняет DATA, пока CLK = 1, а ESP32 читает DATA, пока CLK = 0.
+        \item К устройству: ESP32 меняет DATA, пока CLK = 0, а устройство читает DATA, пока CLK = 1; в конце устройство подтверждает приём нулём на DATA.
+        \item Слово занимает около 1~мс: 11 тактов по 60--100~мкс.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Временная диаграмма: клавиатура $\to$ ESP32}
+    \centering
+    \begin{tikzpicture}[x=1mm, y=1mm, font=\sffamily\scriptsize]
+        % Разряд ~--- 9 мм (80 мкс при 12,5 кГц): первая половина CLK = 1,
+        % вторая CLK = 0. DATA меняется в середине половины с CLK = 1.
+        \foreach \i in {0,...,10} {
+            \draw[c4!60, dotted] (\i*9+4.5,-1) -- (\i*9+4.5,23);
+        }
+        % CLK: 11 тактов от клавиатуры.
+        \draw[very thick, tc] (-6,22) -- (0,22);
+        \foreach \i in {0,...,10} {
+            \draw[very thick, c3] (\i*9,22) -- (\i*9+4.5,22) -- (\i*9+4.5,14) -- (\i*9+9,14) -- (\i*9+9,22);
+        }
+        \draw[very thick, tc] (99,22) -- (105,22);
+        % DATA: скан-код 1C (клавиша A), младшим разрядом вперёд.
+        \draw[very thick, tc] (-6,8) -- (2.25,8);
+        \draw[very thick, c3] (2.25,8) -- (2.25,0) -- (29.25,0) -- (29.25,8) -- (56.25,8) -- (56.25,0)
+            -- (92.25,0) -- (92.25,8) -- (101.25,8);
+        \draw[very thick, tc] (101.25,8) -- (105,8);
+        % Значения и имена разрядов.
+        \foreach \i/\v/\n in {0/0/старт, 1/0/D0, 2/0/D1, 3/1/D2, 4/1/D3, 5/1/D4, 6/0/D5, 7/0/D6,
+                              8/0/D7, 9/0/Ч, 10/1/стоп} {
+            \node[text=tc] at (\i*9+4.5,10.7) {\v};
+            \node[text=tc] at (\i*9+4.5,-3.5) {\n};
+        }
+        % Уровни и имена сигналов.
+        \foreach \y/\v in {22/5, 14/0, 8/5, 0/0} {
+            \node[anchor=east, text=tc] at (-7,\y) {\v};
+        }
+        \node[anchor=west, text=tc, font=\sffamily\scriptsize\bfseries] at (-16,25.5) {CLK, В};
+        \node[anchor=west, text=tc, font=\sffamily\scriptsize\bfseries] at (-16,11.5) {DATA, В};
+        % Длительность разряда.
+        \draw[{Stealth}-{Stealth}, bc] (9,26) -- node[above, text=tc] {60--100 мкс} (18,26);
+    \end{tikzpicture}
+
+    \vspace{1mm}
+    \raggedright\small
+    \begin{itemize}
+        \item Нажата клавиша A: скан-код 1C = 0001\,1100, младшим разрядом вперёд; единиц в данных три, поэтому разряд чётности~--- 0.
+        \item Пунктир~--- спады CLK: в эти моменты ESP32 читает DATA. Клавиатура меняет DATA при CLK = 1, не ближе 5~мкс к фронтам.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Временная диаграмма: ESP32 $\to$ клавиатура}
+    \centering
+    \begin{tikzpicture}[x=1mm, y=1mm, font=\sffamily\scriptsize]
+        % Запрос ESP32: CLK = 0 не меньше 100 мкс, затем DATA = 0 и CLK
+        % отпускается. Дальше такты даёт клавиатура: разряд ~--- 8,4 мм,
+        % первая половина CLK = 0, вторая CLK = 1.
+        \foreach \i in {0,...,10} {
+            \draw[c4!60, dotted] (19+\i*8.4+4.2,-1) -- (19+\i*8.4+4.2,23);
+        }
+        % CLK.
+        \draw[very thick, tc] (-6,22) -- (0,22);
+        \draw[very thick, c4] (0,22) -- (0,14) -- (15,14) -- (15,22);
+        \draw[very thick, tc] (15,22) -- (19,22);
+        \foreach \i in {0,...,10} {
+            \draw[very thick, c3] (19+\i*8.4,22) -- (19+\i*8.4,14) -- (19+\i*8.4+4.2,14)
+                -- (19+\i*8.4+4.2,22) -- (19+\i*8.4+8.4,22);
+        }
+        \draw[very thick, tc] (111.4,22) -- (116,22);
+        % DATA: команда ED, младшим разрядом вперёд, и подтверждение клавиатуры.
+        \draw[very thick, tc] (-6,8) -- (11,8);
+        \draw[very thick, c4] (11,8) -- (11,0) -- (20.4,0) -- (20.4,8) -- (28.8,8) -- (28.8,0) -- (37.2,0)
+            -- (37.2,8) -- (54,8) -- (54,0) -- (62.4,0) -- (62.4,8) -- (100.9,8);
+        \draw[very thick, c3] (100.9,8) -- (100.9,0) -- (109.3,0) -- (109.3,8);
+        \draw[very thick, tc] (109.3,8) -- (116,8);
+        % Значения и имена разрядов.
+        \node[text=tc] at (15.7,10.7) {0};
+        \node[text=tc] at (15.7,-3.5) {старт};
+        \foreach \i/\v/\n in {0/1/D0, 1/0/D1, 2/1/D2, 3/1/D3, 4/0/D4, 5/1/D5, 6/1/D6, 7/1/D7,
+                              8/1/Ч, 9/1/стоп, 10/0/подтв.} {
+            \node[text=tc] at (19+\i*8.4+4.2,10.7) {\v};
+            \node[text=tc] at (19+\i*8.4+4.2,-3.5) {\n};
+        }
+        % Уровни и имена сигналов.
+        \foreach \y/\v in {22/5, 14/0, 8/5, 0/0} {
+            \node[anchor=east, text=tc] at (-7,\y) {\v};
+        }
+        \node[anchor=west, text=tc, font=\sffamily\scriptsize\bfseries] at (-16,25.5) {CLK, В};
+        \node[anchor=west, text=tc, font=\sffamily\scriptsize\bfseries] at (-16,11.5) {DATA, В};
+        % Запрос на передачу.
+        \draw[decorate, decoration={brace, amplitude=3pt}, color=tc] (0,24) -- node[above=2pt, text=tc] {запрос} (15,24);
+        % Обозначения.
+        \draw[very thick, c4] (40,28) -- (46,28);
+        \node[anchor=west, text=tc] at (47,28) {ведёт ESP32};
+        \draw[very thick, c3] (72,28) -- (78,28);
+        \node[anchor=west, text=tc] at (79,28) {ведёт клавиатура};
+    \end{tikzpicture}
+
+    \vspace{1mm}
+    \raggedright\small
+    \begin{itemize}
+        \item Запрос: ESP32 держит CLK = 0 не меньше 100~мкс (Moka~--- 200), прижимает DATA и отпускает CLK. Клавиатура замечает запрос не позже чем через 10~мс и даёт 11 тактов.
+        \item Команда ED~--- <<включить индикаторы>>: в 11101101 шесть единиц, поэтому разряд чётности~--- 1. Пунктир~--- фронты CLK: в эти моменты клавиатура читает DATA.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Скан-коды и команды клавиатуры}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{Скан-коды набора 2: клавиатура $\to$ ESP32}
+        \small
+        \begin{itemize}
+            \item Нажатие A~--- 1C, отпускание~--- F0~1C.
+            \item Стрелка вправо~--- E0~74, отпускание~--- E0~F0~74.
+            \item PAUSE~--- E1~14~77~E1~F0~14~F0~77, а отпускания у неё нет.
+            \item Скан-код~--- номер клавиши, а не буква: буквы по раскладке выбирает программа; в Moka~--- US и ЙЦУКЕН.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{Команды: ESP32 $\to$ клавиатура}
+        \small
+        \begin{itemize}
+            \item FF~--- сброс; ответ FA (принято) и AA (самопроверка пройдена).
+            \item F0~02~--- выбрать набор скан-кодов 2.
+            \item ED~\textit{n}~--- индикаторы: разряд 0~--- SCROLL LOCK, 1~--- NUM LOCK, 2~--- CAPS LOCK.
+            \item На каждый байт команды клавиатура отвечает FA.
+        \end{itemize}
+    \end{columns}
+
+    \vspace{3mm}
+    \small
+    Moka при запуске сбрасывает клавиатуру и выбирает набор 2, а индикатором SCROLL LOCK показывает русскую раскладку: при погашенных NUM LOCK и CAPS LOCK это ED~01.
+\end{frame}
+
+\begin{frame}{Мышь PS/2}
+    \centering
+    \begin{tikzpicture}[x=1mm, y=1mm]
+        \foreach \i/\t/\c in {7/{Y пер.}/c8, 6/{X пер.}/c8, 5/{Y знак}/c6, 4/{X знак}/c6,
+                              3/1/c8, 2/средн./c1, 1/прав./c1, 0/лев./c1} {
+            \node[pbit=\c, minimum width=12mm] at ({(7-\i)*12},18) {\t};
+            \node[text=bc, font=\sffamily\tiny] at ({(7-\i)*12},22) {\i};
+        }
+        \node[anchor=east, text=tc, font=\sffamily\scriptsize] at (-7,18) {байт 1};
+        \node[pbit=c4!50, minimum width=96mm] at (42,12) {X: перемещение по горизонтали};
+        \node[anchor=east, text=tc, font=\sffamily\scriptsize] at (-7,12) {байт 2};
+        \node[pbit=c4!50, minimum width=96mm] at (42,6) {Y: перемещение по вертикали};
+        \node[anchor=east, text=tc, font=\sffamily\scriptsize] at (-7,6) {байт 3};
+        \node[pbit=c5!60, minimum width=96mm] at (42,0) {Z: поворот колеса (IntelliMouse)};
+        \node[anchor=east, text=tc, font=\sffamily\scriptsize] at (-7,0) {байт 4};
+    \end{tikzpicture}
+
+    \vspace{3mm}
+    \raggedright\small
+    \begin{itemize}
+        \item Пакет приходит при движении или нажатии кнопки; X и Y~--- 9-разрядные числа со знаком: старший разряд~--- в байте 1.
+        \item Колесо: частоты опроса 200, 100 и 80 подряд, и если после них мышь называет себя типом 3, пакет становится 4-байтовым. Так Moka и включает колесо.
+        \item В Moka мышь работает в полноэкранном редакторе: щелчок ставит курсор, протяжка выделяет, колесо прокручивает.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Схема платы: разъём и преобразователь уровней}
+    \begin{columns}[c,onlytextwidth]
+        \column{0.42\textwidth}
+        \centering
+        \includegraphics[height=39mm]{build/images/ps2-keyboard.pdf}
+        \column{0.55\textwidth}
+        \centering
+        \includegraphics[height=39mm]{build/images/ps2-level-shifter.pdf}
+    \end{columns}
+
+    \vspace{2mm}
+    \footnotesize
+    \begin{itemize}
+        \item Разъём: DATA и CLK идут к преобразователям уровней, вывод 4 получает +5~В.
+        \item Преобразователь~--- на каждую из четырёх линий: n-канальный МОП-транзистор WNM3008 (Q2--Q5). Затвор~--- на 3,3~В через R10 4,7~кОм, подтяжка стороны ESP32~--- R12 22~кОм к 3,3~В, стороны устройства~--- R14 22~кОм к 5~В.
+        \item Перемычку R17 мимо транзистора (<<NC/1K>>) не ставят.
+    \end{itemize}
+
+    \vfill
+    \hfill\tiny Схема TTGO VGA32 v1.4, LilyGO, лист 2
+\end{frame}
+
+\begin{frame}{Транзистор как преобразователь уровней}
+    \centering
+    \begin{circuitikz}[scale=0.74, transform shape, font=\sffamily\small]
+        \draw (0,0) node[nmos, bodydiode, rotate=-90] (Q) {};
+        \draw (Q.G) to[R, l={4,7~кОм}] ++(0,1.8) node[vcc]{3,3~В};
+        \draw (Q.S) -- ++(-1.6,0) coordinate (s) -- ++(-1.6,0) node[ocirc]{} node[left]{\gpio{26}, ESP32};
+        \draw (s) node[circ]{} to[R, l_=22~кОм] ++(0,1.8) node[vcc]{3,3~В};
+        \draw (Q.D) -- ++(1.6,0) coordinate (d) -- ++(1.6,0) node[ocirc]{} node[right]{CLK мыши};
+        \draw (d) node[circ]{} to[R, l=22~кОм] ++(0,1.8) node[vcc]{5~В};
+        \node[text=tc, below=4mm] at (Q.S) {исток};
+        \node[text=tc, below=4mm] at (Q.D) {сток};
+    \end{circuitikz}
+
+    \raggedright\small
+    \begin{itemize}
+        \item \textbf{Обе стороны отпущены:} на истоке 3,3~В, на затворе 3,3~В, напряжение затвор--исток~--- 0, транзистор закрыт; слева 3,3~В, справа 5~В.
+        \item \textbf{ESP32 прижимает свою сторону:} затвор--исток~--- 3,3~В, транзистор открыт и прижимает сторону мыши.
+        \item \textbf{Мышь прижимает свою сторону:} сначала открывается диод в теле транзистора и тянет исток к 0,7~В, затвор--исток растёт, транзистор открывается полностью~--- ESP32 видит 0.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Приём на сопроцессоре ULP}
+    \centering
+    \begin{tikzpicture}[node distance=3mm and 4.5mm]
+        \node[blk=c2, text width=16mm] (kbd) {клавиатура и мышь};
+        \node[blk=c5, text width=19mm, right=of kbd] (lvl) {преобразо\-ватели уровней};
+        \node[blk=c6, text width=20mm, right=of lvl] (ulp) {ULP, 8~МГц: программа около 2~КБ};
+        \node[blk=c8, text width=23mm, right=of ulp] (rtc) {медленная\\память RTC};
+        \node[blk=c4, text width=25mm, right=of rtc] (drv) {драйвер, ядро 1:\\\mbox{скан-код}~$\to$ клавиша};
+        \node[blk=c1, text width=22mm, below=of drv] (vt) {терминал: последо\-вательности VT220};
+        \draw[wire, {Stealth}-{Stealth}] (kbd) -- (lvl);
+        \draw[wire, {Stealth}-{Stealth}] (lvl) -- (ulp);
+        \draw[wire, -{Stealth}] (ulp) -- (rtc);
+        \draw[wire, -{Stealth}] (rtc) -- (drv);
+        \draw[wire, -{Stealth}] (drv) -- (vt);
+    \end{tikzpicture}
+
+    \vspace{2mm}
+    \raggedright\footnotesize
+    \begin{itemize}
+        \item Сопроцессор ULP следит за CLK и DATA обоих портов, собирает слова и проверяет старт, чётность и стоп; основные ядра заняты развёрткой VGA, Фортом и терминалом.
+        \item Принятое слово ULP оставляет в медленной памяти RTC и будит процессор прерыванием; ошибки чётности и пропавшие такты CLK видны драйверу.
+        \item Чтобы послать команду, ULP держит CLK и DATA в нуле 200~мкс, а затем выдаёт разряды по тактам устройства. Линию он прижимает выходом с 0, отпускает~--- переводом вывода во вход.
+        \item ULP достаёт только выводы RTC; \gpio{26}, \gpio{27}, \gpio{32} и \gpio{33}~--- как раз такие.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Ссылки}
+    \begin{itemize}
+        \item Протокол PS/2 (А.~Чапвески): \link{https://www.burtonsys.com/ps2_chapweske.htm}
+        \item Преобразователь уровней на одном МОП-транзисторе, Philips AN97055: \link{https://cdn-shop.adafruit.com/datasheets/an97055.pdf}
+        \item Тот же преобразователь простыми словами: \link{https://learn.sparkfun.com/tutorials/bi-directional-logic-level-converter-hookup-guide}
+        \item Сопроцессор ULP в ESP-IDF: \link{https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/ulp.html}
+        \item Схема TTGO VGA32 v1.4: \link{https://github.com/LilyGO/FabGL/blob/master/Schematic/vga32_v1.4.pdf}
+        \item Драйверы PS/2 Moka: \fpath{src/ps2} (\class{moka::ps2})
+    \end{itemize}
+\end{frame}

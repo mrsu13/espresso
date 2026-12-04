@@ -22,7 +22,13 @@
 % Столбец таблицы заданной ширины с выравниванием влево.
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \usepackage{tikz}
-\usetikzlibrary{positioning,arrows.meta,calc,shapes,fit,backgrounds,shadows}
+\usetikzlibrary{positioning,arrows.meta,calc,shapes,fit,backgrounds,shadows,decorations.pathreplacing}
+% Электрические схемы; резисторы ~--- прямоугольниками, как в ГОСТ.
+\usepackage[europeanresistors]{circuitikz}
+% МОП-транзисторы со стрелкой истока, у p-канального ~--- ещё и кружок на
+% затворе: так p- и n-канальные различаются на взгляд.
+\ctikzset{tripoles/mos style/arrows}
+\ctikzset{tripoles/pmos style/emptycircle}
 
 % Палитра схем ~--- та же, что в презентациях курса ESP32.
 \definecolor{tc}{HTML}{444444}

@@ -3,7 +3,8 @@
 # Все пути в .tex-файлах относительны каталога slides. Промежуточные файлы
 # и картинки, которые получаются при сборке, лежат в build/ (git его не
 # хранит): фотографии из WebP — в JPEG (XeLaTeX не читает WebP), текстовые
-# рисунки content/images/*.txt — в PNG шрифтом платы, как на мониторе.
+# рисунки content/images/*.txt — в PNG шрифтом платы, как на мониторе,
+# вырезки из схемы платы — в PDF.
 # Рисунок кофеварки content/images/moka-pot.txt повторяет заставку из
 # src/app/moka_app.cpp: при её правке его меняют вместе с ней.
 
@@ -14,6 +15,14 @@ FONT  := ../misc/fonts/Uni2-Terminus18x10.psf.gz
 PHOTOS  := $(patsubst content/images/%.webp,$(BUILD)/images/%.jpg,$(wildcard content/images/*.webp))
 SCREENS := $(patsubst content/images/%.txt,$(BUILD)/images/%.png,$(wildcard content/images/*.txt))
 
+# Вырезки из схемы платы LilyGO — векторные PDF. Координаты рамки — в
+# пунктах страницы в том виде, в каком её показывает pdftoppm; страницы
+# схемы повёрнуты, поэтому ширина и высота бумаги переставлены. Вырезки
+# зависят и от Makefile: новая рамка вырезает их заново.
+SCHEMATIC := content/images/lilygo_ttgo_vga32_v1.4_schematic.pdf
+CROPS     := $(BUILD)/images/vga32-dac.pdf $(BUILD)/images/vga32-connector.pdf \
+             $(BUILD)/images/ps2-keyboard.pdf $(BUILD)/images/ps2-level-shifter.pdf
+
 .PHONY: all images clean deps-ubuntu FORCE
 
 # latexmk сам прогоняет xelatex столько раз, сколько нужно (оглавление,
@@ -22,7 +31,31 @@ all: images $(BUILD)/last-modified.tex
 	latexmk -xelatex -outdir=$(BUILD) $(DECK)
 	cp -f $(BUILD)/$(DECK).pdf $(DECK).pdf
 
-images: $(PHOTOS) $(SCREENS)
+images: $(PHOTOS) $(SCREENS) $(CROPS)
+
+# Резисторы ЦАП и перемычки синхроимпульсов (лист 1).
+$(BUILD)/images/vga32-dac.pdf: $(SCHEMATIC) Makefile
+	@mkdir -p $(dir $@)
+	pdftocairo -q -pdf -f 1 -l 1 -r 72 -x 383 -y 413 -W 170 -H 93 \
+	    -paperw 93 -paperh 170 -nocenter -noshrink $< $@
+
+# Разъём VGA (лист 2).
+$(BUILD)/images/vga32-connector.pdf: $(SCHEMATIC) Makefile
+	@mkdir -p $(dir $@)
+	pdftocairo -q -pdf -f 2 -l 2 -r 72 -x 216 -y 297 -W 200 -H 136 \
+	    -paperw 136 -paperh 200 -nocenter -noshrink $< $@
+
+# Разъём клавиатуры PS/2 (лист 2).
+$(BUILD)/images/ps2-keyboard.pdf: $(SCHEMATIC) Makefile
+	@mkdir -p $(dir $@)
+	pdftocairo -q -pdf -f 2 -l 2 -r 72 -x 37 -y 26 -W 176 -H 118 \
+	    -paperw 118 -paperh 176 -nocenter -noshrink $< $@
+
+# Преобразователь уровней линии CLK мыши (лист 2).
+$(BUILD)/images/ps2-level-shifter.pdf: $(SCHEMATIC) Makefile
+	@mkdir -p $(dir $@)
+	pdftocairo -q -pdf -f 2 -l 2 -r 72 -x 217 -y 27 -W 222 -H 130 \
+	    -paperw 130 -paperh 222 -nocenter -noshrink $< $@
 
 $(BUILD)/images/%.jpg: content/images/%.webp
 	@mkdir -p $(dir $@)
@@ -54,4 +87,5 @@ deps-ubuntu:
 	    python3-pygments \
 	    python3-pil \
 	    imagemagick \
+	    poppler-utils \
 	    fonts-ibm-plex
