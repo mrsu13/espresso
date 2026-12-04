@@ -1,0 +1,217 @@
+% Пункт плана <<Оболочка и редакторы>>: цикл оболочки, редактор строки,
+% подсветка синтаксиса, полноэкранный редактор, пересборка слов после
+% правки, прерывание по Ctrl+C и K1, сохранение словаря. Факты~--- по
+% разделам 7 и 8 документа об устройстве и коду оболочки (тексты
+% сообщений); пересборка и ff_save() проверены на ff на ПК, текст файла
+% словаря на слайде~--- вывод ff_save().
+
+\subsection{Оболочка и редакторы}
+
+\begin{frame}[fragile]{Цикл оболочки}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+\begin{minted}[fontsize=\scriptsize]{text}
+> "ru" lang!
+> : sq ( n -- n*n )  dup * ;
+> 5 sq .
+25
+> 5 sq1 .
+    ^
+Ошибка: Слово «sq1» не определено.
+> : cube ( n -- n^3 )
+:>     dup sq * ;
+> 3 cube .
+27
+\end{minted}
+        \column{0.5\textwidth}
+        \small
+        \begin{itemize}
+            \item Оболочка читает строку редактором строки и передаёт её в \fn{ff\_eval()}.
+            \item Ошибку отмечает красный знак \texttt{\textasciicircum} под словом, на котором она случилась; стек при ошибке не очищается.
+            \item Приглашение внутри определения~--- \texttt{:>}, внутри комментария~--- \texttt{(>}: так набираются многострочные определения.
+            \item У ff в приглашении треугольник \tikz[baseline=-0.2mm]\fill[tc] (0,0) -- (0,1.8mm) -- (1.6mm,0.9mm) -- cycle;, но терминалы ПК часто рисуют его эмодзи в два знакоместа, поэтому Moka выводит \texttt{>}.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Редактор строки}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \centering
+        \footnotesize
+        \renewcommand{\arraystretch}{1.12}
+        \begin{tabular}{@{}L{28mm}L{28mm}@{}}
+            \toprule
+            \textbf{Действие} & \textbf{Клавиши} \\
+            \midrule
+            по словам & Ctrl+$\leftarrow$, Alt+B, Alt+F \\
+            в начало и конец & Home, End, Ctrl+A, Ctrl+E \\
+            удалить слово & Ctrl+W, Alt+D \\
+            удалить до конца, от начала & Ctrl+K, Ctrl+U \\
+            вставить удалённое & Ctrl+Y \\
+            история & $\uparrow$, $\downarrow$, Ctrl+R \\
+            дополнить слово & Tab \\
+            отменить строку & Ctrl+C \\
+            \bottomrule
+        \end{tabular}
+        \column{0.53\textwidth}
+        \small
+        \begin{itemize}
+            \item Клавиши~--- как в bash и Emacs. Курсор и удаление идут по знакам UTF-8, а не по байтам, иначе кириллица разрезалась бы.
+            \item Tab дополняет как bash: при одном варианте~--- слово целиком, при нескольких~--- общее начало, второй Tab выводит список. Слова оболочка берёт из словаря ff на каждое нажатие, поэтому дополняются и только что определённые.
+            \item История~--- около 100 строк; каждая новая строка сразу дописывается в файл \fpath{history.ff} на SD-карте и не теряется при выключении. Ctrl+R ищет по ней, как в bash.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Подсветка синтаксиса}
+    \definecolor{ansiGray}{HTML}{AAAAAA}
+    \definecolor{ansiYellow}{HTML}{FFFF55}
+    \definecolor{ansiWhite}{HTML}{FFFFFF}
+    \definecolor{ansiCyan}{HTML}{00AAAA}
+    \definecolor{ansiBrightCyan}{HTML}{55FFFF}
+    \definecolor{ansiRed}{HTML}{FF5555}
+    \definecolor{ansiGreen}{HTML}{55FF55}
+    \definecolor{ansiMagenta}{HTML}{FF55FF}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \begin{tikzpicture}
+            \node[fill=black, text=ansiGray, font=\ttfamily\footnotesize, align=left, inner sep=3mm] {%
+                \textcolor{ansiYellow}{:} \textcolor{ansiWhite}{sq} \textcolor{ansiCyan}{( n -- n*n )} dup * \textcolor{ansiYellow}{;}\\
+                \textcolor{ansiYellow}{:} \textcolor{ansiWhite}{area} \textcolor{ansiYellow}{\{} \textcolor{ansiCyan}{( w h -- a )} \textcolor{ansiBrightCyan}{w} \textcolor{ansiBrightCyan}{h} * \textcolor{ansiYellow}{\}} \textcolor{ansiYellow}{;}\\
+                \textcolor{ansiMagenta}{5} \textcolor{ansiRed}{sq1} . \textcolor{ansiGreen}{\symbol{34}Привет\symbol{34}} type};
+        \end{tikzpicture}
+
+        \vspace{3mm}
+        \footnotesize
+        \renewcommand{\arraystretch}{1.1}
+        \begin{tabular}{@{}ll@{}}
+            \toprule
+            \textbf{Роль} & \textbf{Вид при 16 цветах} \\
+            \midrule
+            слово управления & ярко-жёлтый \\
+            новое имя & белый \\
+            вход области & ярко-бирюзовый \\
+            неизвестное слово & ярко-красный \\
+            комментарий & бирюзовый \\
+            строка & ярко-зелёный \\
+            число & ярко-сиреневый \\
+            \bottomrule
+        \end{tabular}
+        \column{0.46\textwidth}
+        \small
+        \begin{itemize}
+            \item Куски текста даёт сам ff (\fn{ff\_scan()}): слова, числа, строки, комментарии, подписи областей. Поэтому подсветка не расходится с тем, как ff скомпилирует текст.
+            \item О словах спрашивается словарь, и неизвестное слово~--- скорее всего, опечатка~--- видно сразу. Слово, которое ещё набирают, неизвестным не выглядит.
+            \item Вид зависит от числа цветов видеорежима. В двух цветах слова управления~--- полужирные, неизвестные~--- подчёркнутые.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Полноэкранный редактор}
+    \begin{columns}[c,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \begin{tikzpicture}[x=1mm, y=1mm]
+            \definecolor{scrGray}{HTML}{AAAAAA}
+            \definecolor{scrYellow}{HTML}{FFFF55}
+            \fill[black] (0,0) rectangle (66,46);
+            \fill[scrGray] (0,42) rectangle (66,46);
+            \node[anchor=west, font=\ttfamily\scriptsize, text=black] at (0.5,44) {sq};
+            \node[anchor=east, font=\ttfamily\scriptsize, text=black] at (65.5,44) {изменён\ \ 2:13};
+            \node[anchor=north west, font=\ttfamily\scriptsize, text=scrGray, align=left, inner sep=0.5mm] at (0.5,41.5) {%
+                \textcolor{scrYellow}{:} sq ( n -- n*n )\\
+                \ \ \ \ dup * 1+\\
+                \textcolor{scrYellow}{;}};
+            \fill[pattern=dots, pattern color=scrGray] (0,4.5) rectangle (66,29);
+            \fill[scrGray] (0,0) rectangle (66,4);
+            \node[anchor=west, font=\ttfamily\tiny, text=black] at (0.5,2) {\textasciicircum S сохранить\ \ Esc выход\ \ \textasciicircum Z отменить\ \ Alt+Z вернуть};
+        \end{tikzpicture}
+        \column{0.46\textwidth}
+        \small
+        \begin{itemize}
+            \item \word{edit sq} открывает текст слова, который даёт \word{see}, с комментариями; для нового имени~--- заготовку.
+            \item Вверху~--- имя, признак изменений, строка и столбец, внизу~--- подсказка или сообщение. За концом текста~--- узор, как тильды в vi.
+            \item Редактор работает на альтернативном экране и рисует через поток вывода, поэтому работает и в терминале ПК.
+            \item Выделение Shift+стрелками и мышью, отмена и возврат, буфер обмена, общий с редактором строки.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Пересборка после правки}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \small\textbf{Классический Форт}
+\begin{forth}
+: sq ( n -- n*n )  dup * ;
+: cube ( n -- n^3 )  dup sq * ;
+: sq ( n -- n*n )  dup * 1+ ;
+3 cube .   \ 27: cube помнит старое sq
+\end{forth}
+        \small\textbf{Moka: \word{edit sq}, правка, Ctrl+S, Esc}
+\begin{minted}[fontsize=\scriptsize]{text}
+«sq» скомпилировано; слов после него
+скомпилировано заново: 1.
+
+> 3 cube .
+30
+\end{minted}
+        \column{0.46\textwidth}
+        \small
+        \begin{enumerate}
+            \item ff записывает текст слова и всех слов после него, со значениями данных.
+            \item Новый текст компилируется пробно; при ошибке словарь прежний, а курсор встаёт на её место.
+            \item Слово забывается вместе со словами после него. На его месте компилируется новый текст, затем записанный.
+            \item Если что-то не компилируется, ff возвращает слова, какими они были. Этот откат ничто не прерывает.
+        \end{enumerate}
+        \footnotesize В новом тексте можно пользоваться только словами, определёнными раньше правленого.
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Прерывание: Ctrl+C и кнопка K1}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+\begin{minted}[fontsize=\scriptsize]{text}
+> : spin  begin again ;
+> spin
+  ^
+Прервано.
+\end{minted}
+        \column{0.57\textwidth}
+        \small
+        \begin{itemize}
+            \item Ctrl+C с клавиатуры или из терминала ПК и короткое нажатие K1 вызывают \fn{ff\_request\_abort()}. ff останавливается на ближайшем переходе или вызове слова, и никакой \word{catch} этого не перехватит.
+            \item Слова, которые ждут,~--- \word{key}, \word{accept}, \word{ms}, \word{tone},~--- ждут шагами по 50~мс и между шагами проверяют, не прервали ли их.
+            \item Прерывание сбрасывает набранный заранее ввод, как Ctrl+C в терминале Unix.
+            \item Когда код Форта не выполняется, Ctrl+C~--- обычная клавиша: в редакторе строки она отменяет строку. Долгое нажатие K1 заново ищет клавиатуру и мышь.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Сохранение словаря}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.45\textwidth}
+        \small\textbf{\fpath{/sdcard/moka.ff} после \word{save}}
+\begin{minted}[fontsize=\scriptsize]{forth}
+\ Dictionary saved as source. Words: 5.
+: sq ( n -- n*n )
+    dup * 1+
+;
+: cube ( n -- n^3 )
+    dup sq *
+;
+variable hits 3 hits !
+create buf 3 , 4 , 5 ,
+defer action ' cube is action
+\end{minted}
+        \column{0.52\textwidth}
+        \small
+        \begin{itemize}
+            \item \word{save} пишет все слова, определённые кодом Форта, текстом, который создаёт их заново такими, каковы они сейчас: с комментариями и значениями переменных.
+            \item Ссылки между словами~--- тоже текстом: \word{' cube is action}.
+            \item Сначала пишется \fpath{moka.new}, и только записанный целиком он становится \fpath{moka.ff}, а прежний~--- \fpath{moka.bak}. Прежний словарь цел, даже если вынули карту.
+            \item При запуске оболочка загружает \fpath{moka.ff} и сообщает, сколько слов загружено.
+        \end{itemize}
+    \end{columns}
+\end{frame}
