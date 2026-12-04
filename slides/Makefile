@@ -23,7 +23,8 @@ SCHEMATIC := content/images/lilygo_ttgo_vga32_v1.4_schematic.pdf
 CROPS     := $(BUILD)/images/vga32-dac.pdf $(BUILD)/images/vga32-connector.pdf \
              $(BUILD)/images/ps2-keyboard.pdf $(BUILD)/images/ps2-level-shifter.pdf \
              $(BUILD)/images/sound-filter.pdf $(BUILD)/images/sound-jack.pdf \
-             $(BUILD)/images/sound-amplifier.pdf
+             $(BUILD)/images/sound-amplifier.pdf $(BUILD)/images/board-power.pdf \
+             $(BUILD)/images/board-uart.pdf
 
 .PHONY: all images clean deps-ubuntu FORCE
 
@@ -76,6 +77,18 @@ $(BUILD)/images/sound-amplifier.pdf: $(SCHEMATIC) Makefile
 	@mkdir -p $(dir $@)
 	pdftocairo -q -pdf -f 3 -l 3 -r 72 -x 375 -y 180 -W 318 -H 272 \
 	    -paperw 272 -paperh 318 -nocenter -noshrink $< $@
+
+# Питание от USB и аккумулятора, зарядка (лист 1).
+$(BUILD)/images/board-power.pdf: $(SCHEMATIC) Makefile
+	@mkdir -p $(dir $@)
+	pdftocairo -q -pdf -f 1 -l 1 -r 72 -x 22 -y 236 -W 490 -H 153 \
+	    -paperw 153 -paperh 490 -nocenter -noshrink $< $@
+
+# Мост USB — UART и автоматический вход в загрузчик (лист 1).
+$(BUILD)/images/board-uart.pdf: $(SCHEMATIC) Makefile
+	@mkdir -p $(dir $@)
+	pdftocairo -q -pdf -f 1 -l 1 -r 72 -x 201 -y 17 -W 308 -H 218 \
+	    -paperw 218 -paperh 308 -nocenter -noshrink $< $@
 
 $(BUILD)/images/%.jpg: content/images/%.webp
 	@mkdir -p $(dir $@)
