@@ -43,14 +43,14 @@ build/
 sdkconfig
 sdkconfig.old
 
-# Документация, которую собирает doc/Makefile, и журнал предупреждений Doxygen
-doc/html/
-doc/latex/
-doc/doxy.log
-doc/*.pdf
-doc/*.docx
-doc/last-modified.tex
-doc/md/01-changelog.md
+# Документация, которую собирает doc/ref/Makefile, и журнал предупреждений Doxygen
+doc/ref/html/
+doc/ref/latex/
+doc/ref/doxy.log
+doc/ref/*.pdf
+doc/ref/*.docx
+doc/ref/last-modified.tex
+doc/ref/md/01-changelog.md
 
-# Презентация, которую собирает slides/Makefile (промежуточные файлы — в slides/build/)
-slides/*.pdf
+# Презентация, которую собирает doc/slides/Makefile (промежуточные файлы — в doc/slides/build/)
+doc/slides/*.pdf

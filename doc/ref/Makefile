@@ -3,11 +3,16 @@
 
 # Часовой пояс для дат: PST оставлен как в исходном Makefile, чтобы метки
 # совпадали с уже сгенерированными артефактами.
-timestamp := $(shell TZ=PST git log -1 --remove-empty --no-merges --format='%cd' --date="format-local:%Y%m%d" .)
+# Даты и история изменений берутся из журнала git по каталогу doc без
+# презентации doc/slides: её правки — не правки документации. Пути — от
+# корня проекта, чтобы в журнал попали и правки из тех времён, когда
+# документация лежала прямо в doc, а не в doc/ref.
+DOC_PATHS := -- ':(top)doc' ':(top,exclude)doc/slides'
+timestamp := $(shell TZ=PST git log -1 --remove-empty --no-merges --format='%cd' --date="format-local:%Y%m%d" $(DOC_PATHS))
 
 # Версия Moka из файла VERSION в корне проекта подставляется в Doxyfile
 # как $(MOKA_VERSION).
-export MOKA_VERSION := $(shell tr -d '" \n' < ../VERSION)
+export MOKA_VERSION := $(shell tr -d '" \n' < ../../VERSION)
 
 # PlantUML: команда из пакета (apt install plantuml). Можно переопределить
 # через `make puml PLANTUML='java -jar /path/to/plantuml.jar'`.
@@ -59,7 +64,7 @@ docx:	changelog dots puml
 	pandoc -F pandoc-plantuml --resource-path=md -f markdown+smart md/*.md -o moka-$(timestamp).docx
 
 last-modified:
-	$(shell env TZ=Europe/Moscow git log -1 --remove-empty --no-merges --format='%cd' --date="format:%B %d %Y" . > last-modified.tex)
+	$(shell env TZ=Europe/Moscow git log -1 --remove-empty --no-merges --format='%cd' --date="format:%B %d %Y" $(DOC_PATHS) > last-modified.tex)
 
 dots:
 	if [ ! -d html/images ]; then \
@@ -87,7 +92,7 @@ copy-img:
 		cp "$$i" html/images/; \
 	done
 
-# Страница с историей изменений каталога doc по журналу git. Её читают и
+# Страница с историей изменений документации по журналу git. Её читают и
 # Doxygen, и pandoc, поэтому в ней только общая для них разметка. Знаки,
 # особые для одного из них (\ @ & $ # < > % |), экранируются обратной
 # косой чертой: иначе, например, «@brief» в описании коммита Doxygen
@@ -98,7 +103,7 @@ changelog:
 	echo '| Дата | Автор | Изменение |' >> md/01-changelog.md
 	echo '|---|---|---|' >> md/01-changelog.md
 	git log --no-merges --date-order --format='%cd%x09%cN%x09%s' \
-	        --date='format-local:%Y-%m-%d %H:%M' . \
+	        --date='format-local:%Y-%m-%d %H:%M' $(DOC_PATHS) \
 	    | sed -e 's/[\\@&$$#<>%|]/\\&/g' -e 's/\t/ | /g' -e 's/^/| /' -e 's/$$/ |/' \
 	    >> md/01-changelog.md
 

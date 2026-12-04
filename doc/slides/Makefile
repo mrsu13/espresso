@@ -10,7 +10,7 @@
 
 DECK  := moka-slides
 BUILD := build
-FONT  := ../misc/fonts/Uni2-Terminus18x10.psf.gz
+FONT  := ../../misc/fonts/Uni2-Terminus18x10.psf.gz
 
 PHOTOS  := $(patsubst content/images/%.webp,$(BUILD)/images/%.jpg,$(wildcard content/images/*.webp))
 SCREENS := $(patsubst content/images/%.txt,$(BUILD)/images/%.png,$(wildcard content/images/*.txt))

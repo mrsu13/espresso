@@ -1,7 +1,7 @@
 # Moka
 
 ESP32 firmware for the LilyGO TTGO VGA32 v1.4 board: a standalone Forth computer with a VGA
-monitor and a PS/2 keyboard (design: `doc/md/40-design.md`). It runs the ff Forth engine on a
+monitor and a PS/2 keyboard (design: `doc/ref/md/40-design.md`). It runs the ff Forth engine on a
 terminal — a VT220 subset on the monitor, mirrored to the serial port — with a line editor and a
 line history kept on the SD card; the `board-test` word checks the VGA output, keyboard, mouse
 and sound.

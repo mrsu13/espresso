@@ -1675,7 +1675,7 @@ std::vector<std::string> build_lines()
 
   * **`clang-format`.**  `.clang-format` at the repository root codifies brace placement, indentation, spacing, pointer alignment, line wrapping and include sorting; `.clang-format-ignore` leaves out the vendored libraries (`src/3rdparty`), the generated font tables and the build directory.  Every changed file is formatted with it.
   * **Build.**  `./build.sh` builds with ESP-IDF's warning flags, which treat warnings as errors; the build stays free of warnings.  `idf.py reconfigure` is needed after adding or removing source files, because the source lists are collected when CMake configures the project.  `build/compile_commands.json` serves IDEs.
-  * **Doxygen.**  `doc/Doxyfile` builds the documentation (`make -C doc`); a change adds no Doxygen warnings.  Attribute macros that stand between a declaration and its name are listed in `PREDEFINED` (`IRAM_ATTR=`, `MOKA_ALWAYS_INLINE_ATTR=`, ...), otherwise Doxygen cannot match declarations with their definitions.
+  * **Doxygen.**  `doc/ref/Doxyfile` builds the documentation (`make -C doc/ref`); a change adds no Doxygen warnings.  Attribute macros that stand between a declaration and its name are listed in `PREDEFINED` (`IRAM_ATTR=`, `MOKA_ALWAYS_INLINE_ATTR=`, ...), otherwise Doxygen cannot match declarations with their definitions.
   * **`clang-tidy`** is not part of the build: the host's clang cannot compile for the Xtensa toolchain directly.
 
 
