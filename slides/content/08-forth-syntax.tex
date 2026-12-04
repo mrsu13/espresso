@@ -1,0 +1,205 @@
+% Пункт плана <<Основные синтаксические конструкции Форта>>: стек и
+% обратная польская запись, стековые слова, определения, числа и флаги,
+% условия, циклы, память, строки и вывод, весь синтаксис на одном слайде.
+% Примеры проверены на ff. Где ff отличается от стандарта (строки, массивы),
+% об этом сказано на слайде.
+
+\subsection{Основные конструкции Форта}
+
+\begin{frame}{Программа~--- слова через пробел}
+    \centering
+    \begin{tikzpicture}[x=15mm, y=6.5mm,
+            cell/.style={draw=bc, fill=c1, minimum width=10mm, minimum height=6.5mm,
+                         inner sep=0pt, font=\ttfamily\small, text=tc},
+            tok/.style={font=\ttfamily\Large\bfseries, text=tc}]
+        \foreach \x/\lbl in {0/2, 1/3, 2/+, 3/4, 4/*, 5/.}
+            \node[tok] at (\x, 3.2) {\lbl};
+        \node[cell] at (0, 0.5) {2};
+        \node[cell] at (1, 0.5) {2};
+        \node[cell] at (1, 1.5) {3};
+        \node[cell] at (2, 0.5) {5};
+        \node[cell] at (3, 0.5) {5};
+        \node[cell] at (3, 1.5) {4};
+        \node[cell, fill=c6] at (4, 0.5) {20};
+        \node[note] at (5, 0.9) {печать:\\\texttt{20}};
+        \draw[wire] (-0.5, 0) -- (5.5, 0);
+        \node[note, anchor=east] at (-0.6, 3.2) {слово};
+        \node[note, anchor=east] at (-0.6, 1) {стек после\\него};
+    \end{tikzpicture}
+
+    \vspace{3mm}
+    \raggedright\small
+    \begin{itemize}
+        \item Число кладётся на стек данных. Слово снимает со стека свои аргументы и кладёт туда результаты; \word{.} снимает число и печатает его.
+        \item Порядок слов~--- порядок вычислений: \word{2 3 + 4 *} значит $(2+3)\cdot 4$. Скобки и приоритеты операций не нужны.
+        \item Такая запись называется обратной польской: сначала операнды, потом операция. Так же считали калькуляторы HP.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Слова для работы со стеком}
+    \centering
+    \small
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{@{}lll@{}}
+        \toprule
+        \textbf{Слово} & \textbf{Стековый комментарий} & \textbf{Пример} \\
+        \midrule
+        \word{dup}  & \word{( a -- a a )}       & \word{5 dup}~$\to$~\word{5 5} \\
+        \word{drop} & \word{( a -- )}           & \word{5 7 drop}~$\to$~\word{5} \\
+        \word{swap} & \word{( a b -- b a )}     & \word{5 7 swap}~$\to$~\word{7 5} \\
+        \word{over} & \word{( a b -- a b a )}   & \word{5 7 over}~$\to$~\word{5 7 5} \\
+        \word{rot}  & \word{( a b c -- b c a )} & \word{1 2 3 rot}~$\to$~\word{2 3 1} \\
+        \word{nip}  & \word{( a b -- b )}       & \word{5 7 nip}~$\to$~\word{7} \\
+        \word{tuck} & \word{( a b -- b a b )}   & \word{5 7 tuck}~$\to$~\word{7 5 7} \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{4mm}
+    \raggedright
+    \begin{itemize}
+        \item Слева от \word{--}~--- что слово берёт со стека, справа~--- что оставляет; вершина стека справа.
+        \item Стековый комментарий~--- договорённость, компилятор его не проверяет. Посмотреть стек, не меняя его, можно словом \word{.s}.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Новые слова: двоеточие и точка с запятой}
+\begin{forth}
+\ двоеточие, имя, тело, точка с запятой
+: square ( n -- n*n )  dup * ;
+: cube   ( n -- n^3 )  dup square * ;
+3 square .   \ 9
+3 cube .     \ 27
+\end{forth}
+    \small
+    \begin{itemize}
+        \item \word{:} читает имя и начинает определение, \word{;} заканчивает его. Новое слово ничем не отличается от встроенных: \word{cube} вызывает \word{square} так же, как \word{dup}.
+        \item Имя~--- любые знаки без пробела: \word{1+}, \word{2*}, \word{?do}, \word{.s}~--- обычные слова, а не операторы.
+        \item Комментарии: от \word{\textbackslash} до конца строки и в скобках \word{( \dots{} )}.
+        \item Программа растёт снизу вверх: из коротких слов складываются более длинные. Броди называет это факторизацией (factoring).
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Числа, сравнения и флаги}
+\begin{forth}
+7 2 / .          \ 3: деление целочисленное
+7 2 mod .        \ 1: остаток
+3 5 < .          \ -1: истина, все биты единицы
+3 5 > .          \ 0: ложь
+5 0= .           \ 0: 0= — логическое «не»
+1.5 2.0 f* f.    \ 3: у вещественных чисел свои слова
+\end{forth}
+    \small
+    \begin{itemize}
+        \item Ячейка стека~--- целое со знаком, на ESP32 32 бита. Типов нет: \word{+} сложит любые две ячейки, а что в них лежит, знает только программист.
+        \item Сравнения оставляют флаг: 0~--- ложь, $-1$~--- истина. Поэтому \word{and}, \word{or} и \word{xor} годятся и для флагов, и для битов.
+        \item Вещественные числа в ff лежат на том же стеке, но считаются своими словами: \word{f+}, \word{f*}, \word{sqrt}, \word{f.}. В большинстве Фортов у них отдельный стек.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Условия}
+\begin{forth}
+: abs2 ( n -- |n| )  dup 0< if negate then ;
+: parity ( n -- )
+    2 mod 0= if "чётное" else "нечётное" then type ;
+-5 abs2 .    \ 5
+7 parity     \ нечётное
+\end{forth}
+    \small
+    \begin{itemize}
+        \item \word{if} снимает флаг. Не ноль~--- выполняется ветка до \word{else} или \word{then}, ноль~--- ветка после \word{else}.
+        \item \word{then} закрывает условие и читается как <<затем>>: проверь; если да, сделай; затем продолжай.
+        \item Условия и циклы работают только внутри определений: это слова компилятора, они расставляют в коде переходы.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Циклы}
+\begin{forth}
+: sum ( n -- s )  0 swap 1+ 1 ?do i + loop ;
+10 sum .         \ 55 = 1 + 2 + ... + 10
+: digits ( n -- k )      \ сколько в числе цифр
+    1 swap begin 10 / dup while swap 1+ swap repeat drop ;
+12345 digits .   \ 5
+\end{forth}
+    \small
+    \begin{itemize}
+        \item \word{do \dots{} loop} берёт со стека предел и начало, \word{i}~--- текущее значение счётчика. \word{?do} пропускает цикл, если они равны; \word{+loop} берёт шаг со стека.
+        \item \word{begin \dots{} until} повторяет тело, пока флаг ложен; \word{begin \dots{} while \dots{} repeat} проверяет условие в середине; \word{begin \dots{} again}~--- бесконечный цикл.
+        \item \word{leave} выходит из цикла \word{do}, \word{exit}~--- из слова.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Память: переменные, константы, массивы}
+\begin{forth}
+variable total       \ ячейка памяти; имя кладёт её адрес
+5 total !            \ записать: ( n addr -- )
+1 total +!           \ прибавить к ячейке
+total @ .            \ прочитать: ( addr -- n ); 6
+365 constant days    \ константа кладёт само значение
+5 array sq           \ массив ff: ( i -- addr )
+: fill-sq ( -- )  5 0 do  i i *  i sq !  loop ;
+fill-sq  3 sq @ .    \ 9
+\end{forth}
+    \small
+    \begin{itemize}
+        \item \word{@} и \word{!}~--- то же, что \texttt{*p} и \texttt{*p = v} в C: Форт работает с памятью напрямую.
+        \item В стандарте массив делают словами \word{create} и \word{allot}, в ff для этого есть готовое слово \word{array}. Как устроены такие определяющие слова~--- в <<Магии Форта>>.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Строки и вывод}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \small\textbf{Стандарт Форта}
+\begin{forth}
+: hello  ." Привет, Moka" cr ;
+s" Moka" type
+\end{forth}
+        \column{0.48\textwidth}
+        \small\textbf{ff}
+\begin{forth}
+: hello  "Привет, Moka" type cr ;
+"Moka" type
+\end{forth}
+    \end{columns}
+
+    \vspace{3mm}
+    \small
+    \begin{itemize}
+        \item \word{.} печатает число, \word{emit}~--- знак по его коду, \word{type}~--- строку, \word{cr} переводит строку.
+        \item В стандарте строка занимает на стеке две ячейки: адрес и длину. В ff строка~--- одна ячейка, адрес строки C с нулём в конце; с ней работают \word{strlen}, \word{strcmp}, \word{s+}.
+        \item Узнать о системе можно из неё самой: \word{words} перечисляет слова словаря, \word{see} показывает текст слова, \word{man} в ff~--- его описание.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Весь синтаксис на одном слайде}
+    \centering
+    \small
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{@{}L{62mm}L{60mm}@{}}
+        \toprule
+        \textbf{Запись} & \textbf{Смысл} \\
+        \midrule
+        \word{42}, \word{-7}, \word{1.5} & число: положить на стек \\
+        \word{dup}, \word{+}, \word{square} & слово: выполнить \\
+        \word{: имя \dots{} ;} & определить новое слово \\
+        \word{if \dots{} else \dots{} then} & условие \\
+        \word{do \dots{} loop}, \word{begin \dots{} until}, \newline \word{begin \dots{} while \dots{} repeat} & циклы \\
+        \word{variable x}, \word{365 constant days} & переменная и константа \\
+        \word{\textbackslash{} \dots}, \word{( \dots{} )} & комментарии \\
+        строка в кавычках & строка, в ff~--- одна ячейка \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{4mm}
+    \raggedright\small
+    Остальное~--- словарь: в ff около двухсот встроенных слов, и все они устроены одинаково. Поэтому язык объясняется в нескольких абзацах; это пригодится в пункте про LLM.
+\end{frame}
+
+\begin{frame}{Ссылки}
+    \begin{itemize}
+        \item L. Brodie. Starting Forth: \link{https://www.forth.com/starting-forth/}
+        \item Стандарт Forth 2012: \link{https://forth-standard.org}
+        \item Easy Forth~--- учебник с Фортом прямо в браузере: \link{https://skilldrick.github.io/easyforth/}
+        \item Движок ff: \link{https://github.com/stoneagesoft/ff}
+    \end{itemize}
+\end{frame}
