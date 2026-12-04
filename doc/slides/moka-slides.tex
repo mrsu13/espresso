@@ -1,6 +1,7 @@
 % Презентация о Moka. Сборка: make в каталоге doc/slides (см. Makefile).
-% Каждый пункт плана ~--- отдельный файл content/NN-*.tex с подразделом
-% \subsection и его кадрами; части плана ~--- разделы \section.
+% Пункты плана~--- файлы content/NN-*.tex, в каждом подраздел \subsection
+% и его кадры (мелкие соседние пункты плана сведены в один файл); части
+% плана~--- разделы \section; запасные слайды~--- после \appendix.
 \input{preamble.tex}
 
 \title{\decktitle}
@@ -9,41 +10,65 @@
 \begin{document}
 \maketitle
 
-% План в две колонки: в одну пункты всех частей не помещаются.
+% План на двух кадрах, по две части на каждом, часть~--- в своей колонке:
+% в один кадр пункты всех частей не помещаются.
 \begin{frame}{План}
     \small
-    \begin{multicols}{2}
-        \tableofcontents
-    \end{multicols}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \tableofcontents[sections={1}]
+        \column{0.48\textwidth}
+        \tableofcontents[sections={2}]
+    \end{columns}
 \end{frame}
+
+\begin{frame}{План (продолжение)}
+    \small
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \tableofcontents[sections={3}]
+        \column{0.48\textwidth}
+        \tableofcontents[sections={4}]
+    \end{columns}
+\end{frame}
+
+
+\section{Ретрокомпьютеры}
+
+\input{content/01-retro-why.tex}
+\input{content/02-retro-past.tex}
+\input{content/03-retro-modern.tex}
 
 
 \section{Аппаратная часть}
 
-\input{content/01-fabgl.tex}
-\input{content/02-vga.tex}
-\input{content/03-ps2.tex}
-\input{content/04-sound.tex}
-\input{content/05-board.tex}
+\input{content/04-fabgl.tex}
+\input{content/05-vga.tex}
+\input{content/06-ps2.tex}
+\input{content/07-sound.tex}
+\input{content/08-board.tex}
 
 
 \section{Программная часть}
 
-\input{content/06-forth-history.tex}
-\input{content/07-forth-like.tex}
-\input{content/08-forth-syntax.tex}
-\input{content/09-forth-magic.tex}
-\input{content/10-forth-llm.tex}
-\input{content/11-fortissimo.tex}
+\input{content/09-forth-why.tex}
+\input{content/10-forth-history.tex}
+\input{content/11-forth-syntax.tex}
+\input{content/12-forth-stacks.tex}
+\input{content/13-forth-threaded.tex}
+\input{content/14-forth-today.tex}
+\input{content/15-forth-like.tex}
+\input{content/16-forth-llm.tex}
+\input{content/17-fortissimo.tex}
 
 
 \section{Moka}
 
-\input{content/12-moka-overview.tex}
-\input{content/13-moka-program.tex}
-\input{content/14-moka-terminal.tex}
-\input{content/15-moka-shell.tex}
-\input{content/16-moka-demo.tex}
+\input{content/18-moka-overview.tex}
+\input{content/19-moka-program.tex}
+\input{content/20-moka-terminal.tex}
+\input{content/21-moka-shell.tex}
+\input{content/22-moka-demo.tex}
 
 \begin{frame}[standout]
     Спасибо за внимание!
@@ -51,5 +76,9 @@
     \vspace{4mm}
     Вопросы?
 \end{frame}
+
+% Запасные слайды: в число кадров доклада и в план не входят.
+\appendix
+\input{content/23-appendix.tex}
 
 \end{document}

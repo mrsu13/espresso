@@ -1,9 +1,10 @@
 % Пункт плана <<Оболочка и редакторы>>: цикл оболочки, редактор строки,
-% подсветка синтаксиса, полноэкранный редактор, пересборка слов после
-% правки, прерывание по Ctrl+C и K1, сохранение словаря. Факты~--- по
-% разделам 7 и 8 документа об устройстве и коду оболочки (тексты
-% сообщений); пересборка и ff_save() проверены на ff на ПК, текст файла
-% словаря на слайде~--- вывод ff_save().
+% подсветка синтаксиса, прерывание по Ctrl+C и K1, сохранение словаря,
+% kilo как образец терминального редактора, полноэкранный редактор,
+% пересборка слов после правки. Факты~--- по разделам 7 и 8 документа об
+% устройстве и коду оболочки (тексты сообщений); о kilo~--- по его README
+% и kilo.c (github.com/antirez/kilo, лицензия BSD); пересборка и
+% ff_save() проверены на ff на ПК, текст файла словаря~--- вывод ff_save().
 
 \subsection{Оболочка и редакторы}
 
@@ -109,6 +110,111 @@
     \end{columns}
 \end{frame}
 
+\begin{frame}[fragile]{Прерывание: Ctrl+C и кнопка K1}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+\begin{minted}[fontsize=\scriptsize]{text}
+> : spin  begin again ;
+> spin
+  ^
+Прервано.
+\end{minted}
+        \column{0.57\textwidth}
+        \small
+        \begin{itemize}
+            \item Ctrl+C с клавиатуры или из терминала ПК и короткое нажатие K1 вызывают \fn{ff\_request\_abort()}. ff останавливается на ближайшем переходе или вызове слова, и никакой \word{catch} этого не перехватит.
+            \item Слова, которые ждут,~--- \word{key}, \word{accept}, \word{ms}, \word{tone},~--- ждут шагами по 50~мс и между шагами проверяют, не прервали ли их.
+            \item Прерывание сбрасывает набранный заранее ввод, как Ctrl+C в терминале Unix.
+            \item Когда код Форта не выполняется, Ctrl+C~--- обычная клавиша: в редакторе строки она отменяет строку. Долгое нажатие K1 заново ищет клавиатуру и мышь.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Сохранение словаря}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.45\textwidth}
+        \small\textbf{\fpath{/sdcard/moka.ff} после \word{save}}
+\begin{minted}[fontsize=\scriptsize]{forth}
+\ Dictionary saved as source. Words: 5.
+: sq ( n -- n*n )
+    dup * 1+
+;
+: cube ( n -- n^3 )
+    dup sq *
+;
+variable hits 3 hits !
+create buf 3 , 4 , 5 ,
+defer action ' cube is action
+\end{minted}
+        \column{0.52\textwidth}
+        \small
+        \begin{itemize}
+            \item \word{save} пишет все слова, определённые кодом Форта, текстом, который создаёт их заново такими, каковы они сейчас: с комментариями и значениями переменных.
+            \item Ссылки между словами~--- тоже текстом: \word{' cube is action}.
+            \item Сначала пишется \fpath{moka.new}, и только записанный целиком он становится \fpath{moka.ff}, а прежний~--- \fpath{moka.bak}. Прежний словарь цел, даже если вынули карту.
+            \item При запуске оболочка загружает \fpath{moka.ff} и сообщает, сколько слов загружено.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Kilo: редактор меньше чем в тысячу строк}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+\begin{minted}[fontsize=\scriptsize]{c}
+/* kilo.c, editorRefreshScreen(), сокращённо */
+abAppend(&ab,"\x1b[?25l",6); /* Hide cursor. */
+abAppend(&ab,"\x1b[H",3); /* Go home. */
+for (y = 0; y < E.screenrows; y++) {
+    int filerow = E.rowoff+y;
+    if (filerow >= E.numrows) {
+        abAppend(&ab,"~\x1b[0K\r\n",7);
+        continue;
+    }
+    /* ... строка файла с подсветкой ... */
+    abAppend(&ab,"\x1b[0K",4);
+    abAppend(&ab,"\r\n",2);
+}
+abAppend(&ab,"\x1b[7m",4); /* строка состояния */
+/* ... */
+abAppend(&ab,"\x1b[?25h",6); /* Show cursor. */
+write(STDOUT_FILENO,ab.b,ab.len);
+\end{minted}
+        \column{0.44\textwidth}
+        \footnotesize
+        \begin{itemize}
+            \item Сальваторе Санфилиппо (antirez, автор Redis), 2016: меньше 1000 строк на C без библиотек, даже без curses.
+            \item Терминал~--- в <<сыром>> режиме (termios): без эха и построчного ввода.
+            \item На каждую клавишу экран собирается заново и уходит одним \fn{write()}, без мерцания. За концом файла~--- \texttt{\textasciitilde}.
+            \item Подсветка C и поиск есть, отмены нет.
+            \item По kilo написан учебник <<Build Your Own Text Editor>>: редактор за 184 шага.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Что редактор Moka взял у kilo и что добавил}
+    \centering
+    \footnotesize
+    \renewcommand{\arraystretch}{1.1}
+    \begin{tabular}{@{}L{26mm}L{44mm}L{60mm}@{}}
+        \toprule
+        & \textbf{kilo} & \textbf{полноэкранный редактор Moka} \\
+        \midrule
+        вывод & последовательности VT100 & то же, через поток вывода терминала: на мониторе и в терминале ПК \\
+        перерисовка & весь экран на каждую клавишу & только изменившиеся строки; сдвиг текста~--- прокруткой терминала \\
+        за концом текста & \texttt{\textasciitilde} & узор \\
+        строка состояния & инверсия: файл, строки, признак изменений & инверсия: имя слова, <<изменён>>, строка и столбец \\
+        подсветка & C, по ключевым словам & Форт, по разбору самого ff \\
+        отмена, мышь & нет & есть \\
+        сохранение & запись файла & пересборка слова и всех слов после него \\
+        размер & меньше 1000 строк & 3,6 тыс. строк с комментариями \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{3mm}
+    \raggedright\small
+    Подход тот же: редактор не знает об экране ничего, кроме размера, и рисует только байтами в терминал.
+\end{frame}
+
 \begin{frame}{Полноэкранный редактор}
     \begin{columns}[c,onlytextwidth]
         \column{0.5\textwidth}
@@ -169,49 +275,10 @@
     \end{columns}
 \end{frame}
 
-\begin{frame}[fragile]{Прерывание: Ctrl+C и кнопка K1}
-    \begin{columns}[T,onlytextwidth]
-        \column{0.4\textwidth}
-\begin{minted}[fontsize=\scriptsize]{text}
-> : spin  begin again ;
-> spin
-  ^
-Прервано.
-\end{minted}
-        \column{0.57\textwidth}
-        \small
-        \begin{itemize}
-            \item Ctrl+C с клавиатуры или из терминала ПК и короткое нажатие K1 вызывают \fn{ff\_request\_abort()}. ff останавливается на ближайшем переходе или вызове слова, и никакой \word{catch} этого не перехватит.
-            \item Слова, которые ждут,~--- \word{key}, \word{accept}, \word{ms}, \word{tone},~--- ждут шагами по 50~мс и между шагами проверяют, не прервали ли их.
-            \item Прерывание сбрасывает набранный заранее ввод, как Ctrl+C в терминале Unix.
-            \item Когда код Форта не выполняется, Ctrl+C~--- обычная клавиша: в редакторе строки она отменяет строку. Долгое нажатие K1 заново ищет клавиатуру и мышь.
-        \end{itemize}
-    \end{columns}
-\end{frame}
-
-\begin{frame}[fragile]{Сохранение словаря}
-    \begin{columns}[T,onlytextwidth]
-        \column{0.45\textwidth}
-        \small\textbf{\fpath{/sdcard/moka.ff} после \word{save}}
-\begin{minted}[fontsize=\scriptsize]{forth}
-\ Dictionary saved as source. Words: 5.
-: sq ( n -- n*n )
-    dup * 1+
-;
-: cube ( n -- n^3 )
-    dup sq *
-;
-variable hits 3 hits !
-create buf 3 , 4 , 5 ,
-defer action ' cube is action
-\end{minted}
-        \column{0.52\textwidth}
-        \small
-        \begin{itemize}
-            \item \word{save} пишет все слова, определённые кодом Форта, текстом, который создаёт их заново такими, каковы они сейчас: с комментариями и значениями переменных.
-            \item Ссылки между словами~--- тоже текстом: \word{' cube is action}.
-            \item Сначала пишется \fpath{moka.new}, и только записанный целиком он становится \fpath{moka.ff}, а прежний~--- \fpath{moka.bak}. Прежний словарь цел, даже если вынули карту.
-            \item При запуске оболочка загружает \fpath{moka.ff} и сообщает, сколько слов загружено.
-        \end{itemize}
-    \end{columns}
+\begin{frame}{Ссылки}
+    \begin{itemize}
+        \item kilo: \link{https://github.com/antirez/kilo}
+        \item P.~Ruten. Build Your Own Text Editor: \link{https://viewsourcecode.org/snaptoken/kilo/}
+        \item Терминалы VT100 и VT220 и их последовательности: \link{https://vt100.net}
+    \end{itemize}
 \end{frame}

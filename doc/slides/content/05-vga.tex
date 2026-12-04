@@ -344,34 +344,6 @@
     \end{itemize}
 \end{frame}
 
-\begin{frame}{Видеорежимы Moka}
-    \centering
-    \footnotesize
-    \setlength{\tabcolsep}{5pt}
-    \begin{tabular}{@{}clrrrrr@{}}
-        \toprule
-        \textbf{№} & \textbf{Развёртка} & \textbf{Цвета} & \textbf{Точки, МГц} & \textbf{Строки, кГц} & \textbf{Кадры, Гц} & \textbf{Буфер кадра} \\
-        \midrule
-        0 & 640~$\times$~480 & 16 & 25,175 & 31,5 & 59,9 & 150~КБ \\
-        1 & 640~$\times$~480 & 8 & 25,175 & 31,5 & 59,9 & 113~КБ \\
-        \textbf{2} & \textbf{640~$\times$~480} & \textbf{4} & \textbf{25,175} & \textbf{31,5} & \textbf{59,9} & \textbf{75~КБ} \\
-        3 & 640~$\times$~480 & 2 & 25,175 & 31,5 & 59,9 & 38~КБ \\
-        4 & 800~$\times$~600 & 4 & 40 & 37,9 & 60,3 & 117~КБ \\
-        5 & 800~$\times$~600 & 2 & 40 & 37,9 & 60,3 & 59~КБ \\
-        6 & 1024~$\times$~768 & 2 & 62,5 & 46,5 & 57,7 & 96~КБ \\
-        7 & 1024~$\times$~768\textsuperscript{*} & 2 & 56 & 47,3 & 59,9 & 96~КБ \\
-        \bottomrule
-    \end{tabular}
-
-    \vspace{2mm}
-    \raggedright\footnotesize
-    \begin{itemize}
-        \item При запуске~--- режим 2; меняет режим слово Форта \word{video-mode}.
-        \item Стандарт для 1024~$\times$~768 при 60~Гц требует 65~МГц; ESP32 даёт не больше 62,5, поэтому кадров~--- 57,7 в секунду. Режим 7\textsuperscript{*} с сокращённым гашением укладывается в 56~МГц и 60~Гц; его принимает большинство ЖК-мониторов.
-        \item Буфер кадра~--- во внутренней памяти; в больших режимах он может не поместиться целиком, и тогда изображение ниже экрана.
-    \end{itemize}
-\end{frame}
-
 \begin{frame}{Ссылки}
     \begin{itemize}
         \item Развёртки 640~$\times$~480, 800~$\times$~600 и 1024~$\times$~768: \link{https://projectf.io/posts/video-timings-vga-720p-1080p/}

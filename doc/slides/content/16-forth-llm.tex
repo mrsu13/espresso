@@ -29,46 +29,6 @@
     \end{itemize}
 \end{frame}
 
-\begin{frame}[fragile]{Инструмент MCP и его вызов}
-    \begin{columns}[T,onlytextwidth]
-        \column{0.48\textwidth}
-        \small\textbf{Описание инструмента}
-\begin{minted}[fontsize=\scriptsize]{json}
-{
-  "name": "get_weather",
-  "description": "Погода в городе",
-  "inputSchema": {
-    "type": "object",
-    "properties": {
-      "location": { "type": "string" }
-    },
-    "required": ["location"]
-  }
-}
-\end{minted}
-        \column{0.48\textwidth}
-        \small\textbf{Вызов}
-\begin{minted}[fontsize=\scriptsize]{json}
-{
-  "jsonrpc": "2.0",
-  "id": 2,
-  "method": "tools/call",
-  "params": {
-    "name": "get_weather",
-    "arguments": { "location": "Саранск" }
-  }
-}
-\end{minted}
-    \end{columns}
-
-    \vspace{3mm}
-    \small
-    \begin{itemize}
-        \item Пример из спецификации MCP. Описания всех подключённых инструментов агент кладёт в контекст модели ещё до первого вопроса.
-        \item Модель выбирает инструмент по тексту \word{description} и заполняет аргументы по схеме.
-    \end{itemize}
-\end{frame}
-
 \begin{frame}{Цена вызова}
     \begin{columns}[c,onlytextwidth]
         \column{0.42\textwidth}
@@ -239,25 +199,6 @@ alert(3)
         \end{itemize}
         \item Это предложение, а не измеренный результат. Нужен опыт: одни и те же задачи через вызовы MCP, через Python и через Форт; сравнить число токенов, проходов модели и долю решённых задач.
     \end{itemize}
-\end{frame}
-
-\begin{frame}{Сравнение}
-    \centering
-    \footnotesize
-    \setlength{\tabcolsep}{4pt}
-    \renewcommand{\arraystretch}{1.2}
-    \begin{tabular}{@{}L{30mm}L{30mm}L{34mm}L{32mm}@{}}
-        \toprule
-        & \textbf{Вызовы MCP} & \textbf{Python, TypeScript} & \textbf{Форт} \\
-        \midrule
-        Действие модели & вызов в JSON & программа & программа \\
-        Проходы модели & по одному на вызов & один на программу & один на программу \\
-        Среда выполнения & не нужна & CPython или V8, десятки мегабайтов & библиотека на C, сотни килобайтов \\
-        Песочница & не нужна & контейнер или изолят & словарь и пределы интерпретатора \\
-        Знакомство модели & доучена на примерах & огромное & малое \\
-        Описание языка & не нужно & модель его знает & в описании инструмента \\
-        \bottomrule
-    \end{tabular}
 \end{frame}
 
 \begin{frame}{Ссылки}

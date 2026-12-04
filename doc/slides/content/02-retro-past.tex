@@ -1,0 +1,86 @@
+% Пункт плана <<Популярные персональные компьютеры прошлого>>: ZX Spectrum,
+% БК-0010-01, УКНЦ с фотографиями и сравнение с Moka. Факты~--- по
+% Википедии (статьи ZX Spectrum, БК, Электроника МС 0511 / UKNC, Бейсик
+% Вильнюс). Фотографии~--- Wikimedia Commons, авторы и лицензии в подписях:
+% File:ZXSpectrum48k.jpg, File:Bk0010-01-sideview.jpg, File:UKNC.jpg.
+
+\subsection{Персональные компьютеры прошлого}
+
+\begin{frame}{Sinclair ZX Spectrum, 1982}
+    \begin{columns}[c,onlytextwidth]
+        \column{0.47\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{content/images/zx-spectrum-48k.jpg}
+
+        \vspace{1mm}
+        \tiny Фото: Bill Bertram, CC BY-SA 2.5, Wikimedia Commons
+        \column{0.5\textwidth}
+        \small
+        \begin{itemize}
+            \item Процессор Z80 на 3,5~МГц, ОЗУ 16 или 48~КБ, в 16~КБ ПЗУ~--- Бейсик Sinclair и системные подпрограммы.
+            \item Изображение на телевизор: 256 $\times$ 192 точки, 15 цветов, цвет задаётся на клетку 8 $\times$ 8 точек.
+            \item Программы~--- на магнитофонных кассетах.
+            \item Дешёвый и простой, он разошёлся по всему миру; в СССР и России делали множество его клонов.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{БК-0010-01}
+    \begin{columns}[c,onlytextwidth]
+        \column{0.47\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{content/images/bk-0010-01.jpg}
+
+        \vspace{1mm}
+        \tiny Фото: Viacheslav Slavinsky, CC BY-SA 3.0, Wikimedia Commons
+        \column{0.5\textwidth}
+        \small
+        \begin{itemize}
+            \item Серийно с 1985 года, модель БК-0010-01~--- с 1987-го; всего БК-0010 и БК-0011 выпущено больше 162 тысяч.
+            \item Процессор К1801ВМ1 на 3~МГц, совместимый с машинами PDP-11. ОЗУ 32~КБ, половина~--- видеопамять.
+            \item В ПЗУ~--- монитор и Бейсик <<Вильнюс>>; у БК-0010 вместо него был Фокал.
+            \item Экран 512 $\times$ 256 точек в два цвета или 256 $\times$ 256 в четыре; текст рисует программа.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{УКНЦ: Электроника МС 0511}
+    \begin{columns}[c,onlytextwidth]
+        \column{0.47\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{content/images/uknc-ms0511.jpg}
+
+        \vspace{1mm}
+        \tiny Фото: Гордин Арсений Геннадиевич, CC BY-SA 3.0, Wikimedia Commons
+        \column{0.5\textwidth}
+        \small
+        \begin{itemize}
+            \item Учебный компьютер для школ, 1987--1991 годы: около 310 тысяч машин и 22 тысяч классов.
+            \item Два процессора КМ1801ВМ2: центральный на 8~МГц выполняет программы (ОЗУ 64~КБ), периферийный на 6,25~МГц ведёт клавиатуру и экран.
+            \item Видеопамять 96~КБ, экран 640 $\times$ 288 точек, 8 цветов в строке из 16.
+            \item Класс: место учителя и до 12 мест учеников в кольцевой сети; машины учеников загружаются по сети.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Что их объединяет и где Moka}
+    \centering
+    \footnotesize
+    \setlength{\tabcolsep}{4pt}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{@{}L{18mm}L{25mm}L{25mm}L{27mm}L{28mm}@{}}
+        \toprule
+        & \textbf{ZX Spectrum} & \textbf{БК-0010-01} & \textbf{УКНЦ} & \textbf{Moka} \\
+        \midrule
+        Годы & 1982 & 1987 & 1987--1991 & 2026 \\
+        Процессор & Z80, 3,5~МГц & К1801ВМ1, 3~МГц & два КМ1801ВМ2, 8 и 6,25~МГц & ESP32, два ядра по 240~МГц \\
+        ОЗУ & 16 или 48~КБ & 32~КБ & 64~КБ и 96~КБ видеопамяти & 520~КБ, Форту~--- 32~КБ \\
+        Язык & Бейсик в ПЗУ & Бейсик в ПЗУ & загрузка по сети класса & Форт во флеш-памяти \\
+        Экран & 256 $\times$ 192 & 512 $\times$ 256 & 640 $\times$ 288 & 640 $\times$ 480 \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{4mm}
+    \raggedright\small
+    Общее у всех: язык под рукой сразу после включения и вся машина в распоряжении программы.
+\end{frame}

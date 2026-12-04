@@ -1,0 +1,75 @@
+% Пункты плана <<Шитый код>> и <<Высокая скорость>>: определение как
+% список адресов и внутренний интерпретатор NEXT, виды шитого кода, почему
+% Форт быстрее других интерпретаторов. Цифры ff~--- в пункте про
+% Fortissimo; о видах шитого кода gforth~--- по его документации и замерам
+% ff (doc/md/50-benchmarks.md в репозитории ff).
+
+\subsection{Шитый код и скорость}
+
+\begin{frame}{Определение~--- список адресов}
+    \centering
+    \begin{tikzpicture}[x=1mm, y=1mm,
+            cell/.style={draw=bc, minimum height=6mm, inner sep=0.8mm,
+                         font=\ttfamily\scriptsize, text=tc},
+            code/.style={blk=c6, minimum height=6mm, font=\sffamily\scriptsize}]
+        % Слово square: заголовок, поле кода и тело из адресов.
+        \node[cell, fill=c8, minimum width=18mm, anchor=west] (sname) at (0,24) {square};
+        \node[cell, fill=c2, minimum width=18mm, anchor=west] (scf) at (18,24) {DOCOL};
+        \node[cell, fill=c1, minimum width=16mm, anchor=west] (s1) at (36,24) {$\to$ dup};
+        \node[cell, fill=c1, minimum width=16mm, anchor=west] (s2) at (52,24) {$\to$ *};
+        \node[cell, fill=c1, minimum width=16mm, anchor=west] (s3) at (68,24) {$\to$ EXIT};
+        \node[note, anchor=south] at (9,28) {имя};
+        \node[note, anchor=south] at (27,28) {поле кода};
+        \node[note, anchor=south] at (60,28) {тело: адреса слов};
+        % Слово dup: его поле кода указывает прямо на машинный код.
+        \node[cell, fill=c8, minimum width=18mm, anchor=west] (dname) at (0,8) {dup};
+        \node[cell, fill=c2, minimum width=18mm, anchor=west] (dcf) at (18,8) {$\to$ код};
+        \node[code, anchor=west] (dcode) at (46,8) {машинный код \texttt{dup}};
+        \draw[wire, -{Stealth}] (s1.south) -- ++(0,-5mm) -| (dname.north);
+        \draw[wire, -{Stealth}] (dcf.east) -- (dcode.west);
+        % Указатель команд.
+        \node[note] (ip) at (44,38) {IP};
+        \draw[wire, -{Stealth}] (ip) -- (s1.north);
+    \end{tikzpicture}
+
+    \vspace{3mm}
+    \raggedright\small
+    \begin{itemize}
+        \item Компилятор не переводит \word{: square dup * ;} в машинные команды, а записывает адреса слов \word{dup} и \word{*}. Программа <<сшита>> из уже готовых слов.
+        \item Внутренний интерпретатор NEXT берёт адрес, на который указывает IP, сдвигает IP на ячейку и переходит по полю кода этого слова: у \word{dup}~--- сразу в машинный код, у определения через двоеточие~--- в DOCOL, который входит в его тело.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Виды шитого кода}
+    \centering
+    \footnotesize
+    \renewcommand{\arraystretch}{1.08}
+    \begin{tabular}{@{}L{25mm}L{40mm}L{32mm}L{26mm}@{}}
+        \toprule
+        \textbf{Вид} & \textbf{Тело слова} & \textbf{NEXT} & \textbf{Пример} \\
+        \midrule
+        косвенный & адреса слов, у слова~--- адрес кода & два чтения и переход & fig-Forth, gforth-itc \\
+        прямой & адреса машинного кода & чтение и переход & gforth \\
+        подпрограммный & команды вызова процессора & сам процессор: \texttt{call} и \texttt{ret} & SwiftForth \\
+        токенный & номера команд & переход по номеру, \texttt{switch} & ff \\
+        машинный код & команды процессора & не нужен & VFX Forth, gforth-fast \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{4mm}
+    \raggedright\small
+    \begin{itemize}
+        \item Чем ближе к машинному коду, тем быстрее, но тем больше места. Шитый код переносим: на новом процессоре переписывают NEXT и пару десятков простейших слов, остальное написано на самом Форте.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Почему Форт быстрее других интерпретаторов}
+    \small
+    \begin{itemize}
+        \item \textbf{Текст разбирается один раз.} При компиляции слова уже найдены, в теле~--- адреса или номера команд. Классический Бейсик разбирает строку программы при каждом её выполнении.
+        \item \textbf{Стековая машина.} Аргументы лежат на стеке, переменные не ищутся по имени, регистры распределять не нужно.
+        \item \textbf{Короткий путь.} NEXT~--- несколько машинных команд, простейшие слова~--- тоже; часто используемые пары слов можно склеить в одну команду.
+        \item \textbf{Ничего лишнего во время работы:} ни проверки типов, ни сборки мусора.
+        \item Цифры ff~--- в пункте про Fortissimo: на ПК он в 1,4--2,2 раза быстрее Lua и в 3--27 раз быстрее CPython.
+    \end{itemize}
+\end{frame}

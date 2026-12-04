@@ -1,0 +1,67 @@
+% Пункт плана <<Полный доступ к памяти. Стек данных и стек возвратов>>:
+% два стека и что на каждом, адреса и слова для памяти, регистры
+% периферии ESP32 как память. Примеры проверены в ffsh; адрес GPIO_IN1_REG
+% взят из заголовков ESP-IDF (soc/esp32/register/soc/gpio_reg.h), кнопка K1
+% на GPIO36 при нажатии даёт 0 (раздел 2 документа об устройстве).
+
+\subsection{Стеки и память}
+
+\begin{frame}[fragile]{Два стека}
+    \begin{columns}[c,onlytextwidth]
+        \column{0.42\textwidth}
+        \centering
+        \begin{tikzpicture}[x=1mm, y=1mm,
+                cell/.style={draw=bc, minimum width=24mm, minimum height=6mm, inner sep=0pt,
+                             font=\sffamily\scriptsize, text=tc}]
+            \node[cell, fill=c1] at (0,0) {3};
+            \node[cell, fill=c1] at (0,6) {3};
+            \node[note, font=\sffamily\scriptsize\bfseries] at (0,13) {стек данных};
+            \node[cell, fill=c4] at (28,0) {адрес в интерпретаторе};
+            \node[cell, fill=c4] at (28,6) {адрес в \word{cube}};
+            \node[note, font=\sffamily\scriptsize\bfseries] at (28,13) {стек возвратов};
+            \draw[wire] (-13,-3) -- (13,-3);
+            \draw[wire] (15,-3) -- (41,-3);
+            \node[note, align=center] at (14,-9) {\word{3 cube}: внутри \word{square}};
+        \end{tikzpicture}
+        \column{0.55\textwidth}
+        \small
+        \begin{itemize}
+            \item На стеке данных~--- аргументы и результаты всех слов.
+            \item На стеке возвратов~--- адреса возврата: вызов слова кладёт туда адрес, \word{;} снимает его и возвращается. Там же счётчики циклов \word{do}, их дают \word{i} и \word{j}.
+            \item Программа может сама класть туда ячейку на время: \word{>r} переносит её со стека данных, \word{r>} возвращает. Внутри слова они должны быть парными, иначе \word{;} вернётся не туда.
+        \end{itemize}
+\begin{minted}[fontsize=\scriptsize]{forth}
+: swap-under ( a b c -- b a c ) >r swap r> ;
+1 2 3 swap-under    \ 2 1 3
+\end{minted}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Память: адрес~--- просто число}
+\begin{forth}
+variable x            \ ячейка; x кладёт её адрес
+5 x !   x @ .         \ 5
+x 1 + c@ .            \ 0: второй байт числа 5
+65 x c!   x c@ emit   \ A: c! и c@ пишут и читают байт
+\end{forth}
+    \small
+    \begin{itemize}
+        \item Адрес~--- обычное число на стеке: его можно сложить, сравнить, сохранить в переменной. \word{@} и \word{!} читают и пишут ячейку, \word{c@} и \word{c!}~--- байт.
+        \item \word{here} даёт место, где компилятор положит следующую ячейку, \word{,} кладёт её туда, \word{dump} показывает память байтами.
+        \item Защиты нет: \word{0 @} в классическом Форте роняет программу, а на Moka перезапускает плату. Так было и на ретрокомпьютерах: POKE по неверному адресу мог повесить машину.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Периферия~--- тоже память}
+\begin{forth}
+0x3FF44040 constant gpio-in1        \ GPIO_IN1_REG: входы GPIO32-39
+: k1? ( -- f )  gpio-in1 @ 16 and 0= ;   \ K1 на GPIO36, нажата = 0
+k1? .                               \ -1, пока кнопка нажата
+\end{forth}
+    \small
+    \begin{itemize}
+        \item Регистры периферии ESP32 лежат в адресном пространстве памяти: регистр входов GPIO32--GPIO39~--- по адресу \texttt{0x3FF44040}, кнопке K1 в нём отвечает разряд 4.
+        \item Форт читает регистр тем же \word{@}, что и переменную. В C то же самое~--- \fn{REG\_READ(GPIO\_IN1\_REG)}, но программу надо собрать и прошить.
+        \item Писать в регистры можно так же, словом \word{!}, но осторожно: неверная запись остановит изображение или SD-карту.
+    \end{itemize}
+\end{frame}

@@ -1,0 +1,39 @@
+% Пункты плана <<Современные ретрокомпьютеры>> и <<Трудности современного
+% ретрокомпьютера>>. Факты~--- по страницам Olimex, The Byte Attic
+% (Agon Light), документации Agon, схеме AgonLight2 rev.~B (частота eZ80
+% по кварцу 18,432~МГц; на странице Olimex~--- 20~МГц), руководству
+% ESP32-SBC-FabGL и обзорам CNX Software (Neo6502, ESP32-P4-PC).
+
+\subsection{Современные ретрокомпьютеры}
+
+\begin{frame}{Современные ретрокомпьютеры}
+    \centering
+    \scriptsize
+    \setlength{\tabcolsep}{3.5pt}
+    \renewcommand{\arraystretch}{1.1}
+    \begin{tabular}{@{}L{21mm}L{27mm}L{20mm}L{31mm}L{29mm}@{}}
+        \toprule
+        & \textbf{Процессор} & \textbf{Память} & \textbf{Изображение и ввод} & \textbf{Язык и программы} \\
+        \midrule
+        \textbf{AgonLight2}, Olimex, 2022 & eZ80F92, 18,432~МГц & 512~КБ & ESP32-PICO-D4 с прошивкой на vdp-gl, ответвлении FabGL: VGA, звук, клавиатура & BBC BASIC Р.~Т.~Рассела с SD-карты \\
+        \textbf{Neo6502}, Olimex, 2023 & W65C02, 6,25~МГц, и RP2040 & 64~КБ для 6502 & RP2040: HDMI 320 $\times$ 240, 256 цветов; USB & Бейсик, Паскаль, C \\
+        \textbf{ESP32-SBC-FabGL}, Olimex, 2023 & ESP32-WROVER-E & 8~МБ PSRAM & VGA, PS/2 для клавиатуры и мыши, звук & программы на FabGL \\
+        \textbf{ESP32-P4-PC}, Olimex, 2026 & ESP32-P4: RISC-V, два ядра по 400~МГц & 768~КБ и 32~МБ PSRAM & HDMI через мост LT8912B; четыре USB, Ethernet & Arduino, ESP-IDF \\
+        \textbf{Moka} & ESP32, два ядра по 240~МГц & 520~КБ & VGA, PS/2, звук, SD-карта & Форт \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{2mm}
+    \raggedright\small
+    Классический процессор с современным помощником (Agon, Neo6502) или один современный микроконтроллер (ESP32, ESP32-P4)~--- два пути к одной цели: компьютер, который включается сразу в язык.
+\end{frame}
+
+\begin{frame}{Трудности современного ретрокомпьютера}
+    \small
+    \begin{itemize}
+        \item \textbf{Юникод.} Нужны шрифт с кириллицей и псевдографикой, раскладки, курсор и удаление по знакам UTF-8, а не по байтам. В Moka: шрифт Terminus на 821 знак, UTF-8 в терминале и редакторах, раскладка ЙЦУКЕН.
+        \item \textbf{Сеть.} Стек TCP/IP и шифрование TLS требуют десятков килобайтов ОЗУ~--- сравнимо со всей памятью Форта в Moka (32~КБ). В Moka сети пока нет; у ESP32-P4-PC есть Ethernet, но нет Wi-Fi.
+        \item \textbf{Мониторы и клавиатуры.} VGA и PS/2 уходят: у новых мониторов часто нет входа VGA, клавиатуры~--- только USB. HDMI и USB сложнее: на ESP32-P4-PC изображение HDMI даёт отдельная микросхема, у Neo6502 сигнал HDMI формирует программно RP2040.
+        \item \textbf{Мелочи старой техники.} Монитор, уснувший без сигнала, не просыпается от изображения Moka; клавиатуре и мыши PS/2 нужно 5~В.
+    \end{itemize}
+\end{frame}

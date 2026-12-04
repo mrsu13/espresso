@@ -1,8 +1,7 @@
 % Пункт плана <<Moka: назначение и главные решения>>: что подключается к
-% плате, главные решения, один поток байтов для монитора и терминала ПК,
-% сравнение с ESP32forthStation. Факты о Moka~--- по разделам 1--3, 5 и
-% 6 документа об устройстве (doc/ref/md/40-design.md), об ESP32forthStation~---
-% по его README; того, чего в README нет, слайды о нём не утверждают.
+% плате, главные решения, один поток байтов для монитора и терминала ПК.
+% Факты~--- по разделам 1--3, 5 и 6 документа об устройстве
+% (doc/ref/md/40-design.md).
 
 \subsection{Moka: назначение и главные решения}
 
@@ -82,29 +81,4 @@
             \item Журнал ESP-IDF тоже идёт через терминал и экран не сбивает.
         \end{itemize}
     \end{columns}
-\end{frame}
-
-\begin{frame}{Moka и ESP32forthStation}
-    \centering
-    \footnotesize
-    \renewcommand{\arraystretch}{1.15}
-    \begin{tabular}{@{}L{22mm}L{48mm}L{60mm}@{}}
-        \toprule
-        & \textbf{ESP32forthStation} & \textbf{Moka} \\
-        \midrule
-        Плата & TTGO VGA32 v1.4 & TTGO VGA32 v1.4 \\
-        Форт & ESP32forth Брэда Нельсона & ff (Fortissimo) \\
-        Основа & Arduino и библиотека FabGL & ESP-IDF 6.1; драйверы FabGL переработаны и стали частью Moka \\
-        Терминал & ANSI-терминал FabGL & свой: подмножество VT220, альтернативный экран, история экрана, Unicode \\
-        Сеть & Wi-Fi и веб-сервер ESP32forth & нет \\
-        Хранение & файлы и блоки ESP32forth & словарь текстом на SD-карте \\
-        Годы & 2022--2023 & 2026 \\
-        \bottomrule
-    \end{tabular}
-
-    \vspace{4mm}
-    \raggedright\small
-    \begin{itemize}
-        \item В Moka своё: терминал, редактор строки с подсветкой, полноэкранный редактор с пересборкой слов, раскладка ЙЦУКЕН и кириллица в шрифте, мышь в редакторе.
-    \end{itemize}
 \end{frame}
