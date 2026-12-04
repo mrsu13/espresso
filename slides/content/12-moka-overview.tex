@@ -1,0 +1,110 @@
+% Пункт плана <<Moka: назначение и главные решения>>: что подключается к
+% плате, главные решения, один поток байтов для монитора и терминала ПК,
+% сравнение с ESP32forthStation. Факты о Moka~--- по разделам 1--3, 5 и
+% 6 документа об устройстве (doc/md/40-design.md), об ESP32forthStation~---
+% по его README; того, чего в README нет, слайды о нём не утверждают.
+
+\subsection{Moka: назначение и главные решения}
+
+\begin{frame}{Moka}
+    \centering
+    \begin{tikzpicture}
+        \node[blk=c4, minimum width=32mm, minimum height=14mm, font=\sffamily\small] (b) {TTGO VGA32 v1.4\\Moka};
+        \node[blk=c8, text width=24mm] (mon) at ($(b)+(-50mm,9mm)$) {монитор VGA};
+        \node[blk=c8, text width=24mm] (kbd) at ($(b)+(-50mm,-0.5mm)$) {клавиатура PS/2};
+        \node[blk=c8, text width=24mm] (mouse) at ($(b)+(-50mm,-10mm)$) {мышь PS/2};
+        \node[blk=c8, text width=24mm] (sd) at ($(b)+(50mm,9mm)$) {SD-карта};
+        \node[blk=c8, text width=24mm] (snd) at ($(b)+(50mm,-0.5mm)$) {динамик или наушники};
+        \node[blk=c8, text width=24mm] (pc) at ($(b)+(50mm,-10mm)$) {ПК: USB, 115\,200 бод};
+        \foreach \n in {mon, kbd, mouse}
+            \draw[wire] (\n.east) -- (b.west);
+        \foreach \n in {sd, snd, pc}
+            \draw[wire] (\n.west) -- (b.east);
+    \end{tikzpicture}
+
+    \vspace{2mm}
+    \raggedright\small
+    \begin{itemize}
+        \item Самостоятельный компьютер с Фортом: включил плату~--- на мониторе приглашение Форта.
+        \item Оболочка~--- движок ff. Команды набираются в редакторе строки, определения слов правятся в полноэкранном редакторе.
+        \item Тот же терминал доступен с ПК через USB: монитор и окно терминала ПК показывают одно и то же.
+        \item Имя~--- от гейзерной кофеварки; она нарисована на заставке.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Главные решения}
+    \centering
+    \footnotesize
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{@{}L{34mm}L{96mm}@{}}
+        \toprule
+        \textbf{Вопрос} & \textbf{Решение} \\
+        \midrule
+        Оболочка & движок ff, подмодуль git; его код не меняется под стиль Moka \\
+        Ячейки & 32 разряда, вещественные числа одинарной точности: с другими блок плавающей точки ESP32 не работает \\
+        Защита памяти & нет, как в настоящем ретрокомпьютере: неверный адрес может уронить плату \\
+        Экран при запуске & 640 $\times$ 480, 4 цвета, шрифт Terminus 10 $\times$ 18: 64 $\times$ 26 знакомест, буфер кадра 75~КБ \\
+        Управление экраном & подмножество VT220 и альтернативный экран xterm в потоке вывода \\
+        Клавиши & байты последовательностей VT220, как от настоящего терминала \\
+        Язык & сообщения и справка ff на русском и английском; ввод в раскладке US или ЙЦУКЕН \\
+        Сохранение & \word{save} пишет словарь на SD-карту, при запуске он загружается \\
+        Кнопка K1 & короткое нажатие прерывает программу, долгое заново ищет клавиатуру и мышь \\
+        \bottomrule
+    \end{tabular}
+\end{frame}
+
+\begin{frame}{Один поток байтов на два экрана}
+    \begin{columns}[c,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \begin{tikzpicture}[node distance=4mm and 3mm,
+                nohyph/.style={execute at begin node={\hyphenpenalty=10000\relax}}]
+            \node[blk=c8, text width=22mm] (kbd) {клавиатура PS/2};
+            \node[blk=c8, text width=22mm, right=of kbd] (pcin) {терминал ПК};
+            \node[blk=c1, text width=42mm, below=of kbd, xshift=13.7mm] (inq) {очередь ввода: байты VT220};
+            \node[blk=c4, nohyph, text width=42mm, below=of inq] (shell) {оболочка: ff, редактор строки, полноэкранный редактор};
+            \node[blk=c1, text width=42mm, below=of shell] (out) {поток вывода: UTF-8 и ESC-последовательности};
+            \node[blk=c6, text width=22mm, below=of out, xshift=-13.7mm] (vga) {разборщик VT220, экран, VGA};
+            \node[blk=c8, text width=22mm, below=of out, xshift=13.7mm] (pcout) {терминал ПК};
+            \draw[wire, -{Stealth}] (kbd) -- (kbd |- inq.north);
+            \draw[wire, -{Stealth}] (pcin) -- (pcin |- inq.north);
+            \draw[wire, -{Stealth}] (inq) -- (shell);
+            \draw[wire, -{Stealth}] (shell) -- (out);
+            \draw[wire, -{Stealth}] (vga |- out.south) -- (vga);
+            \draw[wire, -{Stealth}] (pcout |- out.south) -- (pcout);
+        \end{tikzpicture}
+        \column{0.46\textwidth}
+        \small
+        \begin{itemize}
+            \item Оболочка и редакторы рисуют только через терминал~--- последовательностями ESC в потоке вывода, а не прямо на холсте.
+            \item Весь вывод идёт и на монитор, и в UART0: в терминале ПК (picocom, tio, \cmd{idf.py monitor}) видно то же, что на мониторе.
+            \item Клавиатура PS/2 переводится в те же байты, что шлёт терминал VT220, и ввод с ПК идёт в ту же очередь.
+            \item Журнал ESP-IDF тоже идёт через терминал и экран не сбивает.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Moka и ESP32forthStation}
+    \centering
+    \footnotesize
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{@{}L{22mm}L{48mm}L{60mm}@{}}
+        \toprule
+        & \textbf{ESP32forthStation} & \textbf{Moka} \\
+        \midrule
+        Плата & TTGO VGA32 v1.4 & TTGO VGA32 v1.4 \\
+        Форт & ESP32forth Брэда Нельсона & ff (Fortissimo) \\
+        Основа & Arduino и библиотека FabGL & ESP-IDF 6.1; драйверы FabGL переработаны и стали частью Moka \\
+        Терминал & ANSI-терминал FabGL & свой: подмножество VT220, альтернативный экран, история экрана, Unicode \\
+        Сеть & Wi-Fi и веб-сервер ESP32forth & нет \\
+        Хранение & файлы и блоки ESP32forth & словарь текстом на SD-карте \\
+        Годы & 2022--2023 & 2026 \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{4mm}
+    \raggedright\small
+    \begin{itemize}
+        \item В Moka своё: терминал, редактор строки с подсветкой, полноэкранный редактор с пересборкой слов, раскладка ЙЦУКЕН и кириллица в шрифте, мышь в редакторе.
+    \end{itemize}
+\end{frame}
