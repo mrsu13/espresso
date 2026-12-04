@@ -1,0 +1,150 @@
+% Пункт плана <<Магия Форта>>: что в Форте просто, а в других языках
+% трудно. Утверждение <<умеет то, чего не умеет ни один язык>> слишком
+% сильное, поэтому пункт честно сравнивает Форт с Лиспом и Smalltalk.
+% Все примеры проверены на ff: строка в нём ~--- литерал в кавычках и
+% одна ячейка стека, evaluate оставляет код ошибки.
+
+\subsection{Магия Форта}
+
+\begin{frame}{Магия Форта: о чём речь}
+    \small
+    \begin{itemize}
+        \item Утверждение <<Форт умеет то, чего не умеет ни один язык>> слишком сильное: макросы Лиспа тоже меняют язык изнутри, Smalltalk тоже живёт в работающей системе.
+        \item Магия Форта~--- в сочетании, которое редко встречается вместе:
+        \begin{itemize}
+            \item синтаксиса почти нет: программа~--- последовательность слов;
+            \item компилятор сделан из слов, и их можно добавлять и заменять;
+            \item интерпретатор, компилятор и редактор занимают десятки килобайтов и работают прямо на устройстве.
+        \end{itemize}
+        \item Дальше~--- примеры; все проверены на ff, движке Moka.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Всё~--- слова}
+    \begin{columns}[c,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \begin{tikzpicture}[node distance=5mm and 2mm]
+            \node[blk=c8, text width=34mm] (read) {прочитать слово из ввода};
+            \node[blk=c1, text width=30mm, below=of read] (find) {найти в словаре};
+            \node[blk=c6, text width=21mm, below left=of find, xshift=12mm] (exec) {выполнить или скомпилировать};
+            \node[blk=c4, text width=21mm, below right=of find, xshift=-12mm] (num) {число~--- на стек или в код};
+            \draw[wire, -{Stealth}] (read) -- (find);
+            \draw[wire, -{Stealth}] (find) -- node[note, left]{нашлось} (exec);
+            \draw[wire, -{Stealth}] (find) -- node[note, right]{нет} (num);
+            \draw[wire, -{Stealth}] (exec.west) -- ++(-3mm,0) |- (read.west);
+            \draw[wire, -{Stealth}] (num.east) -- ++(3mm,0) |- (read.east);
+        \end{tikzpicture}
+        \column{0.46\textwidth}
+        \small
+        \begin{itemize}
+            \item Весь <<синтаксис>>: слова через пробел. Интерпретатор читает слово, ищет его в словаре и выполняет; не нашёл~--- пробует число.
+            \item После \word{:} он компилирует: вместо выполнения дописывает слово в новое определение, \word{;} заканчивает его.
+            \item Словарь~--- обычная структура в памяти; слова языка и слова программиста в нём равноправны.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Компилятор из слов: immediate и postpone}
+\begin{forth}
+\ новая управляющая конструкция: unless ... then
+: unless  postpone 0= postpone if ; immediate
+: check ( n -- )
+    0> unless "не положительное" type then ;
+5 check  -3 check     \ не положительное
+\end{forth}
+    \small
+    \begin{itemize}
+        \item Слово с признаком \word{immediate} выполняется прямо во время компиляции: так устроены \word{if}, \word{then}, \word{begin} и сам \word{;}.
+        \item \word{postpone} откладывает слово до выполнения нового: \word{unless} при компиляции вставляет в код \word{0=} и \word{if}.
+        \item Новая управляющая конструкция~--- одна строка без изменения компилятора. В Лиспе то же дают макросы; в C~--- только препроцессор.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Определяющие слова: create и does>}
+\begin{forth}
+\ своя «константа»: create — слово и данные, does> — поведение
+: const  create ,  does> @ ;
+42 const answer
+answer .            \ 42
+\ счётчик: каждый вызов прибавляет единицу
+: counter  create 0 ,  does> 1 over +! @ ;
+counter hits
+hits . cr hits .    \ 1, затем 2
+\end{forth}
+    \small
+    \begin{itemize}
+        \item \word{create} заводит в словаре слово и место для его данных, \word{does>} задаёт, что слово делает с ними при вызове.
+        \item Так одной строкой определяется новый вид слов~--- почти класс с единственным методом. Так можно определить и \word{constant} с \word{variable}.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Вычисления при компиляции и свой разбор текста}
+\begin{forth}
+\ вычисление во время компиляции: в код попадает готовое число
+: day-seconds  [ 24 60 * 60 * ] literal ;
+see day-seconds     \ : day-seconds 86400 ;
+\ своё слово-комментарий: пропускает текст до «;»
+: rem  [char] ; parse drop ; immediate
+rem этот текст пропускается; 7 .   \ 7
+\end{forth}
+    \small
+    \begin{itemize}
+        \item \word{[} и \word{]} на время выключают компилятор: между ними работает интерпретатор, а \word{literal} вставляет результат в код.
+        \item Слово может само читать входной текст: \word{parse} берёт его до разделителя. Так можно написать и обычные комментарии \word{(} и \word{\textbackslash}.
+        \item В ff строка~--- одна ячейка стека, поэтому после \word{parse} хватает одного \word{drop}.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Программа пишет программу}
+\begin{forth}
+"2 3 +" evaluate drop .   \ 5; drop убирает код ошибки ff
+: square ( n -- n*n )  dup * ;
+see square                \ : square ( n -- n*n ) dup * ;
+\end{forth}
+    \small
+    \begin{itemize}
+        \item \word{evaluate} выполняет строку как ввод: программа может собрать текст и выполнить его.
+        \item \word{see} в ff выдаёт текст определения вместе с комментариями; он задуман так, чтобы компилироваться обратно в то же слово. На этом построен полноэкранный редактор Moka: \word{edit} открывает текст слова, а после правки пересобирает его и все слова, определённые после него.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Интерактивность на самом устройстве}
+    \small
+    \begin{itemize}
+        \item На Moka всё происходит на плате: набрал слово~--- оно сразу работает; не понравилось~--- переопределил. Ни компьютера, ни цикла <<собрать, прошить, перезапустить>>.
+        \item Форт говорит с оборудованием прямо из командной строки: \word{video-mode} меняет развёртку, \word{palette!}~--- цвет палитры, \word{tone}~--- звук, \word{@} и \word{!} читают и пишут память.
+        \item Для сравнения: программа на C для ESP32 после каждой правки собирается и прошивается заново~--- секунды и минуты на каждый шаг.
+        \item Цена свободы: защиты памяти нет, неверный адрес в \word{!} может уронить плату~--- как на настоящем ретрокомпьютере.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Честное сравнение}
+    \centering
+    \footnotesize
+    \setlength{\tabcolsep}{4pt}
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{@{}L{30mm}L{26mm}L{26mm}L{25mm}L{21mm}@{}}
+        \toprule
+        & \textbf{Форт} & \textbf{Лисп} & \textbf{Smalltalk} & \textbf{C} \\
+        \midrule
+        Расширить язык изнутри & слова \word{immediate}, \word{postpone} & макросы & отчасти: новые классы и сообщения & только препроцессор \\
+        Работать на самом устройстве & да, десятки КБ & да, uLisp на микроконтроллерах & редко & нет, компилятор на ПК \\
+        Видеть и менять код в работе & \word{see}, переопределение & да & да, всё живое & нет \\
+        Скорость & быстрый интерпретатор & интерпретатор или компилятор & виртуальная машина & машинный код \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{4mm}
+    \raggedright\small
+    Каждое из этого умеет не только Форт; редко кто умеет всё сразу и в нескольких десятках килобайтов.
+\end{frame}
+
+\begin{frame}{Ссылки}
+    \begin{itemize}
+        \item L. Brodie. Thinking Forth: \link{https://thinking-forth.sourceforge.net}
+        \item Стандарт Forth 2012, слова \word{immediate}, \word{postpone}, \word{create}, \word{does>}: \link{https://forth-standard.org}
+        \item uLisp~--- Лисп для микроконтроллеров: \link{http://www.ulisp.com}
+        \item Движок ff: \link{https://github.com/stoneagesoft/ff}
+    \end{itemize}
+\end{frame}
