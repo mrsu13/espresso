@@ -1,0 +1,114 @@
+% Пункт плана <<Язык Форт: история и автор>>: Чарльз Мур и первые
+% системы, название, Элизабет Резер и FORTH, Inc., хронология и
+% стандарты, Forth Interest Group, применения, процессоры Мура. Факты ~---
+% по истории Форта на сайте FORTH, Inc. (ссылка на последнем кадре).
+
+\subsection{Язык Форт: история и автор}
+
+\begin{frame}{Чарльз Мур}
+    \small
+    \begin{itemize}
+        \item Чарльз Х. Мур (Charles H. Moore) начинал в конце 1950-х в Смитсоновской астрофизической обсерватории: его интерпретатор, читавший управляющие перфокарты, был ранним предком Форта.
+        \item В 1968 году в компании Mohasco Industries он перенёс свою систему на IBM~1130, и она впервые получила имя FORTH. Там же в 1970-м написана первая статья о Форте.
+        \item В 1971 году в Национальной радиоастрономической обсерватории (NRAO) Мур сделал первый полный самостоятельный Форт: он управлял 11-метровым радиотелескопом на горе Китт-Пик в Аризоне.
+        \item Форт рос как инструмент одного программиста: интерпретатор, компилятор, редактор и программа управления~--- в одной небольшой системе на машине, которой он управляет.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Почему <<Forth>>}
+    \begin{columns}[c,onlytextwidth]
+        \column{0.4\textwidth}
+        \centering
+        \begin{tikzpicture}[node distance=4mm]
+            \node[blk=c1, text width=34mm, font=\sffamily\small] (a) {FOURTH\\{}<<четвёртое поколение>>};
+            \node[blk=c6, text width=34mm, font=\sffamily\small, below=of a] (b) {FORTH\\5 знаков в имени файла};
+            \node[blk=c4, text width=34mm, font=\sffamily\small, below=of b] (c) {Forth\\не сокращение};
+            \draw[wire, -{Stealth}] (a) -- (b);
+            \draw[wire, -{Stealth}] (b) -- (c);
+        \end{tikzpicture}
+        \column{0.56\textwidth}
+        \small
+        \begin{itemize}
+            \item Имя задумано как программы для компьютеров <<четвёртого (следующего) поколения>>~--- fourth.
+            \item Операционная система ограничивала имя файла пятью знаками, и буква U выпала: FORTH.
+            \item Заглавными буквами имя писали до конца 1970-х; когда строчные стали обычными, перешли на Forth: это не сокращение.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Элизабет Резер и FORTH, Inc.}
+    \small
+    \begin{itemize}
+        \item Элизабет Резер (Elizabeth Rather), системный аналитик Аризонского университета, в 1971 году стала поддерживать систему NRAO по приглашению Эдварда Конклина~--- руководителя отделения обсерватории в Тусоне. Она~--- второй в истории программист на Форте.
+        \item В 1972 году Резер написала первое руководство по Форту.
+        \item В 1973 году, закончив обновлённую систему для обсерватории, Мур, Резер и Конклин основали компанию FORTH, Inc.: Форт стал продуктом для управления приборами и оборудованием.
+        \item Позже Резер возглавила технический комитет ANSI, выпустивший стандарт ANS Forth 1994 года.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Хронология}
+    \centering
+    \begin{tikzpicture}[x=14mm, y=1mm]
+        \draw[wire, -{Stealth}] (-0.3,0) -- (8.5,0);
+        \foreach \i/\y in {0/1958, 1/1968, 2/1971, 3/1973, 4/1978, 5/1983, 6/1985, 7/1994, 8/2012} {
+            \fill[c3] (\i,0) circle (0.8mm);
+            \node[font=\sffamily\scriptsize\bfseries, text=tc] at (\i,{mod(\i,2) == 0 ? -4 : 4}) {\y};
+        }
+        \foreach \i/\t in {0/{Мур в Смитсоновской обсерватории: предок Форта},
+                           2/{Китт-Пик: первый полный Форт},
+                           4/{Forth Interest Group, fig-Forth},
+                           6/{Novix: первый Форт-процессор Мура},
+                           8/{стандарт Forth 2012}} {
+            \node[event, text width=24mm, align=center, anchor=north] at (\i,-7) {\t};
+        }
+        \foreach \i/\t in {1/{Mohasco: имя FORTH на IBM 1130},
+                           3/{основана FORTH, Inc.},
+                           5/{стандарт FORTH-83},
+                           7/{стандарт ANS Forth}} {
+            \node[event, text width=24mm, align=center, anchor=south] at (\i,7) {\t};
+        }
+    \end{tikzpicture}
+
+    \vspace{4mm}
+    \raggedright\small
+    Стандарты: FORTH-77 и FORTH-79 (встречи в Утрехте и на острове Каталина), FORTH-83, ANS Forth 1994, Forth 2012. Движок ff в Moka реализует подмножество ANS Forth.
+\end{frame}
+
+\begin{frame}{Forth Interest Group и домашние компьютеры}
+    \small
+    \begin{itemize}
+        \item В 1978 году Билл Рагсдейл и его товарищи основали Forth Interest Group (FIG). Она опубликовала модель fig-Forth~--- общественное достояние, выросшее из Форта Рагсдейла для процессора 6502; её перенесли на множество процессоров.
+        \item Книги Лео Броди <<Starting Forth>> (1981) и <<Thinking Forth>> (1984) учили не только языку, но и способу думать о программе.
+        \item Домашний компьютер Jupiter Ace (1982) вместо Бейсика загружал Форт: та же идея, что у Moka, на сорок с лишним лет раньше.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Форт в деле}
+    \small
+    \begin{itemize}
+        \item Обсерватории: управление радиотелескопами NRAO, с которого Форт начался.
+        \item Космос: в ноябре 1990 года шаттл Columbia нёс четыре астрономических прибора, три из них были запрограммированы на Форте; ультрафиолетовый телескоп Хопкинса работал на Форт-процессоре SC-32.
+        \item Загрузка компьютеров: рабочие станции SPARC фирмы Sun запускались монитором OpenBoot на Форте (Митч Брэдли); по его образцу IEEE стандартизовал Open Firmware~--- о нём в следующем пункте.
+        \item Встраиваемые системы: Форт ценят там, где мало памяти и нужно говорить с оборудованием прямо с консоли.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Мур после Форта: процессоры}
+    \small
+    \begin{itemize}
+        \item В 1984 году Мур закончил проект процессора, который исполняет Форт напрямую; опытные образцы Novix вышли в начале 1985-го. Harris Semiconductor сделала из этого проекта линейку процессоров RTX.
+        \item Затем~--- Sh-Boom, а в 1990-х~--- F21 с сетевым интерфейсом. Для своих инструментов проектирования микросхем Мур придумал colorForth.
+        \item Мур стал председателем совета и техническим директором GreenArrays: её процессор GA144~--- 144 маленьких Форт-ядра на одном кристалле.
+        \item Нить всей работы Мура~--- простота: убрать всё, без чего задача решается.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Ссылки}
+    \begin{itemize}
+        \item История Форта, FORTH, Inc.: \link{https://www.forth.com/resources/forth-programming-language/}
+        \item E. Rather, D. Colburn, C. Moore. The Evolution of Forth. HOPL II, 1993.
+        \item L. Brodie. Starting Forth: \link{https://www.forth.com/starting-forth/}
+        \item Стандарт Forth 2012: \link{https://forth-standard.org}
+        \item GreenArrays: \link{https://www.greenarraychips.com}
+    \end{itemize}
+\end{frame}
