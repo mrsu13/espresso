@@ -1,0 +1,141 @@
+% Пункт плана <<Устройство программы>>: слои, задачи FreeRTOS и ядра,
+% память, видеорежимы и память Форта, PSRAM, скорость на плате. Факты~---
+% по разделам 5, 6.5 и 10 документа об устройстве (doc/md/40-design.md)
+% и константам кода; строки кода посчитаны вместе с комментариями.
+
+\subsection{Устройство программы}
+
+\begin{frame}{Слои}
+    \centering
+    \begin{tikzpicture}[x=1mm, y=1mm,
+            lay/.style={draw=bc, color=tc, align=center, font=\sffamily\scriptsize,
+                        inner sep=0.8mm, drop shadow}]
+        \node[lay, fill=c8, minimum width=110mm, minimum height=6mm] at (55,0) {ESP-IDF 6.1, FreeRTOS};
+        \node[lay, fill=c6, minimum width=110mm, minimum height=6mm] at (55,7) {драйверы \fn{moka::vga}, \fn{gfx}, \fn{ps2}, \fn{sound}, \fn{sd\_card}, \fn{button}~--- переработанный код FabGL};
+        \node[lay, fill=c1, minimum width=110mm, minimum height=6mm] at (55,14) {терминал \fn{moka::vt}: экран знакомест, поток вывода, ввод, редактор строки};
+        \node[lay, fill=c4, minimum width=54mm, minimum height=6mm] at (27,21) {полноэкранный редактор \fn{moka::editor}};
+        \node[lay, fill=c4, minimum width=54mm, minimum height=6mm] at (83,21) {оболочка \fn{moka::shell}: ff, слова, история};
+        \node[lay, fill=c2, minimum width=110mm, minimum height=6mm] at (55,28) {приложение \fn{moka::app}: запуск, кнопка K1};
+        \node[note, anchor=west] at (112,7) {30 тыс. строк};
+        \node[note, anchor=west] at (112,14) {9 тыс.};
+        \node[note, anchor=west] at (112,21) {7 тыс.};
+        \node[note, anchor=west] at (112,28) {2 тыс.};
+    \end{tikzpicture}
+
+    \vspace{3mm}
+    \raggedright\small
+    \begin{itemize}
+        \item Драйверы взяты из FabGL и переписаны по руководству по стилю: пространства имён, класс на файл, документация на русском. Строки посчитаны вместе с комментариями.
+        \item Терминал и оба редактора от ESP-IDF не зависят: их проверки, 5,5 тыс. строк, собираются на ПК с санитайзерами адресов и неопределённого поведения.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Задачи и ядра}
+    \centering
+    \footnotesize
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{@{}L{34mm}L{10mm}L{86mm}@{}}
+        \toprule
+        \textbf{Задача} & \textbf{Ядро} & \textbf{Что делает} \\
+        \midrule
+        оболочка & 0 & цикл оболочки, код Форта, полноэкранный редактор; стек 16~КБ \\
+        клавиатура & 0 & переводит нажатия PS/2 в байты VT220; Shift+PgUp и Shift+PgDn листают историю экрана; Ctrl+C прерывает Форт \\
+        UART0 & 0 & кладёт байты с ПК в ту же очередь ввода \\
+        главная, \fn{app\_main} & 0 & запуск, затем опрос кнопки K1 каждые 10~мс \\
+        прерывание VGA & 1 & готовит строки развёртки \\
+        драйверы PS/2 & любое & скан-коды в клавиши, состояние мыши \\
+        таймер курсора & --- & мигание раз в секунду; пропускается, если терминал занят \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{3mm}
+    \raggedright\small
+    \begin{itemize}
+        \item На ядре 1~--- только прерывание VGA, задачи Moka~--- на ядре 0.
+        \item Долгий цикл Форта отнял бы ядро 0 у задачи простоя, и сработал бы сторожевой таймер ESP-IDF. Поэтому обратный вызов ff раз в 100~мс отдаёт процессор на 1~мс~--- около 1~\% скорости.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Куда уходит память}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \footnotesize
+        \renewcommand{\arraystretch}{1.12}
+        \begin{tabular}{@{}L{56mm}r@{}}
+            \toprule
+            \textbf{Что} & \textbf{Объём} \\
+            \midrule
+            буфер кадра 640 $\times$ 480, 4 цвета & 75 КБ \\
+            слова и строки Форта (\word{mem\_limit}) & 32 КБ \\
+            запас кучи при смене видеорежима & 20 КБ \\
+            история экрана & 18 КБ \\
+            стек задачи оболочки & 16 КБ \\
+            дескрипторы DMA и строки развёртки & $\approx$ 15 КБ \\
+            две сетки знакомест 64 $\times$ 26 & 13 КБ \\
+            история строк & 9 КБ \\
+            очередь ввода и буферы UART0 & 4,5 КБ \\
+            очередь команд рисования & $\approx$ 3 КБ \\
+            \bottomrule
+        \end{tabular}
+        \column{0.4\textwidth}
+        \small
+        \begin{itemize}
+            \item ОЗУ у ESP32~--- 520 КБ, но часть его занимают код в IRAM, кэш флеш-памяти, ESP-IDF и FreeRTOS.
+            \item После запуска Moka в куче свободно около 58 КБ.
+            \item Полноэкранный редактор берёт ещё до 25 КБ и открывается, только если свободно 16 КБ.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Видеорежим и память Форта}
+    \centering
+    \footnotesize
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{@{}lrr@{}}
+        \toprule
+        \textbf{Видеорежим} & \textbf{Полный буфер кадра} & \textbf{Изображение} \\
+        \midrule
+        640 $\times$ 480, 4 цвета, при запуске & 75 КБ & целиком \\
+        640 $\times$ 480, 16 цветов & 150 КБ & 288 строк из 480 \\
+        800 $\times$ 600, 4 цвета & 117 КБ & 400 из 600 \\
+        1024 $\times$ 768, 2 цвета & 96 КБ & 472 из 768 \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{1mm}
+    \scriptsize Замер на плате, пока Форт держит 9 КБ.
+
+    \vspace{3mm}
+    \raggedright\small
+    \begin{itemize}
+        \item Буфер кадра берёт из кучи всё, что осталось сверх запаса: памяти, которую Форт ещё не занял, и 20~КБ на остальное. Поэтому 32~КБ Форта есть в любом видеорежиме.
+        \item Видеорежиму с большим буфером кадра достаётся изображение ниже, и \word{video-mode} об этом предупреждает: <<Памяти хватило не на всё изображение: строк 16 из 26>>.
+        \item Буфер кадра собирается из любых свободных кусков кучи, так что годится и куча, разбитая на куски.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{PSRAM: 8 МБ, которые не используются}
+    \small
+    \begin{itemize}
+        \item На плате есть PSRAM на 8 МБ; в адресное пространство ESP32 попадают 4 МБ. ESP-IDF находит её при запуске, и заставка показывает её объём.
+        \item В кучу она не входит. У ESP32 ревизий младше третьей есть ошибка кэша PSRAM; её обход меняет код всей программы и стоит ещё 8~КБ IRAM, а сколько скорости~--- покажет замер.
+        \item Буфер кадра туда не перенести. В режиме 64 цветов его читает DMA, а DMA у ESP32 до PSRAM не достаёт; в режимах с палитрой его читает обработчик прерывания, который работает и при выключенном кэше.
+        \item Даже драйвер, который только находит PSRAM, стоит 9,5~КБ IRAM.
+        \item Кандидаты в PSRAM~--- холодные данные: история экрана (18~КБ), история строк (9~КБ), буферы редактора (до 22~КБ); может быть, и память Форта.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Скорость на плате}
+\begin{forth}
+: empty ( -- )  1000000 0 do loop ;
+: fib ( n -- f )  dup 2 < if exit then  dup 1- fib  swap 2 - fib + ;
+counter empty timer          \ 436 мс: 436 нс на шаг цикла
+counter 25 fib drop timer    \ 841 мс: 242 785 вызовов по 3,5 мкс
+\end{forth}
+    \small
+    \begin{itemize}
+        \item \word{counter} и \word{timer} засекают время, как в polyFORTH и SwiftForth.
+        \item Вывод строки на экран стоил 9~мс: на каждую строку экран перерисовывал две строки целиком. Теперь рисуются только изменённые знакоместа, и строка стоит 1,1~мс~--- в 8,5 раза быстрее; UART0 и теперь не предел.
+        \item Moka и ff собраны с оптимизацией ESP-IDF для отладки (\texttt{-Og}): сборка пока отладочная.
+    \end{itemize}
+\end{frame}
