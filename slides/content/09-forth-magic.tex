@@ -68,8 +68,8 @@
 42 const answer
 answer .            \ 42
 \ счётчик: каждый вызов прибавляет единицу
-: counter  create 0 ,  does> 1 over +! @ ;
-counter hits
+: tally  create 0 ,  does> 1 over +! @ ;
+tally hits
 hits . cr hits .    \ 1, затем 2
 \end{forth}
     \small

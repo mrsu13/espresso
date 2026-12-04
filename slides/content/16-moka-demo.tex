@@ -1,0 +1,108 @@
+% Пункт плана <<Демонстрация и планы>>: план показа на плате, пример для
+% показа (проверен в ffsh с заглушками слов Moka), эмулятор ZX Spectrum по
+% разделу 15 документа об устройстве и README ESPectrum, что мешает
+% Moka сейчас, планы.
+
+\subsection{Демонстрация и планы}
+
+\begin{frame}{План показа}
+    \small
+    \begin{enumerate}
+        \item Заставка: сведения о плате, объём PSRAM, версия ff. Подсказка: \word{words} и \word{man dup}; \word{\symbol{34}ru\symbol{34} lang!} переключает ff на русский.
+        \item Основы: \word{2 3 + 4 * .}, определение \word{sq}, ошибка со знаком \texttt{\textasciicircum}.
+        \item Магия Форта: \word{unless} из \word{postpone}, \word{tally} из \word{create} и \word{does>}, \word{see}.
+        \item Экран и звук: \word{video-mode}, полосы цветов, \word{palette!}, \word{glyphs}, мелодия на \word{tone}.
+        \item Редактор: \word{edit sq}, правка, Ctrl+S~--- и \word{cube} пересобрано с новым \word{sq}.
+        \item Прерывание: \word{spin}, затем Ctrl+C или кнопка K1.
+        \item \word{save}, сброс кнопкой K2~--- слова снова на месте.
+        \item \word{board-test}: полосы, клавиатура, мышь, звук; F12 меняет видеорежимы.
+        \item Тот же сеанс в терминале ПК через USB.
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile]{Экран и звук}
+\begin{forth}
+0 video-mode                  \ 640 x 480, 16 цветов
+: bars ( -- )  page  16 0 do  i bg  "    " type  loop  0 bg cr ;
+bars                          \ 16 полос цветов ANSI
+255 128 0 1 palette!          \ красный стал оранжевым
+: melody ( -- )
+    262 200 tone  294 200 tone  330 200 tone
+    349 200 tone  392 400 tone ;
+melody                        \ до, ре, ми, фа, соль
+\end{forth}
+    \small
+    \begin{itemize}
+        \item \word{bg} задаёт цвет фона номером цвета ANSI: строка пробелов становится полосой.
+        \item \word{palette!} меняет цвет палитры, и полоса перекрашивается сразу: буфер кадра хранит номера цветов.
+        \item \word{tone} ждёт, пока нота отзвучит; Ctrl+C обрывает мелодию.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Эмулятор ZX Spectrum: замысел}
+    \small
+    \begin{itemize}
+        \item Слово Форта приостанавливает терминал, и Moka становится ZX Spectrum; выход возвращает терминал, как после проверки платы.
+        \item Основа~--- эмулятор ESPectrum. Он сделан для TTGO VGA32, эмулирует модели 48K, 128K, +2A и Pentagon 128K с точностью до такта и без PSRAM.
+        \item Лицензия у него GPL-3, как у Moka; ядро Z80~--- z80cpp Хосе Луиса Санчеса.
+        \item Клавиатуру PS/2 он ведёт кодом FabGL~--- тем же, из которого сделан драйвер Moka.
+        \item Ленты TAP и TZX, снимки SNA, Z80 и SP, диски TR-DOS для Pentagon: TRD с записью, SCL только для чтения. Файлы лежат на SD-карте, а какой загрузить, говорит слово Форта.
+        \item Работа не начата: это план.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Эмулятор: что берётся и что заменяется}
+    \centering
+    \footnotesize
+    \renewcommand{\arraystretch}{1.08}
+    \begin{tabular}{@{}L{44mm}L{86mm}@{}}
+        \toprule
+        \textbf{ESPectrum} & \textbf{В Moka} \\
+        \midrule
+        ядро: Z80, память, AY-3-8912, ленты, снимки, диски & переделывается в \fn{moka::zx} по руководству по стилю, как FabGL~--- в драйверы Moka \\
+        вывод изображения: ESP32Lib & \fn{moka::vga::vga\_direct\_controller}: строки развёртки рисует функция из прерывания VGA, буфера кадра нет \\
+        клавиатура: FabGL & нажатия \fn{moka::ps2} переводятся в матрицу клавиатуры Spectrum: 8 полурядов по 5 клавиш \\
+        звук: ШИМ & своя волна генератора звука Moka: бипер и AY смешиваются с частотой 16\,384 Гц \\
+        меню и настройки & слова Форта и файлы на SD-карте \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{2mm}
+    \raggedright\small
+    \begin{itemize}
+        \item Память: свободно 46--58~КБ и ещё 75~КБ буфера кадра терминала~--- эмулятору 100--110~КБ. Модели 48K хватит, модели 128K не хватает 20--30~КБ.
+        \item Открытые вопросы: VGA на 50 или 60~Гц, примут ли мониторы 720 $\times$ 576, условия распространения ПЗУ.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Что мешает}
+    \small
+    \begin{itemize}
+        \item Памяти мало: после запуска свободно около 58 КБ. Видеорежимы с большим буфером кадра получают изображение ниже экрана.
+        \item PSRAM на 8 МБ не используется: ошибка кэша у ранних ревизий ESP32, а буфер кадра в неё не перенести.
+        \item Монитор, уснувший без сигнала, плата не будит; причины, предположительно,~--- неподключённый вывод 9 VGA и синхроимпульсы 3,3~В.
+        \item Защиты памяти нет: неверный адрес может уронить плату. Это решение, а не недосмотр: так ведёт себя настоящий ретрокомпьютер.
+        \item Сборка пока отладочная (\texttt{-Og}); с оптимизацией Форт станет быстрее.
+        \item Сети нет: Wi-Fi платы Moka не использует.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Планы}
+    \small
+    \begin{itemize}
+        \item Эмулятор ZX Spectrum: сначала модель 48K со снимками SNA и Z80 и лентами TAP, затем 128K и Pentagon с AY-3-8912, затем TZX и диски TR-DOS.
+        \item Новые слова для звука.
+        \item PSRAM: замерить цену обхода ошибки кэша и перенести туда холодные данные~--- историю экрана, историю строк, буферы редактора.
+        \item Сборка с оптимизацией и замер скорости.
+        \item Открытые вопросы: имена слов, которых нет в стандарте Forth 2012; порог долгого нажатия K1; мышь не только в редакторе.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Ссылки}
+    \begin{itemize}
+        \item ESPectrum: \link{https://github.com/EremusOne/ZX-ESPectrum-IDF}
+        \item z80cpp~--- ядро Z80: \link{https://github.com/jsanchezv/z80cpp}
+        \item Fortissimo (ff): \link{https://github.com/stoneagesoft/ff}
+        \item FabGL: \link{https://github.com/fdivitto/FabGL}
+    \end{itemize}
+\end{frame}
