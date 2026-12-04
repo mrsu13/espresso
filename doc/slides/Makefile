@@ -12,6 +12,12 @@ DECK  := moka-slides
 BUILD := build
 FONT  := ../../misc/fonts/Uni2-Terminus18x10.psf.gz
 
+# Сценарии на Python запускает системный интерпретатор: Pillow ставят
+# deps-ubuntu и deps-arch пакетом системы, а python3 из PATH может оказаться
+# интерпретатором виртуального окружения без Pillow — например, ESP-IDF
+# после export.sh. Другой интерпретатор: make PYTHON=...
+PYTHON ?= /usr/bin/python3
+
 PHOTOS  := $(patsubst content/images/%.webp,$(BUILD)/images/%.jpg,$(wildcard content/images/*.webp))
 SCREENS := $(patsubst content/images/%.txt,$(BUILD)/images/%.png,$(wildcard content/images/*.txt))
 
@@ -96,7 +102,7 @@ $(BUILD)/images/%.jpg: content/images/%.webp
 
 $(BUILD)/images/%.png: content/images/%.txt tools/psf2png.py $(FONT)
 	@mkdir -p $(dir $@)
-	python3 tools/psf2png.py $(FONT) $< $@
+	$(PYTHON) tools/psf2png.py $(FONT) $< $@
 
 # Дата на титульном слайде: последняя правка каталога slides в git, а без
 # неё — сегодняшняя. Файл переписывается, только когда дата изменилась.

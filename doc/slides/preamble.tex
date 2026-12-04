@@ -66,7 +66,12 @@
 
 % Подсветка кода: minted и стиль, как в курсе ESP32. Промежуточные файлы
 % minted кладутся туда же, куда latexmk пишет остальное (см. Makefile).
-\usepackage[outputdir=build]{minted}
+% minted 3 (TeX Live 2024 и новее) находит этот каталог сам и параметр
+% outputdir не принимает, а minted 2 без него свои файлы не найдёт.
+% minted 3 узнаётся по minted2.sty: эту копию второй версии везёт только он.
+\IfFileExists{minted2.sty}
+    {\usepackage{minted}}
+    {\usepackage[outputdir=build]{minted}}
 \usemintedstyle{tango}
 \definecolor{colorSourceCodeBgLight}{HTML}{FEFCD8}
 \setminted{
