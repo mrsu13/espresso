@@ -1,0 +1,273 @@
+% Пункт плана <<Форт для взаимодействия LLM с внешним миром>>: как модель
+% вызывает инструменты MCP и во что это обходится, работы, где модель пишет
+% программу вместо вызовов (CodeAct, Cloudflare Code Mode, Anthropic), и
+% предложение: программа на Форте в одном инструменте MCP. Речь о Форте
+% вообще; ff~--- пример. Цифры~--- из источников на последнем кадре;
+% размеры и время ff измерены на ПК с Linux x86-64, на плате~--- по
+% карте компоновки Moka.
+
+\subsection{Форт как язык действий для LLM}
+
+\begin{frame}{Как LLM действует во внешнем мире}
+    \centering
+    \begin{tikzpicture}[node distance=6mm and 19mm]
+        \node[blk=c4, text width=24mm, font=\sffamily\small] (llm) {Модель\\(LLM)};
+        \node[blk=c1, text width=24mm, font=\sffamily\small, right=of llm] (agent) {Агент:\\программа вокруг модели};
+        \node[blk=c6, text width=24mm, font=\sffamily\small, right=of agent] (mcp) {Серверы MCP:\\почта, файлы,\\базы данных};
+        \draw[wire, -{Stealth}] ([yshift=2mm]llm.east) -- node[note, above]{вызов} ([yshift=2mm]agent.west);
+        \draw[wire, -{Stealth}] ([yshift=-2mm]agent.west) -- node[note, below]{результат} ([yshift=-2mm]llm.east);
+        \draw[wire, -{Stealth}] ([yshift=2mm]agent.east) -- node[note, above]{tools/call} ([yshift=2mm]mcp.west);
+        \draw[wire, -{Stealth}] ([yshift=-2mm]mcp.west) -- node[note, below]{результат} ([yshift=-2mm]agent.east);
+    \end{tikzpicture}
+
+    \vspace{4mm}
+    \raggedright\small
+    \begin{itemize}
+        \item Модель только пишет текст. Чтобы что-то сделать, она пишет вызов инструмента: имя и аргументы в JSON. Агент выполняет вызов и возвращает модели результат.
+        \item MCP (Model Context Protocol, Anthropic, ноябрь 2024)~--- открытый стандарт таких инструментов. Сервер отдаёт их список (\word{tools/list}) и выполняет вызовы (\word{tools/call}); сообщения~--- JSON-RPC 2.0.
+        \item Инструмент описан именем, текстом для модели (\word{description}) и схемой аргументов JSON Schema (\word{inputSchema}).
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Инструмент MCP и его вызов}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \small\textbf{Описание инструмента}
+\begin{minted}[fontsize=\scriptsize]{json}
+{
+  "name": "get_weather",
+  "description": "Погода в городе",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "location": { "type": "string" }
+    },
+    "required": ["location"]
+  }
+}
+\end{minted}
+        \column{0.48\textwidth}
+        \small\textbf{Вызов}
+\begin{minted}[fontsize=\scriptsize]{json}
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "get_weather",
+    "arguments": { "location": "Саранск" }
+  }
+}
+\end{minted}
+    \end{columns}
+
+    \vspace{3mm}
+    \small
+    \begin{itemize}
+        \item Пример из спецификации MCP. Описания всех подключённых инструментов агент кладёт в контекст модели ещё до первого вопроса.
+        \item Модель выбирает инструмент по тексту \word{description} и заполняет аргументы по схеме.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Цена вызова}
+    \begin{columns}[c,onlytextwidth]
+        \column{0.42\textwidth}
+        \centering
+        \begin{tikzpicture}[y=-5mm]
+            \node[blk=c4, minimum width=18mm] (m) at (0,0) {Модель};
+            \node[blk=c1, minimum width=18mm] (h) at (36mm,0) {Агент и MCP};
+            \draw[bc, dashed] (m.south) -- (0,9.6);
+            \draw[bc, dashed] (h.south) -- (36mm,9.6);
+            \foreach \k/\y in {1/1.6, 2/4.1, 3/6.6} {
+                \draw[wire, -{Stealth}] (0,\y) -- node[note, above]{вызов \k} (36mm,\y);
+                \draw[wire, -{Stealth}] (36mm,\y+1) -- node[note, above]{результат \k{} целиком} (0,\y+1);
+            }
+            \node[note] at (18mm,9) {\dots};
+        \end{tikzpicture}
+        \column{0.54\textwidth}
+        \small
+        \begin{itemize}
+            \item Каждый вызов~--- отдельный проход модели, от сотен миллисекунд до секунд. 20 вызовов~--- 20 проходов.
+            \item Каждый промежуточный результат проходит через контекст модели. Расшифровка двухчасовой встречи, перенесённая из Google Drive в Salesforce,~--- около 50 тыс. лишних токенов.
+            \item Описания инструментов тоже занимают контекст: 58 инструментов пяти серверов MCP~--- около 55 тыс. токенов до начала разговора.
+            \item Цифры~--- из статей Anthropic, ноябрь 2025.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Код вместо вызовов: что уже сделано}
+    \centering
+    \footnotesize
+    \setlength{\tabcolsep}{4pt}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{@{}L{38mm}L{8mm}L{18mm}L{64mm}@{}}
+        \toprule
+        \textbf{Работа} & \textbf{Год} & \textbf{Язык} & \textbf{Результат} \\
+        \midrule
+        CodeAct, X.~Wang и др., ICML & 2024 & Python & на 17 моделях до 20~\% больше решённых задач, чем с действиями в JSON или тексте \\
+        Code Mode, Cloudflare & 2025 & TypeScript & <<LLM лучше пишут код, вызывающий MCP, чем вызывают MCP напрямую>> \\
+        Code execution with MCP, Anthropic & 2025 & TypeScript & 2 тыс. токенов вместо 150 тыс.: на 98,7~\% меньше \\
+        Programmatic tool calling, Anthropic & 2025 & Python & в среднем 27,3 тыс. токенов вместо 43,6 тыс.: на 37~\% меньше \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{4mm}
+    \raggedright\small
+    \begin{itemize}
+        \item Общая идея: модель пишет программу, которая сама вызывает инструменты, крутит циклы и отбирает данные; в контекст модели возвращается только итог.
+        \item Объяснение Cloudflare: модели видели миллионы строк настоящего кода, а вызовы инструментов~--- только в искусственных примерах, на которых их доучивали.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Почему Форт}
+    \small
+    \begin{itemize}
+        \item Python и TypeScript требуют тяжёлой среды и песочницы: контейнера или изолята V8.
+        \item Интерпретатор Форта~--- небольшая библиотека на C без зависимостей. Её можно встроить в сервис на C, C++, Go, Rust или Java.
+        \item Грамматика Форта помещается в описание одного инструмента MCP, как на слайде <<Весь синтаксис>>. API сервиса~--- список слов со стековыми комментариями.
+        \item Грамматику можно задать и формально: llama.cpp ограничивает выбор токенов грамматикой GBNF, и синтаксически неверную программу модель написать не может.
+    \end{itemize}
+
+    \vspace{3mm}
+    \centering
+    \footnotesize
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{@{}lccc@{}}
+        \toprule
+        & \textbf{ff, оболочка ffsh} & \textbf{CPython 3.12} & \textbf{Node.js 18 с V8} \\
+        \midrule
+        Объём кода & 0,4 МБ & 9 МБ и 43 МБ библиотеки & 48 МБ \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{1mm}
+    \scriptsize Linux, x86-64. На ESP32 ff занимает около 135 КБ флеш-памяти.
+\end{frame}
+
+\begin{frame}[fragile]{Один инструмент MCP на весь API}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.38\textwidth}
+        \small\textbf{Инструмент}
+\begin{minted}[fontsize=\scriptsize]{json}
+{
+  "name": "forth",
+  "description": "текст справа",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "program": {
+        "type": "string"
+      }
+    },
+    "required": ["program"]
+  }
+}
+\end{minted}
+        \column{0.59\textwidth}
+        \small\textbf{Описание: язык и API сервиса}
+\begin{minted}[fontsize=\scriptsize]{text}
+Программа на Форте; результат — её вывод.
+Слова разделяются пробелами. Число идёт
+на стек, слово берёт аргументы со стека
+и кладёт туда результаты.
+: имя ... ;                определение слова
+флаг if ... else ... then  условие
+конец начало do ... loop   цикл, i — счётчик
+Слова сервиса:
+sensors ( -- n )   число датчиков
+temp ( i -- t )    температура датчика i, °C
+alert ( i -- )     тревога по датчику i
+. ( n -- )         напечатать число
+\end{minted}
+    \end{columns}
+
+    \vspace{3mm}
+    \small
+    API сервиса~--- слова Форта, которые даёт хозяин. Новая функция сервиса~--- новое слово, а не новый инструмент.
+\end{frame}
+
+\begin{frame}[fragile]{Одна программа вместо семи вызовов}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \small\textbf{Программа модели}
+\begin{forth}
+: check ( -- )
+    sensors 0 do
+        i temp 30 > if i alert then
+    loop ;
+check
+\end{forth}
+        \footnotesize
+        Один вызов. Цикл и условие выполняет интерпретатор, в контекст модели попадает только вывод.
+        \column{0.46\textwidth}
+        \small\textbf{То же вызовами MCP}
+\begin{minted}[fontsize=\scriptsize]{text}
+sensors()  -> 4
+temp(0)    -> 21
+temp(1)    -> 35
+alert(1)
+temp(2)    -> 28
+temp(3)    -> 41
+alert(3)
+\end{minted}
+        \footnotesize
+        Семь вызовов~--- семь проходов модели. Для тысячи датчиков~--- больше двух тысяч, а программа на Форте та же.
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Песочница~--- это словарь}
+    \small
+    \begin{itemize}
+        \item Anthropic: код агента нужно выполнять в безопасной среде с песочницей, пределами ресурсов и наблюдением. Для Форта эту роль может играть сам интерпретатор.
+        \item Наружу программа выходит только через слова хозяина. Нет слов для файлов, сети и запуска команд~--- нет и доступа к ним.
+        \item Адреса нужно проверять: \word{@} и \word{!} должны работать только с памятью интерпретатора. В классическом Форте \word{0 @} роняет весь процесс.
+        \item Пределы: память, глубина стеков, число шагов или время работы. Сторожевой таймер прерывает бесконечный цикл.
+        \item Каждой программе~--- новый экземпляр интерпретатора, и программы не мешают друг другу. ff создаёт и удаляет экземпляр за 0,6~мкс; создать его, определить слова хозяина и выполнить программу с датчиками~--- 2,4~мкс. Изолят V8, по словам Cloudflare, запускается за несколько миллисекунд.
+        \item В ff всё это уже есть: проверка адресов при сборке с \word{FF\_SAFE\_MEM}, пределы \word{mem\_limit}, \word{deny} и сторожевой таймер~--- подробнее в следующем пункте.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Риски}
+    \small
+    \begin{itemize}
+        \item Форта в обучающих данных мало. Довод Cloudflare <<модели видели много кода>> для Форта слабее, чем для TypeScript.
+        \item Ошибки на стеке: перепутанный порядок аргументов, лишний или забытый \word{drop}. Помогают:
+        \begin{itemize}
+            \item слова с одним-двумя аргументами и стековые комментарии в описании;
+            \item именованные аргументы: в ff~--- области \word{\{ ( a b -- c ) \dots{} \}}, которые проверяют стек;
+            \item понятное сообщение об ошибке: модель прочитает его и исправит программу.
+        \end{itemize}
+        \item Это предложение, а не измеренный результат. Нужен опыт: одни и те же задачи через вызовы MCP, через Python и через Форт; сравнить число токенов, проходов модели и долю решённых задач.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Сравнение}
+    \centering
+    \footnotesize
+    \setlength{\tabcolsep}{4pt}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{@{}L{30mm}L{30mm}L{34mm}L{32mm}@{}}
+        \toprule
+        & \textbf{Вызовы MCP} & \textbf{Python, TypeScript} & \textbf{Форт} \\
+        \midrule
+        Действие модели & вызов в JSON & программа & программа \\
+        Проходы модели & по одному на вызов & один на программу & один на программу \\
+        Среда выполнения & не нужна & CPython или V8, десятки мегабайтов & библиотека на C, сотни килобайтов \\
+        Песочница & не нужна & контейнер или изолят & словарь и пределы интерпретатора \\
+        Знакомство модели & доучена на примерах & огромное & малое \\
+        Описание языка & не нужно & модель его знает & в описании инструмента \\
+        \bottomrule
+    \end{tabular}
+\end{frame}
+
+\begin{frame}{Ссылки}
+    \footnotesize
+    \begin{itemize}
+        \item MCP, инструменты: \link{https://modelcontextprotocol.io/specification/2025-11-25/server/tools}
+        \item X.~Wang и др. Executable Code Actions Elicit Better LLM Agents (CodeAct). ICML 2024: \link{https://arxiv.org/abs/2402.01030}
+        \item K.~Varda, S.~Pai. Code Mode: the better way to use MCP. Cloudflare, 2025: \link{https://blog.cloudflare.com/code-mode/}
+        \item A.~Jones, C.~Kelly. Code execution with MCP. Anthropic, 2025: \link{https://www.anthropic.com/engineering/code-execution-with-mcp}
+        \item Introducing advanced tool use. Anthropic, 2025: \link{https://www.anthropic.com/engineering/advanced-tool-use}
+        \item Грамматики GBNF в llama.cpp: \link{https://github.com/ggml-org/llama.cpp/blob/master/grammars/README.md}
+    \end{itemize}
+\end{frame}

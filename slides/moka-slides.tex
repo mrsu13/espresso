@@ -9,8 +9,12 @@
 \begin{document}
 \maketitle
 
+% План в две колонки: в одну пункты всех частей не помещаются.
 \begin{frame}{План}
-    \tableofcontents
+    \small
+    \begin{multicols}{2}
+        \tableofcontents
+    \end{multicols}
 \end{frame}
 
 
@@ -29,5 +33,6 @@
 \input{content/07-forth-like.tex}
 \input{content/08-forth-syntax.tex}
 \input{content/09-forth-magic.tex}
+\input{content/10-forth-llm.tex}
 
 \end{document}
