@@ -10,8 +10,10 @@
 
 #include "moka_app.h"
 
+#include "moka_base_property.h"
 #include "moka_esp32.h"
 #include "moka_log.h"
+#include "moka_shell_properties.h"
 
 // ff.h есть и у FatFs из ESP-IDF, поэтому главный заголовок ff — по пути
 // от src/3rdparty.
@@ -102,10 +104,11 @@ constexpr std::int64_t LONG_PRESS_US = 1000000;
  * @brief Создаёт приложение.
  *
  * Конструктор кнопки настраивает её вывод. Затем монтируется SD-карта —
- * без неё оболочка держит историю строк только в памяти, — запускается
- * терминал — VGA, PS/2, UART0, — на него выводятся сведения о плате (см.
- * hello(); объём свободной памяти в них учитывает память терминала), и
- * запускается оболочка Форта.
+ * без неё оболочка держит историю строк только в памяти, — из NVS
+ * читаются свойства (moka::base_property::load_all()), запускается
+ * терминал — VGA в видеорежиме свойства @c video.mode, PS/2, UART0, — на
+ * него выводятся сведения о плате (см. hello(); объём свободной памяти в
+ * них учитывает память терминала), и запускается оболочка Форта.
  */
 moka::app::app()
     : _button{moka::p::BUTTON_GPIO, "K1"}
@@ -120,8 +123,21 @@ moka::app::app()
     if (!_sd_card.mount())
         MOKA_LOGW("No SD card.");
 
-    _terminal.begin();
+    // Свойства читаются до терминала: с видеорежимом свойства video.mode он
+    // и запускается. Без хранилища у свойств значения по умолчанию.
+    if (moka::base_property::load_all() != ESP_OK)
+        MOKA_LOGW("Properties not loaded; defaults are used.");
+
+    // Буфер кадра оставляет в куче память Форта и запас, как при смене
+    // видеорежима словом video-mode: иначе видеорежим с большим буфером
+    // кадра отнял бы память у Форта ещё до его запуска.
+    const int mode = moka::shell::properties::video_mode.value();
+    _terminal.set_heap_reserve(_shell.heap_reserve());
+    _terminal.begin(mode);
     hello();
+    if (_terminal.rows() < _terminal.full_rows())
+        MOKA_LOGW("Not enough memory for the whole image of video mode %d: %d rows of %d.",
+                  mode, _terminal.rows(), _terminal.full_rows());
 
     // Журнал теперь идёт через терминал, и на экран попадают только
     // предупреждения и ошибки (раздел 6.4 документа об устройстве).

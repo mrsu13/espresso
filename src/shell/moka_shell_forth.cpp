@@ -18,6 +18,8 @@
 #include "moka_editor_position.h"
 #include "moka_editor_theme.h"
 #include "moka_log.h"
+#include "moka_shell_properties.h"
+#include "moka_shell_property_words.h"
 #include "moka_shell_terminal_words.h"
 #include "moka_vt_controls.h"
 #include "moka_vt_display.h"
@@ -423,6 +425,14 @@ moka::shell::forth::forth(moka::vt::terminal &terminal, const moka::sd_card &sd_
     _editor.set_word_source(this);
     _line_highlighter.set_dictionary(this);
     _editor.set_highlight_source(&_line_highlighter);
+
+    // Новое значение свойства video.mode (pr!, pr-reset) сразу включает
+    // видеорежим; значение при запуске терминалу передаёт moka::app.
+    moka::shell::properties::video_mode.set_change_handler(
+        [this](const int &mode)
+        {
+            set_video_mode(mode);
+        });
 }
 
 /**
@@ -858,6 +868,31 @@ void moka::shell::forth::save()
     write(text.data());
 }
 
+/**
+ * @brief Предупреждает: сообщение ярко-жёлтым, как предупреждения ff (trace_callback()).
+ * @param message Сообщение.
+ */
+void moka::shell::forth::report_warning(std::string_view message)
+{
+    report(moka::shell::p::WARNING_COLOUR,
+           FF_TR(_ff.get(), FF_TR_EN("Warning: "), FF_TR_RU("Предупреждение: ")), message);
+}
+
+/**
+ * @brief Сколько байтов кучи оставляет свободными буфер кадра при смене видеорежима.
+ *
+ * Память Форта, которую он ещё не занял, — чтобы её хватало в любом
+ * видеорежиме, — и запас @c moka::shell::p::SYSTEM_RESERVE для остального.
+ *
+ * @return Запас, байты.
+ */
+std::size_t moka::shell::forth::heap_reserve() const
+{
+    const std::size_t forth_room = _ff ? ff_unused(_ff.get()) : moka::shell::p::MEMORY_LIMIT;
+    return moka::shell::p::SYSTEM_RESERVE + forth_room;
+}
+
+
 // Закрытые
 
 /**
@@ -1066,6 +1101,8 @@ bool moka::shell::forth::create_engine()
         return false;
     if (moka::shell::terminal_words::register_words(_ff.get()) != FF_OK)
         MOKA_LOGW("Shell words not registered: %s.", ff_strerror(_ff.get()));
+    if (moka::shell::property_words::register_words(_ff.get()) != FF_OK)
+        MOKA_LOGW("Property words not registered: %s.", ff_strerror(_ff.get()));
     MOKA_LOGD("Forth engine created; free memory %zu kB.",
               heap_caps_get_free_size(MALLOC_CAP_8BIT) / 1024);
     return true;
@@ -1461,16 +1498,6 @@ void moka::shell::forth::report_failure(std::string_view message)
 }
 
 /**
- * @brief Предупреждает: сообщение ярко-жёлтым, как предупреждения ff (trace_callback()).
- * @param message Сообщение.
- */
-void moka::shell::forth::report_warning(std::string_view message)
-{
-    report(moka::shell::p::WARNING_COLOUR,
-           FF_TR(_ff.get(), FF_TR_EN("Warning: "), FF_TR_RU("Предупреждение: ")), message);
-}
-
-/**
  * @brief Выводит сообщение оболочки своим цветом с начала строки экрана.
  *
  * Цвет — только на сообщение: после него возвращается вид текста,
@@ -1626,20 +1653,6 @@ int moka::shell::forth::print(const char *format, va_list args)
     va_end(copy);
     write(std::string_view{text.get(), size});
     return length;
-}
-
-/**
- * @brief Сколько байтов кучи оставляет свободными буфер кадра при смене видеорежима.
- *
- * Память Форта, которую он ещё не занял, — чтобы её хватало в любом
- * видеорежиме, — и запас @c moka::shell::p::SYSTEM_RESERVE для остального.
- *
- * @return Запас, байты.
- */
-std::size_t moka::shell::forth::heap_reserve() const
-{
-    const std::size_t forth_room = _ff ? ff_unused(_ff.get()) : moka::shell::p::MEMORY_LIMIT;
-    return moka::shell::p::SYSTEM_RESERVE + forth_room;
 }
 
 /**

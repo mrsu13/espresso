@@ -73,6 +73,8 @@ public:
     void memstat();
     void save();
     void request_edit(std::string_view name);
+    void report_warning(std::string_view message);
+    std::size_t heap_reserve() const;
 
 private:
 
@@ -97,13 +99,11 @@ private:
     bool save_text(moka::editor::editor &editor, std::string &name, bool allow_losses);
     void report_error(std::string_view line, ff_error_t error, const char *file);
     void report_failure(std::string_view message);
-    void report_warning(std::string_view message);
     void report(std::string_view colour, std::string_view label, std::string_view message);
     void mark_error(std::string_view line, std::size_t position);
     bool is_top_level() const;
     void update_prompt();
     int print(const char *format, va_list args);
-    std::size_t heap_reserve() const;
     void start_line();
 
     /** @brief Терминал, с которым работает оболочка. */

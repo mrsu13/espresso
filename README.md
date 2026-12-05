@@ -37,6 +37,10 @@ The whole program is one ESP-IDF component, `src` (see `src/CMakeLists.txt`):
     (`moka::config`).
   * `src/s11n`: conversion of setting values to JSON and back (`moka::s11n`): integers, `float`
     and `std::string`, on yyjson; host tests in `test/s11n`.
+  * `src/property`: properties — settings kept across restarts, each declared once with help in
+    English and Russian (`moka::property`). Each is a Forth word that leaves its handle:
+    `3 video.mode pr!` sets one, `pr@` and `pr-reset` read and reset it, `.pr` lists them all,
+    and `man video.mode` explains one.
   * `src/3rdparty`: the yyjson and utf8.h libraries, and the ff submodule, which is built by its
     own `CMakeLists.txt` as a subproject.
 

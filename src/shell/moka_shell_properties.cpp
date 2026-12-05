@@ -1,0 +1,65 @@
+/**
+ * @file moka_shell_properties.h
+ * @brief Объявление свойств оболочки moka::shell::properties.
+ */
+
+/**
+ * @file moka_shell_properties.cpp
+ * @brief Свойства оболочки — её настройки, которые помнятся после перезапуска.
+ */
+
+#include "moka_shell_properties.h"
+
+#include "moka_vt_config.h"
+#include "moka_vt_display.h"
+
+// Тексты свойств — с переводами ff, как справка слов ff.
+#include <ff_tr.h>
+
+
+namespace moka::shell::p
+{
+
+/**
+ * @brief Проверяет номер видеорежима для свойства @c video.mode.
+ * @param mode Номер.
+ * @return @c true, если такой видеорежим есть в таблице moka::vt::display.
+ */
+bool is_video_mode(const int &mode)
+{
+    return mode >= 0 && mode < moka::vt::display::mode_count();
+}
+
+}
+
+
+/**
+ * @class moka::shell::properties
+ * @brief Свойства оболочки (раздел 7.8 документа об устройстве).
+ *
+ * Каждое свойство — статический объект moka::property: его значение
+ * помнится после перезапуска. Оболочка делает каждое свойство словом,
+ * которое кладёт его описатель; слова @c pr@, @c pr! и @c pr-reset читают,
+ * задают и сбрасывают свойство по описателю, а @c .pr выводит все
+ * свойства. Как свойство действует, задаёт тот, кто им пользуется:
+ * значение @c video.mode при запуске передаёт терминалу moka::app, а новое
+ * значение сразу включает обработчик изменения, который задаёт
+ * moka::shell::forth.
+ */
+
+moka::property<int> moka::shell::properties::video_mode{
+    {.name = "video.mode",
+     .manual =
+         "( -- p )  "
+         FF_TR_EN("Video mode\n"
+                  "The terminal's video mode: the board starts in it, and *n video.mode pr!* "
+                  "switches to mode *n* at once and keeps it. 0–3 are 640×480 with 16, 8, 4 and "
+                  "2 colours, 4 and 5 are 800×600 with 4 and 2, 6 and 7 are 1024×768 with 2. "
+                  "The word *video-mode* switches the mode only until a restart.")
+             FF_TR_RU("Видеорежим\n"
+                      "Видеорежим терминала: с ним плата запускается, а *n video.mode pr!* "
+                      "сразу включает видеорежим *n* и запоминает его. 0–3 — 640×480 с 16, 8, "
+                      "4 и 2 цветами, 4 и 5 — 800×600 с 4 и 2, 6 и 7 — 1024×768 с 2. Слово "
+                      "*video-mode* включает видеорежим только до перезапуска."),
+     .requires_restart = false},
+    moka::vt::DEFAULT_MODE, &moka::shell::p::is_video_mode};

@@ -1,0 +1,422 @@
+/**
+ * @file moka_shell_property_words.h
+ * @brief Объявление слов свойств moka::shell::property_words.
+ */
+
+/**
+ * @file moka_shell_property_words.cpp
+ * @brief Слова Форта для свойств: слово каждого свойства, список, чтение, запись и сброс.
+ */
+
+#include "moka_shell_property_words.h"
+
+#include "moka_shell_forth.h"
+#include "moka_vt_utf8.h"
+
+// Таблицы ff рисует libfort; её заголовок — по пути от src/3rdparty, как
+// главный заголовок ff.
+#include <ff/src/3rdparty/fort/fort.h>
+
+#include <array>
+#include <cinttypes>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <string_view>
+#include <variant>
+
+
+namespace moka::shell::p
+{
+
+/** @brief Код исключения: неверный числовой аргумент, как в стандарте Forth. */
+constexpr std::int64_t INVALID_ARGUMENT = -24;
+
+/** @brief Код исключения: не хватило памяти, как у @c allocate в стандарте Forth и у ff. */
+constexpr std::int64_t ALLOCATE_ERROR = -59;
+
+/**
+ * @brief Ширина текста ячейки таблицы libfort, знакоместа.
+ *
+ * Каждый знак шрифта терминала занимает одно знакоместо, поэтому ширина —
+ * число знаков UTF-8 (moka::vt::utf8::length()). Функцию libfort держит
+ * одну на всех, и ff, когда рисует свою таблицу, ставит свою: та считает
+ * так же, но её не вызвать отсюда.
+ *
+ * @param begin Начало текста.
+ * @param end Конец текста, не включая.
+ * @param width Ширина.
+ * @return 0 — ширина посчитана.
+ */
+int table_text_width(const void *begin, const void *end, std::size_t *width)
+{
+    const char *const first = static_cast<const char *>(begin);
+    const std::size_t size = static_cast<std::size_t>(static_cast<const char *>(end) - first);
+    *width = static_cast<std::size_t>(moka::vt::utf8::length(std::string_view{first, size}));
+    return 0;
+}
+
+}
+
+
+/**
+ * @class moka::shell::property_words
+ * @brief Слова Форта для свойств (раздел 7.8 документа об устройстве).
+ *
+ * Свойство — настройка программы, которая помнится после перезапуска
+ * (moka::base_property). Каждое свойство — слово с его именем
+ * (@c video.mode), постоянная ff_register_constant(), которая кладёт
+ * описатель свойства — его адрес; @c man выводит справку свойства.
+ * @c pr@, @c pr! и @c pr-reset берут описатель со стека, поэтому работают
+ * и в определениях: <tt>3 video.mode pr!</tt> — как <tt>3 x !</tt>.
+ * @c .pr выводит все свойства таблицей, как ff выводит свои: номер, имя,
+ * тип, значение — если оно не значение по умолчанию, — значение по
+ * умолчанию и название.
+ *
+ * Значение — того вида, что у свойства: целое — на стеке данных,
+ * вещественное число — на стеке вещественных чисел, строка — адресом, как
+ * у строкового литерала. Число, которое не описатель свойства, и
+ * недопустимое значение — ошибка −24, неверный числовой аргумент, как в
+ * стандарте. Значение, которое не удалось сохранить в NVS, всё равно
+ * действует — до перезапуска, — и оболочка предупреждает об этом.
+ */
+
+
+const ff_native_word_t moka::shell::property_words::WORDS[] = {
+    FF_NATIVE(".pr", &moka::shell::property_words::dot_pr,
+              FF_TR_EN("( -- )  List the properties\n"
+                       "Shows a table of the properties — settings kept across restarts — by "
+                       "name: the type of each, its value where it isn't the default, the "
+                       "default and what it is. A property is a word that leaves its handle "
+                       "for *pr@*, *pr!* and *pr-reset*; *man* shows what values it takes."),
+              FF_TR_RU("( -- )  Список свойств\n"
+                       "Выводит таблицу свойств — настроек, которые помнятся после "
+                       "перезапуска, — по имени: тип каждого, значение, если оно не значение "
+                       "по умолчанию, значение по умолчанию и что это. Свойство — слово, "
+                       "которое кладёт свой описатель для *pr@*, *pr!* и *pr-reset*; *man* "
+                       "говорит, какие у него значения.")),
+    FF_NATIVE("pr@", &moka::shell::property_words::pr_fetch,
+              FF_TR_EN("( p -- x )  Fetch a property\n"
+                       "Leaves the value of property *p*: a number, a real or a string, as the "
+                       "property's type is — *video.mode pr@*."),
+              FF_TR_RU("( p -- x )  Значение свойства\n"
+                       "Кладёт значение свойства *p*: число, вещественное число или строку — по "
+                       "типу свойства: *video.mode pr@*.")),
+    FF_NATIVE("pr!", &moka::shell::property_words::pr_store,
+              FF_TR_EN("( x p -- )  Set a property\n"
+                       "Makes *x* the value of property *p* and saves it, so that it is kept "
+                       "across restarts — *3 video.mode pr!*. It takes effect at once, unless "
+                       "*.pr* says the property needs a restart."),
+              FF_TR_RU("( x p -- )  Задать свойство\n"
+                       "Делает *x* значением свойства *p* и сохраняет его, так что оно помнится "
+                       "после перезапуска: *3 video.mode pr!*. Оно действует сразу, если *.pr* "
+                       "не говорит, что свойству нужен перезапуск.")),
+    FF_NATIVE("pr-reset", &moka::shell::property_words::pr_reset,
+              FF_TR_EN("( p -- )  Reset a property\n"
+                       "Gives property *p* its default value back and forgets the saved one — "
+                       "*video.mode pr-reset*."),
+              FF_TR_RU("( p -- )  Сбросить свойство\n"
+                       "Возвращает свойству *p* значение по умолчанию и забывает сохранённое: "
+                       "*video.mode pr-reset*.")),
+    FF_NATIVE_END,
+};
+
+
+// Открытые
+
+/**
+ * @brief Добавляет в словарь движка слова свойств и слово каждого свойства.
+ *
+ * Слово свойства — постоянная, которая кладёт описатель свойства, его адрес;
+ * её справка — справка свойства. Контекст движка
+ * (ff_platform_t::context) должен быть оболочкой moka::shell::forth.
+ *
+ * @param ff Движок.
+ * @return @c FF_OK или ошибка ff_register() и ff_register_constant().
+ */
+ff_error_t moka::shell::property_words::register_words(ff_t *ff)
+{
+    ff_error_t err = ff_register(ff, WORDS);
+    for (const moka::base_property *property = moka::base_property::first();
+         property && err == FF_OK; property = property->next())
+    {
+        const std::intptr_t handle = reinterpret_cast<std::intptr_t>(property);
+        err = ff_register_constant(ff, property->name(), handle, property->manual());
+    }
+    return err;
+}
+
+
+// Закрытые
+
+/**
+ * @brief Слово @c pr@ ( p -- x ): кладёт значение свойства.
+ * @param ff Движок.
+ */
+void moka::shell::property_words::pr_fetch(ff_t *ff)
+{
+    const moka::base_property *const property = pop_property(ff);
+    if (!property)
+        return;
+
+    const moka::property_variant value = property->variant();
+    if (const std::int64_t *const number = std::get_if<std::int64_t>(&value))
+        ff_push_int(ff, *number);
+    else if (const double *const real = std::get_if<double>(&value))
+        ff_push_real(ff, *real);
+    else if (const std::string *const text = std::get_if<std::string>(&value))
+        ff_push_str(ff, text->data(), text->size());
+}
+
+/**
+ * @brief Слово @c pr! ( x p -- ): задаёт значение свойства и сохраняет его.
+ *
+ * Под описателем со стека берётся значение того вида, что у свойства:
+ * целое, вещественное число или строка.
+ *
+ * @param ff Движок.
+ */
+void moka::shell::property_words::pr_store(ff_t *ff)
+{
+    moka::base_property *const property = pop_property(ff);
+    if (!property)
+        return;
+
+    moka::property_variant value = property->default_variant();
+    if (std::holds_alternative<std::int64_t>(value))
+    {
+        std::int64_t number = 0;
+        if (!ff_pop_int(ff, &number))
+            return;
+        value = number;
+    }
+    else if (std::holds_alternative<double>(value))
+    {
+        double real = 0.0;
+        if (!ff_pop_real(ff, &real))
+            return;
+        value = real;
+    }
+    else
+    {
+        const char *text = nullptr;
+        if (!ff_pop_str(ff, &text))
+            return;
+        value = std::string{text};
+    }
+
+    const esp_err_t err = property->set_variant(value);
+    if (err == ESP_ERR_INVALID_ARG)
+    {
+        ff_throwf(ff, moka::shell::p::INVALID_ARGUMENT,
+                  FF_TR(ff, FF_TR_EN("Property '%s' can't be %s."),
+                        FF_TR_RU("Свойство «%s» не может быть %s.")),
+                  property->name(), format(value).c_str());
+        return;
+    }
+    report_change(ff, *property, err);
+}
+
+/**
+ * @brief Слово @c .pr ( -- ): выводит таблицу свойств.
+ *
+ * Таблица — как у ff (@c .s, @c man): libfort со скруглённой рамкой и
+ * заголовком полужирным. Столбцы: номер, имя, тип, значение — только если
+ * оно не значение по умолчанию, — значение по умолчанию и название на
+ * языке оболочки; свойство, которому нужен перезапуск, говорит об этом в
+ * названии. Свойства идут по имени: в таком порядке их держит список.
+ * Таблица собирается и рисуется в куче; если её не хватило, это ошибка
+ * −59, как у ff.
+ *
+ * @param ff Движок.
+ */
+void moka::shell::property_words::dot_pr(ff_t *ff)
+{
+    ft_set_u8strwid_func(&moka::shell::p::table_text_width);
+    ft_table_t *const table = ft_create_table();
+    if (!table)
+    {
+        ff_throwf(ff, moka::shell::p::ALLOCATE_ERROR,
+                  FF_TR(ff, FF_TR_EN("Not enough memory for the table."),
+                        FF_TR_RU("Не хватило памяти на таблицу.")));
+        return;
+    }
+    ft_set_border_style(table, FT_SOLID_ROUND_STYLE);
+    ft_set_cell_prop(table, 0, FT_ANY_COLUMN, FT_CPROP_ROW_TYPE, FT_ROW_HEADER);
+    ft_set_cell_prop(table, 0, FT_ANY_COLUMN, FT_CPROP_CELL_TEXT_STYLE, FT_TSTYLE_BOLD);
+    ft_set_cell_prop(table, FT_ANY_ROW, 0, FT_CPROP_TEXT_ALIGN, FT_ALIGNED_RIGHT);
+
+    bool is_written =
+        ft_u8write_ln(table, "#", FF_TR(ff, FF_TR_EN("Name"), FF_TR_RU("Имя")),
+                      FF_TR(ff, FF_TR_EN("Type"), FF_TR_RU("Тип")),
+                      FF_TR(ff, FF_TR_EN("Value"), FF_TR_RU("Значение")),
+                      FF_TR(ff, FF_TR_EN("Default"), FF_TR_RU("По умолчанию")),
+                      FF_TR(ff, FF_TR_EN("Title"), FF_TR_RU("Название")))
+        == FT_SUCCESS;
+    int number = 0;
+    for (const moka::base_property *property = moka::base_property::first();
+         property && is_written; property = property->next())
+    {
+        const moka::property_variant value = property->variant();
+        const moka::property_variant default_value = property->default_variant();
+        const std::string number_text = std::to_string(++number);
+        const std::string type{property->type()};
+        const std::string value_text = value == default_value ? std::string{} : format(value);
+        const std::string default_text = format(default_value);
+        std::string title_text = title(ff, *property);
+        if (property->requires_restart())
+            title_text += FF_TR(ff, FF_TR_EN(" (needs a restart)"),
+                                FF_TR_RU(" (нужен перезапуск)"));
+        is_written = ft_u8write_ln(table, number_text.c_str(), property->name(), type.c_str(),
+                                   value_text.c_str(), default_text.c_str(), title_text.c_str())
+                     == FT_SUCCESS;
+    }
+
+    // Таблицу libfort рисует в своём буфере; nullptr — его не дали.
+    const char *const text =
+        is_written ? static_cast<const char *>(ft_to_u8string(table)) : nullptr;
+    if (text)
+        shell(ff).write(text);
+    else
+        ff_throwf(ff, moka::shell::p::ALLOCATE_ERROR,
+                  FF_TR(ff, FF_TR_EN("Not enough memory for the table."),
+                        FF_TR_RU("Не хватило памяти на таблицу.")));
+    ft_destroy_table(table);
+}
+
+/**
+ * @brief Слово @c pr-reset ( p -- ): возвращает свойству значение по умолчанию.
+ * @param ff Движок.
+ */
+void moka::shell::property_words::pr_reset(ff_t *ff)
+{
+    moka::base_property *const property = pop_property(ff);
+    if (!property)
+        return;
+
+    report_change(ff, *property, property->reset());
+}
+
+/**
+ * @brief Берёт со стека описатель свойства и находит свойство.
+ *
+ * Описатель — адрес свойства, его кладёт слово свойства. Число, которое
+ * не адрес ни одного свойства, — ошибка −24, а не обращение по чужому
+ * адресу.
+ *
+ * @param ff Движок.
+ * @return Свойство; @c nullptr, если описателя на стеке нет или это не
+ *         описатель, — тогда ошибка уже брошена.
+ */
+moka::base_property *moka::shell::property_words::pop_property(ff_t *ff)
+{
+    std::int64_t handle = 0;
+    if (!ff_pop_int(ff, &handle))
+        return nullptr;
+
+    for (moka::base_property *property = moka::base_property::first(); property;
+         property = property->next())
+    {
+        if (reinterpret_cast<std::intptr_t>(property) == handle)
+            return property;
+    }
+
+    ff_throwf(ff, moka::shell::p::INVALID_ARGUMENT,
+              FF_TR(ff, FF_TR_EN("%" PRId64 " is not a property; .pr lists them."),
+                    FF_TR_RU("%" PRId64 " — не свойство; список свойств выводит .pr.")),
+              handle);
+    return nullptr;
+}
+
+/**
+ * @brief Сообщает о новом значении свойства, если о нём есть что сказать.
+ *
+ * Значение, которое не удалось сохранить, действует только до перезапуска:
+ * об этом оболочка предупреждает. О свойстве, которому нужен перезапуск,
+ * она напоминает.
+ *
+ * @param ff Движок.
+ * @param property Свойство, которое получило новое значение.
+ * @param err Итог сохранения в NVS.
+ */
+void moka::shell::property_words::report_change(ff_t *ff, const moka::base_property &property,
+                                                esp_err_t err)
+{
+    std::array<char, 160> message{};
+    if (err != ESP_OK)
+    {
+        std::snprintf(message.data(), message.size(),
+                      FF_TR(ff, FF_TR_EN("Property '%s' is not saved (%s): it lasts until a "
+                                         "restart."),
+                            FF_TR_RU("Свойство «%s» не сохранено (%s): оно действует до "
+                                     "перезапуска.")),
+                      property.name(), esp_err_to_name(err));
+        shell(ff).report_warning(message.data());
+    }
+    else if (property.requires_restart())
+    {
+        std::snprintf(message.data(), message.size(),
+                      FF_TR(ff, FF_TR_EN("Property '%s' takes effect after a restart.\n"),
+                            FF_TR_RU("Свойство «%s» подействует после перезапуска.\n")),
+                      property.name());
+        shell(ff).write(message.data());
+    }
+}
+
+/**
+ * @brief Возвращает название свойства на языке оболочки.
+ *
+ * Название — первая строка справки после стековой нотации, как у слов ff:
+ * <tt>( -- p )  Видеорежим</tt>.
+ *
+ * @param ff Движок.
+ * @param property Свойство.
+ * @return Название, а если справка другого вида — вся её первая строка.
+ */
+std::string moka::shell::property_words::title(ff_t *ff, const moka::base_property &property)
+{
+    const char *const lang = ff_lang(ff);
+    const std::size_t size = ff_tr_copy(lang, property.manual(), nullptr, 0);
+    std::string text;
+    text.resize(size);
+    ff_tr_copy(lang, property.manual(), text.data(), size + 1);
+
+    std::string_view line{text};
+    line = line.substr(0, line.find('\n'));
+    const std::size_t stack_end = line.find(")  ");
+    if (stack_end != std::string_view::npos)
+        line.remove_prefix(stack_end + 3);
+    return std::string{line};
+}
+
+/**
+ * @brief Записывает значение свойства так, как его набирают в Форте.
+ * @param value Значение.
+ * @return Целое — как @c ., вещественное число — с шестью значащими
+ *         цифрами, строка — в кавычках.
+ */
+std::string moka::shell::property_words::format(const moka::property_variant &value)
+{
+    if (const std::int64_t *const number = std::get_if<std::int64_t>(&value))
+        return std::to_string(*number);
+
+    if (const double *const real = std::get_if<double>(&value))
+    {
+        std::array<char, 32> text{};
+        std::snprintf(text.data(), text.size(), "%g", *real);
+        return text.data();
+    }
+
+    const std::string *const text = std::get_if<std::string>(&value);
+    return '"' + *text + '"';
+}
+
+/**
+ * @brief Возвращает оболочку — контекст движка.
+ * @param ff Движок.
+ * @return Оболочка.
+ */
+moka::shell::forth &moka::shell::property_words::shell(ff_t *ff)
+{
+    return *static_cast<moka::shell::forth *>(ff_context(ff));
+}

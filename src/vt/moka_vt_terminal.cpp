@@ -190,14 +190,19 @@ moka::vt::terminal::~terminal()
 /**
  * @brief Запускает терминал.
  *
- * Включает видеорежим @c moka::vt::DEFAULT_MODE, контроллер PS/2 (клавиатура
+ * Включает видеорежим @p mode с запасом памяти терминала
+ * (set_heap_reserve()), контроллер PS/2 (клавиатура
  * на порту 0, раскладка драйвера — US, русскую по SCROLL LOCK даёт
  * moka::vt::key_sequence()), переключение раскладки по Ctrl+Shift, драйвер
  * UART0, задачи ввода, мигание курсора и вывод журнала ESP-IDF через
  * терминал. Без чего терминал работать не может, проверяется
  * @c ESP_ERROR_CHECK.
+ *
+ * @param mode Номер видеорежима в таблице moka::vt::display; если буфер
+ *        кадра не вместит и строки знаков, включается
+ *        @c moka::vt::DEFAULT_MODE.
  */
-void moka::vt::terminal::begin()
+void moka::vt::terminal::begin(int mode)
 {
     _lock = xSemaphoreCreateMutex();
     _input = xQueueCreate(moka::vt::INPUT_QUEUE_LENGTH, 1);
@@ -209,7 +214,7 @@ void moka::vt::terminal::begin()
     // буфер кадра терминала освобождён, и буферы звука легли бы посреди
     // его памяти, разбив её на куски.
     _sound.init();
-    set_mode(moka::vt::DEFAULT_MODE);
+    set_mode(mode);
 
     moka::ps2::ps2_controller::begin(moka::ps2::ps2_preset::keyboard_port_0_mouse_port_1);
     moka::ps2::keyboard *const keyboard = moka::ps2::ps2_controller::keyboard();
@@ -806,8 +811,8 @@ int moka::vt::terminal::log_vprintf(const char *format, va_list args)
 /**
  * @brief Включает вывод в видеорежиме с запасом памяти терминала; мьютекс уже захвачен.
  *
- * Если буфер кадра не вместил и строки знаков, включается видеорежим
- * @c moka::vt::DEFAULT_MODE, с которым терминал запускается: прежде
+ * Если буфер кадра не вместил и строки знаков, включается видеорежим по
+ * умолчанию @c moka::vt::DEFAULT_MODE: прежде
  * освобождается экран, чтобы его память досталась буферу кадра, а
  * start_screen() потом создаст экран заново.
  *

@@ -281,12 +281,15 @@ const ff_native_word_t moka::shell::terminal_words::WORDS[] = {
                        "Switches to video mode *n*: 0–3 are 640×480 with 16, 8, 4 and 2 "
                        "colours, 4 and 5 are 800×600 with 4 and 2, 6 and 7 are 1024×768 with 2. "
                        "The screen is cleared. A mode whose image doesn't fit in memory gets a "
-                       "lower image, with fewer rows, and *video-mode* warns how many."),
+                       "lower image, with fewer rows, and *video-mode* warns how many. The mode "
+                       "lasts until a restart; *n video.mode pr!* also keeps it."),
               FF_TR_RU("( n -- )  Сменить видеорежим\n"
                        "Включает видеорежим *n*: 0–3 — 640×480 с 16, 8, 4 и 2 цветами, 4 и 5 — "
                        "800×600 с 4 и 2, 6 и 7 — 1024×768 с 2. Экран очищается. Видеорежиму, "
                        "чьё изображение не помещается в память, достаётся изображение ниже — "
-                       "строк на экране меньше, — и *video-mode* предупреждает, сколько их.")),
+                       "строк на экране меньше, — и *video-mode* предупреждает, сколько их. "
+                       "Видеорежим действует до перезапуска; *n video.mode pr!* ещё и "
+                       "запоминает его.")),
     FF_NATIVE("palette!", &moka::shell::terminal_words::palette_store,
               FF_TR_EN("( r g b n -- )  Set a palette colour\n"
                        "Makes colour *n* of the video mode's palette red *r*, green *g* and blue "

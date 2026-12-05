@@ -42,7 +42,7 @@ public:
     terminal();
     ~terminal() override;
 
-    void begin();
+    void begin(int mode);
     void write(std::string_view text) override;
     int read(int time_out_ms);
     std::optional<moka::vt::input_event> read_event(int time_out_ms);

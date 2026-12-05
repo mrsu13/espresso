@@ -35,6 +35,7 @@ public:
     inline bool is_open() const;
 
     [[nodiscard]] esp_err_t reset();
+    [[nodiscard]] esp_err_t remove(std::string_view name);
     [[nodiscard]] esp_err_t for_each(const moka::config::visitor_fn &visitor) const;
 
     template<moka::serializable T>

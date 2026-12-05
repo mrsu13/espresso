@@ -226,6 +226,36 @@ esp_err_t moka::config::reset()
 }
 
 /**
+ * @brief Стирает одну настройку.
+ *
+ * Настройки, которой нет, стирать не нужно: это не ошибка. Изменение сразу
+ * сохраняется в памяти.
+ *
+ * @param name Имя настройки, не длиннее 15 знаков.
+ * @return @c ESP_OK или код ошибки ESP-IDF.
+ */
+esp_err_t moka::config::remove(std::string_view name)
+{
+    if (!_nvs)
+        return ESP_ERR_NVS_INVALID_HANDLE;
+
+    const std::expected<moka::p::nvs_name, esp_err_t> key = moka::p::to_nvs_name(name);
+    if (!key)
+        return key.error();
+
+    esp_err_t err = nvs_erase_key(*_nvs, key->data());
+    if (err == ESP_ERR_NVS_NOT_FOUND)
+        return ESP_OK;
+    if (err == ESP_OK)
+        err = nvs_commit(*_nvs);
+    if (err != ESP_OK)
+        MOKA_LOGE("Failed to remove configuration value '%s': %s.", key->data(),
+                  esp_err_to_name(err));
+
+    return err;
+}
+
+/**
  * @brief Перебирает настройки хранилища.
  *
  * Настройки идут в том порядке, в каком их хранит NVS.
