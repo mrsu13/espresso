@@ -26,6 +26,7 @@ idf_component_register(INCLUDE_DIRS ${moka_inc_dir_list}
                                      esp_psram
                                      esp_timer
                                      fatfs
+                                     nvs_flash
                                      sdmmc
                                      spi_flash
                                      ulp)
@@ -93,8 +94,25 @@ file(GLOB moka_size_optimized_sources
      "${CMAKE_CURRENT_LIST_DIR}/tools/moka_tools.cpp")
 set_source_files_properties(${moka_size_optimized_sources} PROPERTIES COMPILE_OPTIONS -Os)
 
-# yyjson (проверено на версиях 0.9.0 и 0.13.0) вызывает у GCC 15 при -Og
-# ложные предупреждения -Wmaybe-uninitialized, а ESP-IDF собирает
-# с -Werror, то есть считает их ошибками.
+# yyjson собирается без двух частей, которые не нужны настройкам
+# moka::config (раздел 10 документа об устройстве):
+# - YYJSON_DISABLE_FAST_FP_CONV — без своего перевода вещественных чисел:
+#   с ним чтение одного значения занимало 3,2 КБ стека — почти весь стек
+#   главной задачи (3,5 КБ), в которой программа запускается, — а без
+#   него 0,7 КБ, и код меньше почти на 90 КБ. Числа переводят strtod() и
+#   snprintf() библиотеки C, и float пишется девятью значащими цифрами:
+#   0.1 — как 0.100000001;
+# - YYJSON_DISABLE_NON_STANDARD — без расширений JSON5 (комментарии, NaN,
+#   одинарные кавычки): настройки пишет сама программа. Ещё 20 КБ.
+# Макросы нужны и yyjson.c, и всем, кто включает yyjson.h, поэтому они
+# заданы всему компоненту.
+target_compile_definitions(${COMPONENT_LIB} PRIVATE YYJSON_DISABLE_FAST_FP_CONV=1
+                                                    YYJSON_DISABLE_NON_STANDARD=1)
+
+# yyjson собирается с оптимизацией по размеру (-Os) и при отладочной сборке
+# проекта (-Og): так он ещё на 10 КБ меньше. При -Og GCC 15 даёт на нём
+# ложные предупреждения -Wmaybe-uninitialized (проверено на версиях 0.9.0
+# и 0.13.0), а ESP-IDF собирает с -Werror, то есть считает их ошибками;
+# при -Os их нет, но выключены они и на случай сборки без -Os.
 set_source_files_properties("${CMAKE_CURRENT_LIST_DIR}/3rdparty/yyjson/yyjson.c"
-                            PROPERTIES COMPILE_OPTIONS -Wno-maybe-uninitialized)
+                            PROPERTIES COMPILE_OPTIONS "-Os;-Wno-maybe-uninitialized")

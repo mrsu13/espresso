@@ -1,11 +1,14 @@
 # Проверки на ПК. Части терминала moka::vt, полноэкранный редактор
-# moka::editor и подсветка строки оболочки moka::shell::line_highlighter,
-# которые не зависят от ESP-IDF, собираются обычным компилятором вместе с
-# наборами проверок из этого каталога; запуск — test/run.sh.
+# moka::editor, подсветка строки оболочки moka::shell::line_highlighter и
+# сериализация moka::s11n, которые не зависят от ESP-IDF, собираются
+# обычным компилятором вместе с наборами проверок из этого каталога;
+# запуск — test/run.sh.
 cmake_minimum_required(VERSION 3.20)
-project(moka_tests LANGUAGES CXX)
+project(moka_tests LANGUAGES C CXX)
 
-set(CMAKE_CXX_STANDARD 20)
+# C++23: moka::s11n отвечает через std::expected. Прошивка собирается как
+# C++26 (-std=gnu++26 у ESP-IDF 6.1).
+set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS ON)
 
@@ -17,6 +20,9 @@ add_executable(moka_tests
                editor/moka_editor_editor_test.cpp
                editor/moka_editor_highlighter_test.cpp
                editor/moka_editor_text_test.cpp
+               s11n/moka_s11n_float_test.cpp
+               s11n/moka_s11n_integer_test.cpp
+               s11n/moka_s11n_string_test.cpp
                shell/moka_shell_line_highlighter_test.cpp
                vt/moka_vt_input_parser_test.cpp
                vt/moka_vt_keys_test.cpp
@@ -31,6 +37,8 @@ add_executable(moka_tests
                "${moka_src_dir}/editor/moka_editor_text.cpp"
                "${moka_src_dir}/editor/moka_editor_undo_history.cpp"
                "${moka_src_dir}/editor/moka_editor_view.cpp"
+               "${moka_src_dir}/s11n/moka_s11n_float.cpp"
+               "${moka_src_dir}/s11n/moka_s11n_string.cpp"
                "${moka_src_dir}/shell/moka_shell_line_highlighter.cpp"
                "${moka_src_dir}/vt/moka_vt_command.cpp"
                "${moka_src_dir}/vt/moka_vt_input_parser.cpp"
@@ -47,10 +55,12 @@ add_executable(moka_tests
 target_include_directories(moka_tests PRIVATE
                            "${CMAKE_CURRENT_LIST_DIR}"
                            "${CMAKE_CURRENT_LIST_DIR}/editor"
+                           "${CMAKE_CURRENT_LIST_DIR}/s11n"
                            "${CMAKE_CURRENT_LIST_DIR}/shell"
                            "${CMAKE_CURRENT_LIST_DIR}/vt"
                            "${moka_src_dir}/3rdparty"
                            "${moka_src_dir}/editor"
+                           "${moka_src_dir}/s11n"
                            "${moka_src_dir}/shell"
                            "${moka_src_dir}/vt"
                            "${moka_src_dir}/ps2"
@@ -63,6 +73,16 @@ target_include_directories(moka_tests PRIVATE
 set(FF_BUILD_SHARED OFF CACHE BOOL "ff: только статическая библиотека." FORCE)
 add_subdirectory("${moka_src_dir}/3rdparty/ff" ff)
 target_link_libraries(moka_tests PRIVATE ff::ff)
+
+# Сериализации moka::s11n нужна yyjson — с теми же параметрами, что в
+# прошивке (src/CMakeLists.txt): без своего перевода вещественных чисел и
+# без расширений JSON5. Параметры видны и проверкам: от них зависит, как
+# пишутся числа. Чужой код собирается отдельной библиотекой, без -Werror.
+add_library(moka_yyjson STATIC "${moka_src_dir}/3rdparty/yyjson/yyjson.c")
+target_include_directories(moka_yyjson PUBLIC "${moka_src_dir}/3rdparty/yyjson")
+target_compile_definitions(moka_yyjson PUBLIC YYJSON_DISABLE_FAST_FP_CONV=1
+                                              YYJSON_DISABLE_NON_STANDARD=1)
+target_link_libraries(moka_tests PRIVATE moka_yyjson)
 
 # Предупреждения — ошибки, как в сборке ESP-IDF; выход за границы памяти и
 # неопределённое поведение ловят санитайзеры.

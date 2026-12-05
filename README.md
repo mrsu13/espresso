@@ -33,6 +33,10 @@ The whole program is one ESP-IDF component, `src` (see `src/CMakeLists.txt`):
     editor (`moka::vt`); the parts that don't depend on ESP-IDF have host tests in `test`
     (`test/run.sh`).
   * `src/shell`: the Forth shell and its words (`moka::shell`).
+  * `src/config`: settings kept across restarts in the ESP32's non-volatile storage, NVS
+    (`moka::config`).
+  * `src/s11n`: conversion of setting values to JSON and back (`moka::s11n`): integers, `float`
+    and `std::string`, on yyjson; host tests in `test/s11n`.
   * `src/3rdparty`: the yyjson and utf8.h libraries, and the ff submodule, which is built by its
     own `CMakeLists.txt` as a subproject.
 
