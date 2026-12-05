@@ -27,6 +27,7 @@ public:
     static moka::base_property *first();
     static moka::base_property *find(std::string_view name);
     [[nodiscard]] static esp_err_t load_all();
+    [[nodiscard]] static esp_err_t reset_all();
 
     inline moka::base_property *next() const;
     inline const char *name() const;

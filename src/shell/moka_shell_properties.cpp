@@ -55,11 +55,14 @@ moka::property<int> moka::shell::properties::video_mode{
                   "The terminal's video mode: the board starts in it, and *n video.mode pr!* "
                   "switches to mode *n* at once and keeps it. 0–3 are 640×480 with 16, 8, 4 and "
                   "2 colours, 4 and 5 are 800×600 with 4 and 2, 6 and 7 are 1024×768 with 2. "
-                  "The word *video-mode* switches the mode only until a restart.")
+                  "The screen is cleared. A mode whose image doesn't fit in memory gets a "
+                  "lower image, with fewer rows, and the shell warns how many.")
              FF_TR_RU("Видеорежим\n"
                       "Видеорежим терминала: с ним плата запускается, а *n video.mode pr!* "
                       "сразу включает видеорежим *n* и запоминает его. 0–3 — 640×480 с 16, 8, "
-                      "4 и 2 цветами, 4 и 5 — 800×600 с 4 и 2, 6 и 7 — 1024×768 с 2. Слово "
-                      "*video-mode* включает видеорежим только до перезапуска."),
+                      "4 и 2 цветами, 4 и 5 — 800×600 с 4 и 2, 6 и 7 — 1024×768 с 2. Экран "
+                      "очищается. Видеорежиму, чьё изображение не помещается в память, "
+                      "достаётся изображение ниже — строк на экране меньше, — и оболочка "
+                      "предупреждает, сколько их."),
      .requires_restart = false},
     moka::vt::DEFAULT_MODE, &moka::shell::p::is_video_mode};

@@ -114,10 +114,12 @@ const ff_native_word_t moka::shell::property_words::WORDS[] = {
     FF_NATIVE("pr-reset", &moka::shell::property_words::pr_reset,
               FF_TR_EN("( p -- )  Reset a property\n"
                        "Gives property *p* its default value back and forgets the saved one — "
-                       "*video.mode pr-reset*."),
+                       "*video.mode pr-reset*. To reset every property, hold K1 while the board "
+                       "starts: press K2 with K1 held."),
               FF_TR_RU("( p -- )  Сбросить свойство\n"
                        "Возвращает свойству *p* значение по умолчанию и забывает сохранённое: "
-                       "*video.mode pr-reset*.")),
+                       "*video.mode pr-reset*. Чтобы сбросить все свойства, держите K1, пока "
+                       "плата запускается: нажмите K2, не отпуская K1.")),
     FF_NATIVE_END,
 };
 

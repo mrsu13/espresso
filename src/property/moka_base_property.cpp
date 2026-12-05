@@ -107,10 +107,10 @@ constexpr const char *PROPERTY_NAMESPACE = "properties";
 /**
  * @fn esp_err_t moka::base_property::load(moka::config &config)
  * @brief Читает значение свойства из хранилища.
- * @param config Открытое хранилище свойств.
+ * @param config Хранилище свойств.
  * @return @c ESP_OK; @c ESP_ERR_NVS_NOT_FOUND, если значения там нет;
  *         @c ESP_ERR_INVALID_ARG, если сохранённое значение недопустимо;
- *         иначе ошибка чтения. Кроме как при @c ESP_OK, у свойства остаётся
+ *         иначе ошибка чтения. Кроме как при @c ESP_OK, свойство получает
  *         значение по умолчанию.
  */
 
@@ -192,6 +192,37 @@ esp_err_t moka::base_property::load_all()
     MOKA_LOGD("Properties loaded.");
 
     return ESP_OK;
+}
+
+/**
+ * @brief Открывает хранилище свойств, стирает в нём все значения и даёт
+ *        всем свойствам значения по умолчанию.
+ *
+ * Вызывается при запуске вместо load_all(), когда K1 держат, пока плата
+ * запускается (раздел 12 документа об устройстве): так можно выйти из
+ * настроек, с которыми не видно экрана. Стираются только значения
+ * свойств — пространство имён NVS @c properties. Обработчики изменения не
+ * вызываются: программа сама берёт значения, когда запускается.
+ *
+ * @return @c ESP_OK или ошибка хранилища; значения по умолчанию свойства
+ *         получают и при ошибке, но тогда сохранённые значения могли
+ *         остаться и появятся после перезапуска.
+ */
+esp_err_t moka::base_property::reset_all()
+{
+    moka::config &config = storage();
+    esp_err_t err = config.open(moka::p::PROPERTY_NAMESPACE);
+    if (err == ESP_OK)
+        err = config.reset();
+
+    // Значений в хранилище больше нет, и чтение даёт каждому свойству
+    // значение по умолчанию, даже если оно уже читало своё.
+    for (moka::base_property *property = _first; property; property = property->_next)
+        static_cast<void>(property->load(config));
+
+    MOKA_LOGD("Properties reset to defaults.");
+
+    return err;
 }
 
 

@@ -675,7 +675,7 @@ std::optional<std::string_view> moka::shell::forth::read_line()
 }
 
 /**
- * @brief Включает видеорежим терминала — для слова @c video-mode.
+ * @brief Включает видеорежим терминала — для свойства @c video.mode.
  *
  * Экран создаётся заново, его текст пропадает (moka::vt::terminal::set_mode()).
  * Буфер кадра оставляет в куче память Форта и запас (heap_reserve()):

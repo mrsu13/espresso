@@ -25,6 +25,7 @@ public:
 private:
 
     void hello();
+    bool is_reset_requested();
 
     /** @brief Карта памяти: монтируется при запуске, если вставлена; на ней лежит файл истории строк. */
     sd_card _sd_card;

@@ -45,7 +45,6 @@ private:
     static void timer(ff_t *ff);
     static void beep(ff_t *ff);
     static void tone(ff_t *ff);
-    static void video_mode(ff_t *ff);
     static void palette_store(ff_t *ff);
     static void glyphs(ff_t *ff);
     static void board_test(ff_t *ff);

@@ -13,7 +13,6 @@
 #include "moka_gfx_rgb888.h"
 #include "moka_shell_forth.h"
 #include "moka_terminal_font.h"
-#include "moka_vt_display.h"
 #include "moka_vt_key_event.h"
 #include "moka_vt_special_key.h"
 #include "moka_vt_utf8.h"
@@ -38,7 +37,8 @@
  * как в стандарте Forth 2012 (расширение Facility); @c accept — строка
  * через редактор строки. Экран: @c page, @c at-xy, цвета @c fg и @c bg —
  * последовательностями ANSI в потоке вывода, поэтому они действуют и в
- * терминале ПК; @c video-mode и цвета его палитры @c palette!; @c glyphs
+ * терминале ПК; цвета палитры видеорежима @c palette! (видеорежим —
+ * свойство @c video.mode, раздел 7.8); @c glyphs
  * выводит все знаки шрифта. Время: @c ms, а @c counter и @c timer
  * засекают время кода. Звук: @c beep и @c tone. Плата: проверка
  * @c board-test и сводка памяти @c memstat. Словарь: @c save сохраняет
@@ -276,20 +276,6 @@ const ff_native_word_t moka::shell::terminal_words::WORDS[] = {
                        "number, 0–15."),
               FF_TR_RU("( n -- )  Цвет фона\n"
                        "Задаёт цвет фона следующего текста — номер цвета ANSI, 0–15.")),
-    FF_NATIVE("video-mode", &moka::shell::terminal_words::video_mode,
-              FF_TR_EN("( n -- )  Switch the video mode\n"
-                       "Switches to video mode *n*: 0–3 are 640×480 with 16, 8, 4 and 2 "
-                       "colours, 4 and 5 are 800×600 with 4 and 2, 6 and 7 are 1024×768 with 2. "
-                       "The screen is cleared. A mode whose image doesn't fit in memory gets a "
-                       "lower image, with fewer rows, and *video-mode* warns how many. The mode "
-                       "lasts until a restart; *n video.mode pr!* also keeps it."),
-              FF_TR_RU("( n -- )  Сменить видеорежим\n"
-                       "Включает видеорежим *n*: 0–3 — 640×480 с 16, 8, 4 и 2 цветами, 4 и 5 — "
-                       "800×600 с 4 и 2, 6 и 7 — 1024×768 с 2. Экран очищается. Видеорежиму, "
-                       "чьё изображение не помещается в память, достаётся изображение ниже — "
-                       "строк на экране меньше, — и *video-mode* предупреждает, сколько их. "
-                       "Видеорежим действует до перезапуска; *n video.mode pr!* ещё и "
-                       "запоминает его.")),
     FF_NATIVE("palette!", &moka::shell::terminal_words::palette_store,
               FF_TR_EN("( r g b n -- )  Set a palette colour\n"
                        "Makes colour *n* of the video mode's palette red *r*, green *g* and blue "
@@ -299,8 +285,8 @@ const ff_native_word_t moka::shell::terminal_words::WORDS[] = {
                        "palette has the mode's colours: 16 — the ANSI colours, *n* as for *fg* "
                        "and *bg*; 8 — the first eight of them; 4 — the background, the text, "
                        "bright yellow and red; 2 — the background and the text. `0 255 0 1 "
-                       "palette!` in a 2-colour mode makes green text. *video-mode* starts the "
-                       "palette afresh."),
+                       "palette!` in a 2-colour mode makes green text. A new video mode — "
+                       "*video.mode pr!* — starts the palette afresh."),
               FF_TR_RU("( r g b n -- )  Задать цвет палитры\n"
                        "Делает цвет *n* палитры видеорежима цветом с красным *r*, зелёным *g* и "
                        "синим *b*, каждый 0–255; плата показывает 64 цвета, и каждый канал "
@@ -309,7 +295,8 @@ const ff_native_word_t moka::shell::terminal_words::WORDS[] = {
                        "им и дальше. В палитре цвета видеорежима: 16 — цвета ANSI, *n* — как у "
                        "*fg* и *bg*; 8 — первые восемь из них; 4 — фон, текст, ярко-жёлтый и "
                        "красный; 2 — фон и текст. `0 255 0 1 palette!` в 2-цветном видеорежиме "
-                       "делает текст зелёным. *video-mode* начинает палитру заново.")),
+                       "делает текст зелёным. Новый видеорежим — *video.mode pr!* — начинает "
+                       "палитру заново.")),
     FF_NATIVE("glyphs", &moka::shell::terminal_words::glyphs,
               FF_TR_EN("( -- )  Show the font's characters\n"
                        "Prints every character the screen's font has, in the order of their "
@@ -725,23 +712,6 @@ void moka::shell::terminal_words::tone(ff_t *ff)
         shell(ff).terminal().stop_sound();
         shell(ff).throw_interrupt();
     }
-}
-
-/**
- * @brief Слово @c video-mode ( n -- ): включает видеорежим.
- * @param ff Движок.
- */
-void moka::shell::terminal_words::video_mode(ff_t *ff)
-{
-    std::int64_t mode = 0;
-    if (!ff_pop_int(ff, &mode))
-        return;
-    const int count = moka::vt::display::mode_count();
-    if (mode < 0 || mode >= count || !shell(ff).set_video_mode(static_cast<int>(mode)))
-        ff_throwf(ff, moka::shell::p::INVALID_ARGUMENT,
-                  FF_TR(ff, FF_TR_EN("There is no video mode %" PRId64 "; they are 0-%d."),
-                        FF_TR_RU("Видеорежима %" PRId64 " нет; есть 0–%d.")),
-                  mode, count - 1);
 }
 
 /**

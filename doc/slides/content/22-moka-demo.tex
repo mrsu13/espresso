@@ -12,7 +12,7 @@
         \item Заставка: сведения о плате, объём PSRAM, версия ff. Подсказка: \word{words} и \word{man dup}; \word{\symbol{34}ru\symbol{34} lang!} переключает ff на русский.
         \item Основы: \word{2 3 + 4 * .}, определение \word{sq}, ошибка со знаком \texttt{\textasciicircum}.
         \item Форт растёт под задачу: \word{unless} из \word{postpone}, \word{tally} из \word{create} и \word{does>}, \word{see}.
-        \item Экран и звук: \word{video-mode}, полосы цветов, \word{palette!}, \word{glyphs}, мелодия на \word{tone}.
+        \item Экран и звук: свойство \word{video.mode}, полосы цветов, \word{palette!}, \word{glyphs}, мелодия на \word{tone}.
         \item Редактор: \word{edit sq}, правка, Ctrl+S~--- и \word{cube} пересобрано с новым \word{sq}.
         \item Прерывание: \word{spin}, затем Ctrl+C или кнопка K1.
         \item \word{save}, сброс кнопкой K2~--- слова снова на месте.
@@ -23,20 +23,21 @@
 
 \begin{frame}[fragile]{Экран и звук}
 \begin{forth}
-0 video-mode                  \ 640 x 480, 16 цветов
+0 video.mode pr!              \ 640 x 480, 16 цветов
 : bars ( -- )  page  16 0 do  i bg  "    " type  loop  0 bg cr ;
 bars                          \ 16 полос цветов ANSI
 255 128 0 1 palette!          \ красный стал оранжевым
-: melody ( -- )
-    262 200 tone  294 200 tone  330 200 tone
+: melody ( -- )  262 200 tone  294 200 tone  330 200 tone
     349 200 tone  392 400 tone ;
 melody                        \ до, ре, ми, фа, соль
+video.mode pr-reset           \ снова режим 2
 \end{forth}
     \small
     \begin{itemize}
         \item \word{bg} задаёт цвет фона номером цвета ANSI: строка пробелов становится полосой.
-        \item \word{palette!} меняет цвет палитры, и полоса перекрашивается сразу: буфер кадра хранит номера цветов.
+        \item \word{palette!} перекрашивает полосу сразу: буфер кадра хранит номера цветов.
         \item \word{tone} ждёт, пока нота отзвучит; Ctrl+C обрывает мелодию.
+        \item \word{pr!} запоминает режим, \word{pr-reset} возвращает режим по умолчанию.
     \end{itemize}
 \end{frame}
 

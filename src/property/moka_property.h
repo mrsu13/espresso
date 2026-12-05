@@ -280,20 +280,21 @@ esp_err_t moka::property<T>::reset()
 
 /**
  * @brief Читает значение свойства из хранилища.
- * @param config Открытое хранилище свойств.
+ * @param config Хранилище свойств.
  * @return @c ESP_OK; @c ESP_ERR_NVS_NOT_FOUND, если значения там нет;
  *         @c ESP_ERR_INVALID_ARG, если сохранённое значение недопустимо;
- *         иначе ошибка чтения. Кроме как при @c ESP_OK, у свойства остаётся
+ *         иначе ошибка чтения. Кроме как при @c ESP_OK, свойство получает
  *         значение по умолчанию.
  */
 template<moka::serializable T>
 esp_err_t moka::property<T>::load(moka::config &config)
 {
     std::expected<T, esp_err_t> stored = config.value<T>(name());
-    if (!stored)
-        return stored.error();
-    if (!is_valid(*stored))
-        return ESP_ERR_INVALID_ARG;
+    if (!stored || !is_valid(*stored))
+    {
+        _value = _default_value;
+        return stored ? ESP_ERR_INVALID_ARG : stored.error();
+    }
 
     _value = std::move(*stored);
 
