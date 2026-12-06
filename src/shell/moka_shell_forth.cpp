@@ -433,6 +433,15 @@ moka::shell::forth::forth(moka::vt::terminal &terminal, const moka::sd_card &sd_
         {
             set_video_mode(mode);
         });
+    // Новое значение свойства language сразу переключает язык движка;
+    // значение при запуске движок получает, когда создаётся
+    // (create_engine()).
+    moka::shell::properties::language.set_change_handler(
+        [this](const std::string &code)
+        {
+            if (_ff)
+                ff_set_lang(_ff.get(), code.c_str());
+        });
 }
 
 /**
@@ -1084,7 +1093,8 @@ void moka::shell::forth::run()
 }
 
 /**
- * @brief Создаёт движок ff и добавляет в его словарь слова оболочки.
+ * @brief Создаёт движок ff — на языке свойства @c language — и добавляет в
+ *        его словарь слова оболочки.
  * @return @c false, если на движок не хватило памяти.
  */
 bool moka::shell::forth::create_engine()
@@ -1096,6 +1106,8 @@ bool moka::shell::forth::create_engine()
     platform.watchdog = &moka::shell::forth::watchdog_callback;
     platform.mem_limit = moka::shell::p::MEMORY_LIMIT;
     platform.open_file = &moka::shell::forth::open_file_callback;
+    // Язык текстов ff — свойство language; ff_new() читает его один раз.
+    platform.lang = moka::shell::properties::language.value().c_str();
     _ff.reset(ff_new(&platform));
     if (!_ff)
         return false;

@@ -16,6 +16,8 @@
 // Тексты свойств — с переводами ff, как справка слов ff.
 #include <ff_tr.h>
 
+#include <string>
+
 
 namespace moka::shell::p
 {
@@ -30,6 +32,21 @@ bool is_video_mode(const int &mode)
     return mode >= 0 && mode < moka::vt::display::mode_count();
 }
 
+/**
+ * @brief Проверяет код языка для свойства @c language.
+ * @param code Код.
+ * @return @c true, если на этом языке у ff есть тексты (ff_tr_langs()).
+ */
+bool is_language(const std::string &code)
+{
+    for (const char *const *lang = ff_tr_langs(); *lang; ++lang)
+    {
+        if (code == *lang)
+            return true;
+    }
+    return false;
+}
+
 }
 
 
@@ -42,8 +59,9 @@ bool is_video_mode(const int &mode)
  * которое кладёт его описатель; слова @c pr@, @c pr! и @c pr-reset читают,
  * задают и сбрасывают свойство по описателю, а @c .pr выводит все
  * свойства. Как свойство действует, задаёт тот, кто им пользуется:
- * значение @c video.mode при запуске передаёт терминалу moka::app, а новое
- * значение сразу включает обработчик изменения, который задаёт
+ * значение @c video.mode при запуске передаёт терминалу moka::app, а
+ * значение @c language — движку ff moka::shell::forth, когда создаёт его;
+ * новые значения сразу применяют обработчики изменения, которые задаёт
  * moka::shell::forth.
  */
 
@@ -66,3 +84,19 @@ moka::property<int> moka::shell::properties::video_mode{
                       "предупреждает, сколько их."),
      .requires_restart = false},
     moka::vt::DEFAULT_MODE, &moka::shell::p::is_video_mode};
+
+moka::property<std::string> moka::shell::properties::language{
+    {.name = "language",
+     .manual =
+         "( -- p )  "
+         FF_TR_EN("Language\n"
+                  "The language the shell shows its texts in — messages, *man* entries, the "
+                  "editors' hints: a code *.langs* lists, `ru` or `en`. The shell starts in it, "
+                  "and *\"en\" language pr!* switches at once and keeps it.")
+             FF_TR_RU("Язык\n"
+                      "Язык, на котором оболочка показывает свои тексты, — сообщения, справку "
+                      "*man*, подсказки редакторов: код из списка *.langs*, `ru` или `en`. С "
+                      "ним оболочка запускается, а *\"en\" language pr!* сразу переключает "
+                      "язык и запоминает его."),
+     .requires_restart = false},
+    std::string{"ru"}, &moka::shell::p::is_language};
