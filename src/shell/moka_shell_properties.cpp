@@ -13,7 +13,10 @@
 #include "moka_vt_config.h"
 #include "moka_vt_display.h"
 
-// Тексты свойств — с переводами ff, как справка слов ff.
+// Справка свойств — как справка слов ff: с её переводами и списком слов
+// для раздела «Смотрите также» (FF_SEE_ALSO()). ff.h есть и у FatFs из
+// ESP-IDF, поэтому главный заголовок ff — по пути от src/3rdparty.
+#include <ff/src/ff.h>
 #include <ff_tr.h>
 
 #include <string>
@@ -68,7 +71,7 @@ bool is_language(const std::string &code)
 moka::property<int> moka::shell::properties::video_mode{
     {.name = "video.mode",
      .manual =
-         "( -- p )  "
+         "( -- p )" FF_SEE_ALSO("pr! pr-reset .pr") "  "
          FF_TR_EN("Video mode\n"
                   "The terminal's video mode: the board starts in it, and *n video.mode pr!* "
                   "switches to mode *n* at once and keeps it. 0–3 are 640×480 with 16, 8, 4 and "
@@ -88,7 +91,7 @@ moka::property<int> moka::shell::properties::video_mode{
 moka::property<std::string> moka::shell::properties::language{
     {.name = "language",
      .manual =
-         "( -- p )  "
+         "( -- p )" FF_SEE_ALSO(".langs pr! pr-reset") "  "
          FF_TR_EN("Language\n"
                   "The language the shell shows its texts in — messages, *man* entries, the "
                   "editors' hints: a code *.langs* lists, `ru` or `en`. The shell starts in it, "

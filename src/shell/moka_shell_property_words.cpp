@@ -88,48 +88,53 @@ int table_text_width(const void *begin, const void *end, std::size_t *width)
 
 const ff_native_word_t moka::shell::property_words::WORDS[] = {
     FF_NATIVE(".pr", &moka::shell::property_words::dot_pr,
-              FF_TR_EN("( -- )  List the properties\n"
+              "( -- )" FF_SEE_ALSO("pr@ pr! pr-reset") "  "
+              FF_TR_EN("List the properties\n"
                        "Shows the properties — settings kept across restarts — by name, each "
                        "with its number: what it is, then its name, type, value where it isn't "
                        "the default, and default. A property is a word that leaves its handle "
                        "for *pr@*, *pr!* and *pr-reset*; *man* shows what values it takes."),
-              FF_TR_RU("( -- )  Список свойств\n"
+              FF_TR_RU("Список свойств\n"
                        "Выводит свойства — настройки, которые помнятся после перезапуска, — "
                        "по имени, каждое со своим номером: что это, затем имя, тип, значение, "
                        "если оно не значение по умолчанию, и значение по умолчанию. Свойство — "
                        "слово, которое кладёт свой описатель для *pr@*, *pr!* и *pr-reset*; "
                        "*man* говорит, какие у него значения.")),
     FF_NATIVE("pr@", &moka::shell::property_words::pr_fetch,
-              FF_TR_EN("( p -- x )  Fetch a property\n"
+              "( p -- x )" FF_SEE_ALSO("pr! pr-reset .pr") "  "
+              FF_TR_EN("Fetch a property\n"
                        "Leaves the value of property *p*: a number, a real or a string, as the "
                        "property's type is — *video.mode pr@*."),
-              FF_TR_RU("( p -- x )  Значение свойства\n"
+              FF_TR_RU("Значение свойства\n"
                        "Кладёт значение свойства *p*: число, вещественное число или строку — по "
                        "типу свойства: *video.mode pr@*.")),
     FF_NATIVE("pr!", &moka::shell::property_words::pr_store,
-              FF_TR_EN("( x p -- )  Set a property\n"
+              "( x p -- )" FF_SEE_ALSO("pr@ pr-reset .pr") "  "
+              FF_TR_EN("Set a property\n"
                        "Makes *x* the value of property *p* and saves it, so that it is kept "
                        "across restarts — *3 video.mode pr!*. It takes effect at once, unless "
                        "*.pr* says the property needs a restart."),
-              FF_TR_RU("( x p -- )  Задать свойство\n"
+              FF_TR_RU("Задать свойство\n"
                        "Делает *x* значением свойства *p* и сохраняет его, так что оно помнится "
                        "после перезапуска: *3 video.mode pr!*. Оно действует сразу, если *.pr* "
                        "не говорит, что свойству нужен перезапуск.")),
     FF_NATIVE("pr-reset", &moka::shell::property_words::pr_reset,
-              FF_TR_EN("( p -- )  Reset a property\n"
+              "( p -- )" FF_SEE_ALSO("pr@ pr! .pr") "  "
+              FF_TR_EN("Reset a property\n"
                        "Gives property *p* its default value back and forgets the saved one — "
                        "*video.mode pr-reset*. To reset every property, hold K1 while the board "
                        "starts: press K2 with K1 held."),
-              FF_TR_RU("( p -- )  Сбросить свойство\n"
+              FF_TR_RU("Сбросить свойство\n"
                        "Возвращает свойству *p* значение по умолчанию и забывает сохранённое: "
                        "*video.mode pr-reset*. Чтобы сбросить все свойства, держите K1, пока "
                        "плата запускается: нажмите K2, не отпуская K1.")),
     FF_NATIVE(".langs", &moka::shell::property_words::dot_langs,
-              FF_TR_EN("( -- )  List the languages\n"
+              "( -- )" FF_SEE_ALSO("language") "  "
+              FF_TR_EN("List the languages\n"
                        "Lists the languages the shell can show its texts in, each with its code "
                        "and its name in that language; the current one is marked. *\"en\" "
                        "language pr!* switches to one."),
-              FF_TR_RU("( -- )  Список языков\n"
+              FF_TR_RU("Список языков\n"
                        "Выводит языки, на которых оболочка может показывать свои тексты, — код "
                        "каждого и его название на нём самом; текущий отмечен. На язык "
                        "переключает *\"en\" language pr!*.")),
@@ -426,7 +431,8 @@ void moka::shell::property_words::report_change(ff_t *ff, const moka::base_prope
 /**
  * @brief Возвращает название свойства на языке оболочки.
  *
- * Название — первая строка справки после стековой нотации, как у слов ff:
+ * Название — первая строка справки после стековой нотации и слов
+ * FF_SEE_ALSO(), за двумя пробелами, как у слов ff:
  * <tt>( -- p )  Видеорежим</tt>.
  *
  * @param ff Движок.
@@ -443,9 +449,13 @@ std::string moka::shell::property_words::title(ff_t *ff, const moka::base_proper
 
     std::string_view line{text};
     line = line.substr(0, line.find('\n'));
-    const std::size_t stack_end = line.find(")  ");
-    if (stack_end != std::string_view::npos)
-        line.remove_prefix(stack_end + 3);
+    const std::size_t see = line.find(FF_SEE_SEP);
+    const std::size_t gap = line.find("  ", see != std::string_view::npos ? see : 0);
+    if (gap != std::string_view::npos)
+    {
+        line.remove_prefix(gap);
+        line.remove_prefix(std::min(line.find_first_not_of(' '), line.size()));
+    }
     return std::string{line};
 }
 

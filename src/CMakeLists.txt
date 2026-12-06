@@ -49,6 +49,7 @@ set(FF_R_TRUSTED ON CACHE BOOL "ff: без лишних проверок сте�
 set(FF_WITH_SYSTEM OFF CACHE BOOL "ff: без слова system — на плате ему нечего запускать." FORCE)
 set(FF_WITH_FILES ON CACHE BOOL "ff: файловые слова и load — для файлов на SD-карте." FORCE)
 set(FF_WITH_TR ON CACHE BOOL "ff: тексты ff на русском и английском." FORCE)
+set(FF_VT_COLORS ON CACHE BOOL "ff: справка man с жирными заголовками и именами — терминал понимает SGR." FORCE)
 set(FF_PAD_INIT_SIZE 2048 CACHE STRING "ff: кусок временной области строк — 2 КБ: 32 КБ были бы половиной памяти Форта." FORCE)
 set(FF_DICT_ARENA_SLAB 4096 CACHE STRING "ff: кусок памяти слов — 4 КБ: кусок в 64 КБ занял бы всю память Форта, и одним куском его в куче нет." FORCE)
 set(FF_EVAL_DEPTH 16 CACHE STRING "ff: не больше 16 вычислений разом — evaluate и load на стеке оболочки; дальше ff даёт ошибку −5." FORCE)

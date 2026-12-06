@@ -185,8 +185,13 @@ constexpr int INPUT_HISTORY_BYTES = 1024;
 /** @brief Сколько строк помнит история слова @c accept. */
 constexpr int INPUT_HISTORY_LINES = 32;
 
-/** @brief Цвет приглашения — ярко-жёлтый. */
-constexpr std::string_view PROMPT_COLOUR = "\x1b[93m";
+/**
+ * @brief Вид приглашения — полужирный ярко-жёлтый.
+ *
+ * Полужирное приглашение видно и в 2-цветных видеорежимах, где
+ * ярко-жёлтого нет.
+ */
+constexpr std::string_view PROMPT_STYLE = "\x1b[1;93m";
 
 /** @brief Знак, которым кончается приглашение ff (ff_prompt()): ▶. */
 constexpr std::string_view FF_PROMPT_MARK = "▶";
@@ -1022,6 +1027,20 @@ std::FILE *moka::shell::forth::open_file_callback(void *context, const char *pat
 }
 
 /**
+ * @brief Ширина вывода ff (ff_platform_t::columns): столбцы экрана.
+ *
+ * @c man подгоняет под неё справку и спрашивает её каждый раз, поэтому
+ * справка ложится в строки экрана в любом видеорежиме.
+ *
+ * @param context Оболочка.
+ * @return Столбцы экрана.
+ */
+int moka::shell::forth::columns_callback(void *context)
+{
+    return static_cast<moka::shell::forth *>(context)->_terminal.columns();
+}
+
+/**
  * @brief Цикл оболочки: приглашение, строка, выполнение. Не возвращает управление.
  *
  * Сначала читается история строк из файла на SD-карте и создаётся
@@ -1106,6 +1125,7 @@ bool moka::shell::forth::create_engine()
     platform.watchdog = &moka::shell::forth::watchdog_callback;
     platform.mem_limit = moka::shell::p::MEMORY_LIMIT;
     platform.open_file = &moka::shell::forth::open_file_callback;
+    platform.columns = &moka::shell::forth::columns_callback;
     // Язык текстов ff — свойство language; ff_new() читает его один раз.
     platform.lang = moka::shell::properties::language.value().c_str();
     _ff.reset(ff_new(&platform));
@@ -1597,10 +1617,10 @@ bool moka::shell::forth::is_top_level() const
  * @brief Собирает приглашение для редактора строки из приглашения ff.
  *
  * Знак ▶ в конце приглашения ff заменяется знаком
- * @c moka::shell::p::PROMPT_MARK. Приглашение — своим цветом, а после
- * него возвращается вид текста, который оставила программа
- * (moka::vt::style::sgr()): после @c 1 @c bg и приглашение, и набираемая
- * строка — на красном фоне, как в терминале Unix.
+ * @c moka::shell::p::PROMPT_MARK. Приглашение — своим видом, полужирным
+ * ярко-жёлтым, а после него возвращается вид текста, который оставила
+ * программа (moka::vt::style::sgr()): после @c 1 @c bg и приглашение, и
+ * набираемая строка — на красном фоне, как в терминале Unix.
  */
 void moka::shell::forth::update_prompt()
 {
@@ -1615,7 +1635,7 @@ void moka::shell::forth::update_prompt()
     const std::string_view restore = _terminal.current_style().sgr(sgr);
     std::size_t length = 0;
     for (const std::string_view part :
-         {moka::shell::p::PROMPT_COLOUR, prompt, mark, restore, std::string_view{" "}})
+         {moka::shell::p::PROMPT_STYLE, prompt, mark, restore, std::string_view{" "}})
     {
         const std::size_t size = std::min(part.size(), _prompt.size() - length);
         std::copy_n(part.data(), size, _prompt.data() + length);

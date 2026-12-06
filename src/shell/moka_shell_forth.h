@@ -89,6 +89,7 @@ private:
     static int trace_callback(void *context, ff_error_t error, const char *format, va_list args);
     static ff_watchdog_action_t watchdog_callback(void *context, std::uint64_t opcodes);
     static std::FILE *open_file_callback(void *context, const char *path, const char *mode);
+    static int columns_callback(void *context);
 
     void run();
     bool create_engine();
