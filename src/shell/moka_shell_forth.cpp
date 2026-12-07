@@ -770,19 +770,24 @@ void moka::shell::forth::board_test()
 /**
  * @brief Выводит сводку памяти — для слова @c memstat.
  *
- * Куча — та, из которой берёт @c malloc (@c MALLOC_CAP_DEFAULT): сколько в
- * ней свободно, наибольший свободный кусок и меньше всего свободного с
- * запуска. Форт — сколько из предела @c moka::shell::p::MEMORY_LIMIT держит
- * ff (ff_unused()); память под слова и строки ff берёт кусками, поэтому
- * число растёт ступенями. Стек оболочки — сколько его самое большее
- * занимали с запуска. Числа собираются до вывода, чтобы вывод сводки сам
- * в них не попал.
+ * Куча — та, из которой берёт @c malloc (@c MALLOC_CAP_DEFAULT), во
+ * внутренней ОЗУ: сколько в ней свободно, наибольший свободный кусок и
+ * меньше всего свободного с запуска. PSRAM — сколько свободно в её куче и
+ * сколько в ней всего; эту память дают только по запросу
+ * (moka::external_allocator), и строки PSRAM нет, если кучи PSRAM нет.
+ * Форт — сколько из предела @c moka::shell::p::MEMORY_LIMIT держит ff
+ * (ff_unused()); память под слова и строки ff берёт кусками, поэтому число
+ * растёт ступенями. Стек оболочки — сколько его самое большее занимали с
+ * запуска. Числа собираются до вывода, чтобы вывод сводки сам в них не
+ * попал.
  */
 void moka::shell::forth::memstat()
 {
     const std::size_t heap_free = heap_caps_get_free_size(MALLOC_CAP_DEFAULT);
     const std::size_t heap_largest = heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT);
     const std::size_t heap_lowest = heap_caps_get_minimum_free_size(MALLOC_CAP_DEFAULT);
+    const std::size_t psram_free = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
+    const std::size_t psram_total = heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
     const std::size_t forth_used = moka::shell::p::MEMORY_LIMIT - ff_unused(_ff.get());
     // Слово выполняет задача оболочки, так что её стек — стек текущей задачи.
     const std::size_t stack = static_cast<std::size_t>(moka::shell::p::TASK_STACK);
@@ -792,15 +797,26 @@ void moka::shell::forth::memstat()
     std::snprintf(text.data(), text.size(),
                   FF_TR(_ff.get(),
                         FF_TR_EN("Heap: %zu bytes free, the largest block %zu, the lowest since "
-                                 "start %zu.\n"
-                                 "Forth: %zu of %zu bytes used.\n"
-                                 "Shell stack: at most %zu of %zu bytes used.\n"),
+                                 "start %zu.\n"),
                         FF_TR_RU("Куча: свободно %zu байт, наибольший кусок — %zu, меньше всего "
-                                 "было %zu.\n"
-                                 "Форт: занято %zu из %zu байт.\n"
+                                 "было %zu.\n")),
+                  heap_free, heap_largest, heap_lowest);
+    write(text.data());
+    if (psram_total)
+    {
+        std::snprintf(text.data(), text.size(),
+                      FF_TR(_ff.get(), FF_TR_EN("PSRAM: %zu of %zu bytes free.\n"),
+                            FF_TR_RU("PSRAM: свободно %zu из %zu байт.\n")),
+                      psram_free, psram_total);
+        write(text.data());
+    }
+    std::snprintf(text.data(), text.size(),
+                  FF_TR(_ff.get(),
+                        FF_TR_EN("Forth: %zu of %zu bytes used.\n"
+                                 "Shell stack: at most %zu of %zu bytes used.\n"),
+                        FF_TR_RU("Форт: занято %zu из %zu байт.\n"
                                  "Стек оболочки: занято не больше %zu из %zu байт.\n")),
-                  heap_free, heap_largest, heap_lowest, forth_used, moka::shell::p::MEMORY_LIMIT,
-                  stack_used, stack);
+                  forth_used, moka::shell::p::MEMORY_LIMIT, stack_used, stack);
     write(text.data());
 }
 
@@ -1136,7 +1152,7 @@ bool moka::shell::forth::create_engine()
     if (moka::shell::property_words::register_words(_ff.get()) != FF_OK)
         MOKA_LOGW("Property words not registered: %s.", ff_strerror(_ff.get()));
     MOKA_LOGD("Forth engine created; free memory %zu kB.",
-              heap_caps_get_free_size(MALLOC_CAP_8BIT) / 1024);
+              heap_caps_get_free_size(MALLOC_CAP_DEFAULT) / 1024);
     return true;
 }
 

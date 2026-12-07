@@ -321,19 +321,22 @@ R"(          _              Version .... %s
             std::snprintf(flash, sizeof(flash), "%s", "unknown");
     }
 
-    // PSRAM: объём микросхемы, которую ESP-IDF нашёл при запуске. Программа
-    // её не использует (sdkconfig.defaults): в кучу она не входит, и
-    // объём кучи PSRAM тогда нулевой.
+    // PSRAM: объём микросхемы, которую ESP-IDF нашёл при запуске, и сколько
+    // её в куче. У ESP32 в адресное пространство попадают 4 МБ, поэтому
+    // куча PSRAM меньше микросхемы на 8 МБ; без кучи PSRAM программа её не
+    // использует.
     char psram[48];
     {
 #if CONFIG_SPIRAM
         const size_t size = esp_psram_is_initialized() ? esp_psram_get_size() : 0;
+        const size_t heap = heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
         const char *const where =
             (info.features & CHIP_FEATURE_EMB_PSRAM) ? "embedded" : "external";
         if (!size)
             std::snprintf(psram, sizeof(psram), "%s", "not found");
-        else if (heap_caps_get_total_size(MALLOC_CAP_SPIRAM))
-            std::snprintf(psram, sizeof(psram), "%zu MB %s", size / (1024 * 1024), where);
+        else if (heap)
+            std::snprintf(psram, sizeof(psram), "%zu MB %s, %zu MB used", size / (1024 * 1024),
+                          where, (heap + 512 * 1024) / (1024 * 1024));
         else
             std::snprintf(psram, sizeof(psram), "%zu MB %s, not used", size / (1024 * 1024), where);
 #else
@@ -357,19 +360,20 @@ R"(          _              Version .... %s
     const esp_app_desc_t *const desc = esp_app_get_description();
 
     // Ревизия в esp_chip_info_t записана как MXX: 301 означает v3.1.
-    // Память — куча с 32-битным доступом, включая IRAM. Буфер статический:
-    // стек главной задачи — всего 3,5 КБ.
+    // Память — внутренняя куча с 32-битным доступом, включая IRAM; PSRAM
+    // показана выше. Буфер статический: стек главной задачи — всего 3,5 КБ.
     static std::array<char, 1024> text;
     std::snprintf(text.data(), text.size(), BANNER_FMT, desc->version, chip, info.revision / 100,
                   info.revision % 100, info.cores, wireless.c_str(), flash, psram,
-                  heap_caps_get_total_size(MALLOC_CAP_32BIT) / 1024,
-                  heap_caps_get_free_size(MALLOC_CAP_32BIT) / 1024, sdcard, mac[0], mac[1], mac[2],
-                  mac[3], mac[4], mac[5], esp_get_idf_version(), ff_version());
+                  heap_caps_get_total_size(MALLOC_CAP_32BIT | MALLOC_CAP_INTERNAL) / 1024,
+                  heap_caps_get_free_size(MALLOC_CAP_32BIT | MALLOC_CAP_INTERNAL) / 1024, sdcard,
+                  mac[0], mac[1], mac[2], mac[3], mac[4], mac[5], esp_get_idf_version(),
+                  ff_version());
     _terminal.write(text.data());
 
     MOKA_LOGD("Package %s, features 0x%08" PRIx32 ", largest free block %zu bytes.",
               moka::chip_package_name(package), info.features,
-              heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+              heap_caps_get_largest_free_block(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL));
 }
 
 /**

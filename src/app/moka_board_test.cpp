@@ -336,8 +336,8 @@ moka::board_test::board_test(moka::sound::sound_generator &sound, std::size_t he
     play(moka::p::NOTES[7], 200);
 
     MOKA_LOGI("Free memory %zu kB, largest block %zu kB.",
-              heap_caps_get_free_size(MALLOC_CAP_8BIT) / 1024,
-              heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) / 1024);
+              heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL) / 1024,
+              heap_caps_get_largest_free_block(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL) / 1024);
 }
 
 /**
@@ -758,14 +758,15 @@ void moka::board_test::show_sound()
 }
 
 /**
- * @brief Показывает объём свободной памяти и наибольший свободный блок.
+ * @brief Показывает объём свободной внутренней ОЗУ и наибольший свободный
+ *        её блок: из неё берёт память видеорежим, а PSRAM ему не годится.
  */
 void moka::board_test::show_memory()
 {
     char text[96];
     std::snprintf(text, sizeof(text), "Memory:   %zu kB free, largest block %zu kB",
-                  heap_caps_get_free_size(MALLOC_CAP_8BIT) / 1024,
-                  heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) / 1024);
+                  heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL) / 1024,
+                  heap_caps_get_largest_free_block(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL) / 1024);
     draw_line(moka::p::row_memory, text);
 }
 

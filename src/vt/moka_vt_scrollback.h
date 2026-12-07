@@ -1,12 +1,12 @@
 #pragma once
 
+#include "moka_external_allocator.h"
 #include "moka_non_copyable.h"
 #include "moka_vt_cell.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <span>
-#include <vector>
 
 
 namespace moka::vt
@@ -48,10 +48,10 @@ private:
      * кончается перед @c _next_cell; новые строки пишутся в свободную часть
      * за ней.
      */
-    std::vector<moka::vt::cell> _cells;
+    moka::external_vector<moka::vt::cell> _cells;
 
     /** @brief Записи о строках по кругу: от самой старой (@c _first_row) к самой новой. */
-    std::vector<moka::vt::scrollback::entry> _entries;
+    moka::external_vector<moka::vt::scrollback::entry> _entries;
 
     /** @brief Куда в @c _cells пишется следующая строка. */
     std::size_t _next_cell;

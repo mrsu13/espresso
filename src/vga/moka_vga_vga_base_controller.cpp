@@ -1051,8 +1051,9 @@ void moka::vga::vga_base_controller::allocate_view_port(std::uint32_t alloc_caps
         remaining_lines *= 2;
 
     // Блоки памяти — как можно больше, но с запасом в куче.
-    _view_port_memory_pool = static_cast<std::uint8_t **>(heap_caps_malloc(
-        sizeof(std::uint8_t *) * (moka::vga::VIEW_PORT_MEMORY_POOL_COUNT + 1), MALLOC_CAP_32BIT));
+    _view_port_memory_pool = static_cast<std::uint8_t **>(
+        heap_caps_malloc(sizeof(std::uint8_t *) * (moka::vga::VIEW_PORT_MEMORY_POOL_COUNT + 1),
+                         MALLOC_CAP_32BIT | MALLOC_CAP_INTERNAL));
     const std::size_t line_bytes = static_cast<std::size_t>(rowlen);
     while (remaining_lines > 0 && pools_count < moka::vga::VIEW_PORT_MEMORY_POOL_COUNT)
     {

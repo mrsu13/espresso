@@ -1,11 +1,11 @@
 #pragma once
 
+#include "moka_external_allocator.h"
 #include "moka_non_copyable.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
-#include <vector>
 
 
 namespace moka::vt
@@ -50,10 +50,10 @@ private:
      * буфера нет — с начала буфера; конец буфера тогда пустует, пока не
      * уйдут строки перед ним.
      */
-    std::vector<char> _text;
+    moka::external_vector<char> _text;
 
     /** @brief Записи о строках по кругу: от самой старой (@c _first) к самой новой. */
-    std::vector<moka::vt::line_history::entry> _entries;
+    moka::external_vector<moka::vt::line_history::entry> _entries;
 
     /** @brief Куда в @c _text пишется следующая строка: сразу за самой новой. */
     std::size_t _next;
