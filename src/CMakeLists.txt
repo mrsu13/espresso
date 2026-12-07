@@ -16,13 +16,16 @@ moka_src_dirs("${CMAKE_CURRENT_LIST_DIR}" moka_src_dir_list "${moka_ff_dir}")
 # проекте нет, поэтому ESP-IDF не подключает их сам.
 idf_component_register(INCLUDE_DIRS ${moka_inc_dir_list}
                        SRC_DIRS ${moka_src_dir_list}
-                       PRIV_REQUIRES efuse
+                       PRIV_REQUIRES app_update
+                                     bootloader_support
+                                     efuse
                                      esp_app_format
                                      esp_driver_gpio
                                      esp_driver_sdm
                                      esp_driver_sdspi
                                      esp_driver_spi
                                      esp_driver_uart
+                                     esp_partition
                                      esp_psram
                                      esp_timer
                                      fatfs

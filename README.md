@@ -14,10 +14,22 @@ Requires ESP-IDF 6.1; load its environment first, then use the scripts:
 ```sh
 git clone --recurse-submodules <this repository>
 . ~/esp/esp-idf/export.sh   # path to your ESP-IDF 6.1
-./build.sh                  # build/moka.bin
+espsecure generate-signing-key --version 1 moka_signing_key.pem   # once: the signing key
+./build.sh                  # build/moka.bin, signed
 ./install.sh                # flash through /dev/ttyUSB0
 ./clean.sh                  # remove build/
 ```
+
+The build signs the firmware with the private key `moka_signing_key.pem` in the project
+directory. The key is not in git (`*.pem` is ignored): copy it to every computer you build on and
+keep a backup: a board accepts only updates signed with the key its firmware was built with.
+The flash holds two firmware slots (`partitions.csv`): `"moka.bin" firmware-update` writes a
+signed image from the SD card into the free slot, checks it and restarts into it; the new
+firmware confirms itself once the shell has started, otherwise the next start returns to the
+previous one. `.firmware` lists the slots.
+
+The build creates `sdkconfig` from `sdkconfig.defaults` only when `sdkconfig` is missing: after
+`sdkconfig.defaults` changes, delete `sdkconfig` before building.
 
 ## Source layout
 
@@ -37,6 +49,8 @@ The whole program is one ESP-IDF component, `src` (see `src/CMakeLists.txt`):
     (`moka::config`).
   * `src/s11n`: conversion of setting values to JSON and back (`moka::s11n`): integers, `float`
     and `std::string`, on yyjson; host tests in `test/s11n`.
+  * `src/firmware`: firmware updates (`moka::firmware`): writing a signed image into the free
+    firmware slot and checking it, the slots and their state, and confirming new firmware.
   * `src/property`: properties — settings kept across restarts, each declared once with help in
     English and Russian (`moka::property`). Each is a Forth word that leaves its handle:
     `3 video.mode pr!` sets one, `pr@` and `pr-reset` read and reset it, `.pr` lists them all,

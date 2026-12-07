@@ -13,6 +13,34 @@ CONFIG_LOG_COLORS=y
 # 2 МБ. Настоящий объём выводится в сведениях о плате при запуске.
 CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
 
+# Таблица разделов — своя, partitions.csv: два слота прошивки по 1984 КБ
+# для обновления и NVS на прежнем месте (раздел 7.9 документа об
+# устройстве).
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# Откат обновления: новая прошивка запускается один раз «на пробу» и
+# подтверждает себя, когда оболочка запустилась
+# (moka::firmware::slot::confirm_running()). Если она не дошла до этого —
+# упала, зависла, и плату сбросили, — загрузчик возвращается к прежней.
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+
+# Прошивка подписана. Сборка подписывает её закрытым ключом
+# moka_signing_key.pem из каталога проекта: его создают один раз
+# командой «espsecure generate-signing-key --version 1
+# moka_signing_key.pem», и в git он не попадает (.gitignore). Открытый ключ
+# сборка встраивает в прошивку, и обновление (firmware-update) принимает
+# только образ, подписанный тем же ключом. ESP32 ревизий младше третьей
+# знает только схему ECDSA (Secure Boot V1). Подпись проверяется при
+# обновлении, а не при каждом запуске: без аппаратной безопасной загрузки
+# такая проверка ничего не добавляет — по USB можно записать и загрузчик.
+CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT=y
+CONFIG_SECURE_SIGNED_APPS_ECDSA_SCHEME=y
+CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT=y
+CONFIG_SECURE_SIGNED_ON_BOOT_NO_SECURE_BOOT=n
+CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES=y
+CONFIG_SECURE_BOOT_SIGNING_KEY="moka_signing_key.pem"
+
 # На плате есть PSRAM на 8 МБ (U10 на схеме платы); в адресное
 # пространство ESP32 попадают 4 МБ. Они — куча, которая выдаёт память
 # только по запросу (MALLOC_CAP_SPIRAM): обычный malloc её не трогает, и

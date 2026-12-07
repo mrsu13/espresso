@@ -43,6 +43,11 @@ build/
 sdkconfig
 sdkconfig.old
 
+# Закрытый ключ подписи прошивки, moka_signing_key.pem: он есть только у
+# того, кто собирает прошивку, и в git не попадает (раздел 7.9 документа
+# об устройстве).
+*.pem
+
 # Документация, которую собирает doc/ref/Makefile, и журнал предупреждений Doxygen
 doc/ref/html/
 doc/ref/latex/

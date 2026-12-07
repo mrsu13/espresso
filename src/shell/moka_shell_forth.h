@@ -75,6 +75,7 @@ public:
     void request_edit(std::string_view name);
     void report_warning(std::string_view message);
     std::size_t heap_reserve() const;
+    std::FILE *open_file(const char *path, const char *mode) const;
 
 private:
 

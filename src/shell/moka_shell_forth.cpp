@@ -17,7 +17,9 @@
 #include "moka_editor_messages.h"
 #include "moka_editor_position.h"
 #include "moka_editor_theme.h"
+#include "moka_firmware_slot.h"
 #include "moka_log.h"
+#include "moka_shell_firmware_words.h"
 #include "moka_shell_properties.h"
 #include "moka_shell_property_words.h"
 #include "moka_shell_terminal_words.h"
@@ -87,6 +89,12 @@
  *
  * Словарь, сохранённый словом @c save, — файл @c moka.ff на SD-карте —
  * оболочка загружает при запуске (раздел 7.7).
+ *
+ * Слова прошивки — обновление с SD-карты и слоты прошивки — добавляет
+ * moka::shell::firmware_words; файл обновления оболочка открывает так же,
+ * как файлы Форта (open_file()). Запустившись, оболочка подтверждает
+ * новую прошивку, которую загрузчик запустил «на пробу» после обновления
+ * (раздел 7.9).
  *
  * Слово @c edit открывает полноэкранный редактор (edit(), раздел 8),
  * когда строка, в которой оно было, выполнится: тогда никакое слово не
@@ -922,6 +930,34 @@ std::size_t moka::shell::forth::heap_reserve() const
     return moka::shell::p::SYSTEM_RESERVE + forth_room;
 }
 
+/**
+ * @brief Открывает файл так, как его открывают файловые слова Форта и
+ *        @c load, — для них и для слов оболочки, которые берут путь
+ *        (@c firmware-update).
+ *
+ * Относительный путь отсчитывается от корня SD-карты; без карты такой
+ * файл не откроется.
+ *
+ * @param path Путь, как его дала программа.
+ * @param mode Режим @c fopen().
+ * @return Открытый файл или @c nullptr, если открыть не удалось (@c errno — почему).
+ */
+std::FILE *moka::shell::forth::open_file(const char *path, const char *mode) const
+{
+    if (path[0] == '/')
+        return std::fopen(path, mode);
+
+    std::array<char, 256> full_path{};
+    const int length =
+        std::snprintf(full_path.data(), full_path.size(), "%s/%s", _sd_card.mount_point(), path);
+    if (length < 0 || static_cast<std::size_t>(length) >= full_path.size())
+    {
+        errno = ENAMETOOLONG;
+        return nullptr;
+    }
+    return std::fopen(full_path.data(), mode);
+}
+
 
 // Закрытые
 
@@ -1015,11 +1051,7 @@ ff_watchdog_action_t moka::shell::forth::watchdog_callback(void *context, std::u
 }
 
 /**
- * @brief Открывает файл для Форта (ff_platform_t::open_file).
- *
- * Относительный путь отсчитывается от корня SD-карты; без карты такой
- * файл не откроется, и Форт получит ошибку.
- *
+ * @brief Открывает файл для Форта (ff_platform_t::open_file) — через open_file().
  * @param context Оболочка.
  * @param path Путь, как его дала программа.
  * @param mode Режим @c fopen().
@@ -1027,19 +1059,7 @@ ff_watchdog_action_t moka::shell::forth::watchdog_callback(void *context, std::u
  */
 std::FILE *moka::shell::forth::open_file_callback(void *context, const char *path, const char *mode)
 {
-    const moka::shell::forth &shell = *static_cast<moka::shell::forth *>(context);
-    if (path[0] == '/')
-        return std::fopen(path, mode);
-
-    std::array<char, 256> full_path{};
-    const int length = std::snprintf(full_path.data(), full_path.size(), "%s/%s",
-                                     shell._sd_card.mount_point(), path);
-    if (length < 0 || static_cast<std::size_t>(length) >= full_path.size())
-    {
-        errno = ENAMETOOLONG;
-        return nullptr;
-    }
-    return std::fopen(full_path.data(), mode);
+    return static_cast<const moka::shell::forth *>(context)->open_file(path, mode);
 }
 
 /**
@@ -1062,9 +1082,14 @@ int moka::shell::forth::columns_callback(void *context)
  * Сначала читается история строк из файла на SD-карте и создаётся
  * движок; затем оболочка становится получателем прерывания терминала
  * (interrupt()), выводит подсказку и загружает сохранённый словарь
- * (load_words()). Выполненная строка попадает в историю и в файл,
- * отменённая (Ctrl+C) — никуда. Если на движок не хватило памяти,
- * оболочка сообщает об этом, и её задача кончается.
+ * (load_words()). Прошивку, которую загрузчик запустил «на пробу» после
+ * обновления, оболочка затем подтверждает
+ * (moka::firmware::slot::confirm_running()) и сообщает об этом: если
+ * сохранённый словарь роняет новую прошивку, она себя не подтвердит, и
+ * загрузчик вернётся к прежней. Выполненная строка попадает в историю и
+ * в файл, отменённая (Ctrl+C) — никуда. Если на движок не хватило памяти,
+ * оболочка сообщает об этом, и её задача кончается, — тогда прошивка не
+ * подтверждается тоже.
  */
 void moka::shell::forth::run()
 {
@@ -1092,6 +1117,13 @@ void moka::shell::forth::run()
                 FF_TR_RU("\x1b[1mwords\x1b[0m выводит слова, "
                          "\x1b[1mman dup\x1b[0m описывает dup.\n")));
     load_words();
+
+    // Оболочка запустилась и загрузила словарь: прошивка работает. Если её
+    // запустили «на пробу» после обновления, она подтверждает себя, и
+    // загрузчик больше не вернётся к прежней (раздел 7.9).
+    if (moka::firmware::slot::confirm_running())
+        write(FF_TR(_ff.get(), FF_TR_EN("The new firmware has started and confirmed itself.\n"),
+                    FF_TR_RU("Новая прошивка запустилась и подтвердила себя.\n")));
 
     while (true)
     {
@@ -1151,6 +1183,8 @@ bool moka::shell::forth::create_engine()
         MOKA_LOGW("Shell words not registered: %s.", ff_strerror(_ff.get()));
     if (moka::shell::property_words::register_words(_ff.get()) != FF_OK)
         MOKA_LOGW("Property words not registered: %s.", ff_strerror(_ff.get()));
+    if (moka::shell::firmware_words::register_words(_ff.get()) != FF_OK)
+        MOKA_LOGW("Firmware words not registered: %s.", ff_strerror(_ff.get()));
     MOKA_LOGD("Forth engine created; free memory %zu kB.",
               heap_caps_get_free_size(MALLOC_CAP_DEFAULT) / 1024);
     return true;

@@ -26,6 +26,7 @@
 #include <esp_idf_version.h>
 #include <esp_log.h>
 #include <esp_mac.h>
+#include <esp_ota_ops.h>
 #include <esp_psram.h>
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
@@ -248,16 +249,17 @@ void moka::app::exec()
  *
  * Слева — гейзерная кофеварка с надписью «Moka»: крышка с шишечкой,
  * носик, ручка, гранёные верхняя и нижняя части и пояс резьбы между
- * ними. Справа — версия прошивки, корпус и ревизия чипа, число ядер,
- * радиоинтерфейсы, объём флеш-памяти и PSRAM, общий и свободный объём
- * памяти, карта памяти, MAC-адрес, версии ESP-IDF и движка ff.
+ * ними. Справа — версия прошивки и слот, из которого она работает, корпус
+ * и ревизия чипа, число ядер, радиоинтерфейсы, объём флеш-памяти и PSRAM,
+ * общий и свободный объём памяти, карта памяти, MAC-адрес, версии ESP-IDF
+ * и движка ff.
  */
 void moka::app::hello()
 {
     // Строка формата для printf: каждая строка — кусок рисунка и одно
     // поле сведений.
     static const char *const BANNER_FMT =
-R"(          _              Version .... %s
+R"(          _              Version .... %s, %s
     _____(_)_____        Chip ....... %s
  __/_____________\___.   Silicon .... v%d.%d
  \_|    :   :    |   |   CPU cores .. %d
@@ -359,12 +361,18 @@ R"(          _              Version .... %s
 
     const esp_app_desc_t *const desc = esp_app_get_description();
 
+    // Слот, из которого работает прошивка (раздел 7.9 документа об
+    // устройстве): после обновления он меняется, а после возврата к прежней
+    // прошивке — меняется обратно.
+    const esp_partition_t *const partition = esp_ota_get_running_partition();
+    const char *const slot = partition ? partition->label : "?";
+
     // Ревизия в esp_chip_info_t записана как MXX: 301 означает v3.1.
     // Память — внутренняя куча с 32-битным доступом, включая IRAM; PSRAM
     // показана выше. Буфер статический: стек главной задачи — всего 3,5 КБ.
     static std::array<char, 1024> text;
-    std::snprintf(text.data(), text.size(), BANNER_FMT, desc->version, chip, info.revision / 100,
-                  info.revision % 100, info.cores, wireless.c_str(), flash, psram,
+    std::snprintf(text.data(), text.size(), BANNER_FMT, desc->version, slot, chip,
+                  info.revision / 100, info.revision % 100, info.cores, wireless.c_str(), flash, psram,
                   heap_caps_get_total_size(MALLOC_CAP_32BIT | MALLOC_CAP_INTERNAL) / 1024,
                   heap_caps_get_free_size(MALLOC_CAP_32BIT | MALLOC_CAP_INTERNAL) / 1024, sdcard,
                   mac[0], mac[1], mac[2], mac[3], mac[4], mac[5], esp_get_idf_version(),
