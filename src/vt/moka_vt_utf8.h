@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <string_view>
 
 
@@ -26,6 +27,7 @@ public:
     static int length(std::string_view text);
     static bool is_printable(std::uint32_t code_point);
     static bool is_printable_line(std::string_view text);
+    static std::string printable(std::string_view bytes);
 };
 
 }

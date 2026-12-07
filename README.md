@@ -28,6 +28,12 @@ signed image from the SD card into the free slot, checks it and restarts into it
 firmware confirms itself once the shell has started, otherwise the next start returns to the
 previous one. `.firmware` lists the slots.
 
+`.wifi` lists the Wi-Fi networks the board hears (2.4 GHz only). `"Home" wifi.network pr!` and
+`"password" wifi.password pr!` set the network to use; the password is kept and shown in plain
+text. `wifi-connect` connects, and from then on the board connects at every start, in the
+background; `wifi-disconnect` switches the radio off. Wi-Fi keeps its buffers in the board's
+PSRAM, so the firmware no longer starts on a board without PSRAM.
+
 The build creates `sdkconfig` from `sdkconfig.defaults` only when `sdkconfig` is missing: after
 `sdkconfig.defaults` changes, delete `sdkconfig` before building.
 
@@ -51,6 +57,8 @@ The whole program is one ESP-IDF component, `src` (see `src/CMakeLists.txt`):
     and `std::string`, on yyjson; host tests in `test/s11n`.
   * `src/firmware`: firmware updates (`moka::firmware`): writing a signed image into the free
     firmware slot and checking it, the slots and their state, and confirming new firmware.
+  * `src/wifi`: the Wi-Fi station (`moka::wifi`): connecting, reconnecting and searching for
+    networks.
   * `src/property`: properties — settings kept across restarts, each declared once with help in
     English and Russian (`moka::property`). Each is a Forth word that leaves its handle:
     `3 video.mode pr!` sets one, `pr@` and `pr-reset` read and reset it, `.pr` lists them all,

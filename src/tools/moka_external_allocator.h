@@ -32,11 +32,11 @@ namespace moka
  * обычный @c malloc её не трогает, и буфер кадра, буферы DMA и данные
  * обработчиков прерываний остаются во внутренней ОЗУ.
  *
- * Если PSRAM нет — без микросхемы плата всё равно запускается — или в ней
- * не осталось места, память берётся из внутренней ОЗУ, как у
+ * Если в PSRAM не осталось места, память берётся из внутренней ОЗУ, как у
  * @c std::allocator. Если нет и её, программа останавливается, как при
- * неудачном @c new: исключений в сборке нет. На ПК, в проверках,
- * распределитель берёт память у @c malloc.
+ * неудачном @c new: исключений в сборке нет. Без самой PSRAM прошивка не
+ * запускается (sdkconfig.defaults). На ПК, в проверках, распределитель
+ * берёт память у @c malloc.
  *
  * @code
  * moka::external_vector<moka::vt::cell> cells;
@@ -94,7 +94,7 @@ T *moka::external_allocator<T>::allocate(std::size_t count)
     const std::size_t size = count * sizeof(T);
 #ifdef ESP_PLATFORM
     void *const memory = heap_caps_malloc_prefer(size, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT,
-                                                 MALLOC_CAP_DEFAULT);
+                                                 MALLOC_CAP_DEFAULT | MALLOC_CAP_INTERNAL);
 #else
     void *const memory = std::malloc(size);
 #endif

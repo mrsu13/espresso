@@ -46,18 +46,44 @@ CONFIG_SECURE_BOOT_SIGNING_KEY="moka_signing_key.pem"
 # только по запросу (MALLOC_CAP_SPIRAM): обычный malloc её не трогает, и
 # буфер кадра, буферы DMA и данные обработчиков прерываний остаются во
 # внутренней ОЗУ. В PSRAM лежат данные, которые нужны редко, — история
-# экрана и история строк (moka::external_allocator), — и внутренняя ОЗУ
-# достаётся изображению. При запуске PSRAM не проверяется: так плата
-# запускается быстрее. Без микросхемы плата всё равно запускается, и эти
-# данные берутся из внутренней ОЗУ. У ESP32 ревизий младше третьей запись
-# в PSRAM через кэш иногда теряется; обход этой ошибки — ключ компилятора
-# для всей программы, около 8 КБ IRAM и неизвестная доля скорости.
+# экрана и история строк (moka::external_allocator), — а ещё буферы Wi-Fi
+# и сети и статические данные их библиотек, и внутренняя ОЗУ достаётся
+# изображению. Поэтому без PSRAM прошивка не запускается: при запуске она
+# останавливается с ошибкой «Failed to init external RAM!» — пока PSRAM
+# могла и не найтись (CONFIG_SPIRAM_IGNORE_NOTFOUND), ESP-IDF держал Wi-Fi
+# и сеть во внутренней ОЗУ. При запуске PSRAM не проверяется: так плата
+# запускается быстрее. У ESP32 ревизий младше третьей запись в PSRAM через
+# кэш иногда теряется; обход этой ошибки — ключ компилятора для всей
+# программы, около 8 КБ IRAM и неизвестная доля скорости.
 CONFIG_SPIRAM=y
 CONFIG_SPIRAM_USE_CAPS_ALLOC=y
-CONFIG_SPIRAM_IGNORE_NOTFOUND=y
+CONFIG_SPIRAM_IGNORE_NOTFOUND=n
 CONFIG_SPIRAM_MEMTEST=n
 CONFIG_SPIRAM_CACHE_WORKAROUND=y
 CONFIG_SPIRAM_BANKSWITCH_ENABLE=n
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y
+
+# Wi-Fi (раздел 7.10 документа об устройстве) — только станция: точки
+# доступа и корпоративной защиты Moka не делает. Задачи Wi-Fi и сети
+# работают на ядре 0, рядом с оболочкой: на ядре 1 — прерывание VGA.
+# Имя сети и пароль хранят только свойства wifi.network и wifi.password:
+# своя копия ESP-IDF в NVS выключена, и сброс свойств забывает пароль.
+# Буферов, которые Wi-Fi держит во внутренней ОЗУ, пригодной для DMA, — по
+# 4 на приём и на передачу вместо 16 (около 13 КБ вместо 51), и окно
+# блочного подтверждения приёма — по числу приёмных буферов: Wi-Fi
+# медленнее, но для обновления по сети этого хватит. Остальные буферы — в
+# PSRAM. IPv6 не нужен.
+CONFIG_ESP_WIFI_SOFTAP_SUPPORT=n
+CONFIG_ESP_WIFI_ENTERPRISE_SUPPORT=n
+CONFIG_ESP_WIFI_NVS_ENABLED=n
+CONFIG_ESP_WIFI_TASK_PINNED_TO_CORE_0=y
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=4
+CONFIG_ESP_WIFI_STATIC_TX_BUFFER=y
+CONFIG_ESP_WIFI_STATIC_TX_BUFFER_NUM=4
+CONFIG_ESP_WIFI_RX_BA_WIN=4
+CONFIG_LWIP_TCPIP_TASK_AFFINITY_CPU0=y
+CONFIG_LWIP_IPV6=n
 
 # Дальше — настройки, которых требует код, полученный из FabGL (src/gfx,
 # src/vga, src/ps2, src/sound). Они взяты из файла idf/sdkconfig.fabgl

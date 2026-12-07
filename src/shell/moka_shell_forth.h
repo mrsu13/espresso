@@ -12,6 +12,7 @@
 #include "moka_vt_line_history.h"
 #include "moka_vt_terminal.h"
 #include "moka_vt_word_source.h"
+#include "moka_wifi_station.h"
 
 // ff.h есть и у FatFs из ESP-IDF, поэтому главный заголовок ff — по пути
 // от src/3rdparty; остальные заголовки ff находятся по путям ff::ff.
@@ -52,7 +53,8 @@ class forth : moka::non_copyable,
 
 public:
 
-    forth(moka::vt::terminal &terminal, const moka::sd_card &sd_card);
+    forth(moka::vt::terminal &terminal, const moka::sd_card &sd_card,
+          moka::wifi::station &wifi);
 
     void start();
     bool button_pressed();
@@ -61,6 +63,7 @@ public:
     moka::editor::dictionary::word_kind find(std::string_view name) override;
 
     inline moka::vt::terminal &terminal();
+    inline moka::wifi::station &wifi();
     inline bool is_interrupted() const;
     void throw_interrupt();
     void write(std::string_view text);
@@ -113,6 +116,9 @@ private:
 
     /** @brief Карта памяти: от её корня отсчитываются относительные пути файлов Форта. */
     const moka::sd_card &_sd_card;
+
+    /** @brief Станция Wi-Fi: её слова — moka::shell::wifi_words. */
+    moka::wifi::station &_wifi;
 
     /** @brief Задача оболочки; @c nullptr, пока start() её не создал. */
     TaskHandle_t _task;
@@ -222,6 +228,15 @@ private:
 moka::vt::terminal &moka::shell::forth::terminal()
 {
     return _terminal;
+}
+
+/**
+ * @brief Возвращает станцию Wi-Fi — для слов Wi-Fi.
+ * @return Станция.
+ */
+moka::wifi::station &moka::shell::forth::wifi()
+{
+    return _wifi;
 }
 
 /**

@@ -96,6 +96,20 @@ void moka::vt::test::utf8_tests(moka::test::context &context)
     MOKA_CHECK(context, !moka::vt::utf8::is_printable_line("\x80"));
     MOKA_CHECK(context, !moka::vt::utf8::is_printable_line("\xC2\x85"));
 
+    context.set_case("printable text");
+    MOKA_CHECK_EQUAL(context, moka::vt::utf8::printable("Home"), std::string{"Home"});
+    MOKA_CHECK_EQUAL(context, moka::vt::utf8::printable("Дом €"), std::string{"Дом €"});
+    MOKA_CHECK_EQUAL(context, moka::vt::utf8::printable(""), std::string{});
+    MOKA_CHECK_EQUAL(context, moka::vt::utf8::printable("a\x1b[2Jb"), std::string{"a?[2Jb"});
+    MOKA_CHECK_EQUAL(context, moka::vt::utf8::printable(std::string_view{"a\0b", 3}),
+                     std::string{"a?b"});
+    MOKA_CHECK_EQUAL(context, moka::vt::utf8::printable("\xC2\x85x"), std::string{"?x"});
+    MOKA_CHECK_EQUAL(context, moka::vt::utf8::printable("\xD0z"), std::string{"?z"});
+    MOKA_CHECK_EQUAL(context, moka::vt::utf8::printable("\xF0\x9F\x98"), std::string{"???"});
+    MOKA_CHECK_EQUAL(context, moka::vt::utf8::printable("\xC0\xAFok"), std::string{"??ok"});
+    MOKA_CHECK_EQUAL(context, moka::vt::utf8::printable("\xF0\x9F\x98\x80!"),
+                     std::string{"\xF0\x9F\x98\x80!"});
+
     context.set_case("decode");
     std::uint32_t code_point = 0;
     MOKA_CHECK_EQUAL(context, static_cast<long long>(moka::vt::utf8::decode("aж", 0, code_point)),

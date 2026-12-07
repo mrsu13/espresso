@@ -4,6 +4,7 @@
 #include "moka_sdcard.h"
 #include "moka_shell_forth.h"
 #include "moka_vt_terminal.h"
+#include "moka_wifi_station.h"
 
 #include <cstdint>
 
@@ -35,6 +36,9 @@ private:
 
     /** @brief Терминал: монитор VGA, клавиатура PS/2 и UART0. */
     moka::vt::terminal _terminal;
+
+    /** @brief Станция Wi-Fi: при запуске подключается к сети из свойств, если она задана. */
+    moka::wifi::station _wifi;
 
     /** @brief Оболочка Форта на терминале. */
     moka::shell::forth _shell;

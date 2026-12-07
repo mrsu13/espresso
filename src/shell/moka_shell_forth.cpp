@@ -23,6 +23,7 @@
 #include "moka_shell_properties.h"
 #include "moka_shell_property_words.h"
 #include "moka_shell_terminal_words.h"
+#include "moka_shell_wifi_words.h"
 #include "moka_vt_controls.h"
 #include "moka_vt_display.h"
 #include "moka_vt_input_event.h"
@@ -180,6 +181,16 @@ constexpr int WAIT_STEP_MS = 50;
  * медленнее, и подсветка успевает после каждой клавиши (раздел 7.4).
  */
 constexpr int HIGHLIGHT_DELAY_MS = 20;
+
+/**
+ * @brief Куча, из которой берёт @c malloc: внутренняя ОЗУ.
+ *
+ * У PSRAM тоже есть @c MALLOC_CAP_DEFAULT — память из неё дают и по нему,
+ * — а @c malloc её не трогает (CONFIG_SPIRAM_USE_CAPS_ALLOC). Поэтому
+ * сводка памяти и проверки перед большими выделениями спрашивают кучу
+ * так же, как её спрашивает @c malloc.
+ */
+constexpr std::uint32_t MALLOC_CAPS = MALLOC_CAP_DEFAULT | MALLOC_CAP_INTERNAL;
 
 /** @brief Код исключения «прерывание пользователем» по стандарту Forth: Ctrl+C или K1. */
 constexpr std::int64_t USER_INTERRUPT = -28;
@@ -404,10 +415,13 @@ std::size_t char_offset(std::string_view text, int chars)
  * @brief Создаёт оболочку; движок и задачу запускает start().
  * @param terminal Терминал; должен быть запущен и жить дольше оболочки.
  * @param sd_card Карта памяти для файла истории и файлов Форта; должна жить дольше оболочки.
+ * @param wifi Станция Wi-Fi для слов Wi-Fi; должна жить дольше оболочки.
  */
-moka::shell::forth::forth(moka::vt::terminal &terminal, const moka::sd_card &sd_card)
+moka::shell::forth::forth(moka::vt::terminal &terminal, const moka::sd_card &sd_card,
+                          moka::wifi::station &wifi)
     : _terminal{terminal}
     , _sd_card{sd_card}
+    , _wifi{wifi}
     , _task{nullptr}
     , _ff{nullptr, &ff_free}
     , _history{moka::vt::HISTORY_BYTES, moka::vt::HISTORY_LINES}
@@ -778,9 +792,9 @@ void moka::shell::forth::board_test()
 /**
  * @brief Выводит сводку памяти — для слова @c memstat.
  *
- * Куча — та, из которой берёт @c malloc (@c MALLOC_CAP_DEFAULT), во
- * внутренней ОЗУ: сколько в ней свободно, наибольший свободный кусок и
- * меньше всего свободного с запуска. PSRAM — сколько свободно в её куче и
+ * Куча — та, из которой берёт @c malloc, во внутренней ОЗУ
+ * (@c moka::shell::p::MALLOC_CAPS): сколько в ней свободно, наибольший
+ * свободный кусок и меньше всего свободного с запуска. PSRAM — сколько свободно в её куче и
  * сколько в ней всего; эту память дают только по запросу
  * (moka::external_allocator), и строки PSRAM нет, если кучи PSRAM нет.
  * Форт — сколько из предела @c moka::shell::p::MEMORY_LIMIT держит ff
@@ -791,9 +805,9 @@ void moka::shell::forth::board_test()
  */
 void moka::shell::forth::memstat()
 {
-    const std::size_t heap_free = heap_caps_get_free_size(MALLOC_CAP_DEFAULT);
-    const std::size_t heap_largest = heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT);
-    const std::size_t heap_lowest = heap_caps_get_minimum_free_size(MALLOC_CAP_DEFAULT);
+    const std::size_t heap_free = heap_caps_get_free_size(moka::shell::p::MALLOC_CAPS);
+    const std::size_t heap_largest = heap_caps_get_largest_free_block(moka::shell::p::MALLOC_CAPS);
+    const std::size_t heap_lowest = heap_caps_get_minimum_free_size(moka::shell::p::MALLOC_CAPS);
     const std::size_t psram_free = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
     const std::size_t psram_total = heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
     const std::size_t forth_used = moka::shell::p::MEMORY_LIMIT - ff_unused(_ff.get());
@@ -1128,6 +1142,9 @@ void moka::shell::forth::run()
     while (true)
     {
         start_line();
+        // Подключение к Wi-Fi идёт в фоне: что с ним стало, оболочка
+        // сообщает здесь, а не посреди набираемой строки.
+        moka::shell::wifi_words::report_change(_ff.get());
         update_prompt();
         // Подсветка — видом полноэкранного редактора для этого видеорежима,
         // поверх вида текста, который оставила программа.
@@ -1185,8 +1202,10 @@ bool moka::shell::forth::create_engine()
         MOKA_LOGW("Property words not registered: %s.", ff_strerror(_ff.get()));
     if (moka::shell::firmware_words::register_words(_ff.get()) != FF_OK)
         MOKA_LOGW("Firmware words not registered: %s.", ff_strerror(_ff.get()));
+    if (moka::shell::wifi_words::register_words(_ff.get()) != FF_OK)
+        MOKA_LOGW("Wi-Fi words not registered: %s.", ff_strerror(_ff.get()));
     MOKA_LOGD("Forth engine created; free memory %zu kB.",
-              heap_caps_get_free_size(MALLOC_CAP_DEFAULT) / 1024);
+              heap_caps_get_free_size(moka::shell::p::MALLOC_CAPS) / 1024);
     return true;
 }
 
@@ -1290,7 +1309,7 @@ void moka::shell::forth::edit()
         report_failure(message.data());
         return;
     }
-    if (heap_caps_get_free_size(MALLOC_CAP_DEFAULT) < moka::shell::p::EDITOR_HEAP)
+    if (heap_caps_get_free_size(moka::shell::p::MALLOC_CAPS) < moka::shell::p::EDITOR_HEAP)
     {
         report_failure(FF_TR(ff, FF_TR_EN("Not enough memory for the editor."),
                              FF_TR_RU("Не хватает памяти для редактора.")));

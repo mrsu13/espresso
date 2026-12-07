@@ -19,6 +19,8 @@
 #include <ff/src/ff.h>
 #include <ff_tr.h>
 
+#include <algorithm>
+#include <cctype>
 #include <string>
 
 
@@ -50,6 +52,32 @@ bool is_language(const std::string &code)
     return false;
 }
 
+/**
+ * @brief Проверяет имя сети для свойства @c wifi.network.
+ * @param name Имя.
+ * @return @c true, если имя не длиннее 32 байтов — столько его помещается в
+ *         кадр Wi-Fi; пустое имя — сети нет.
+ */
+bool is_wifi_network(const std::string &name)
+{
+    return name.size() <= 32;
+}
+
+/**
+ * @brief Проверяет пароль для свойства @c wifi.password.
+ * @param password Пароль.
+ * @return @c true, если пароль пустой — сеть открытая, — или в нём 8–63
+ *         знака (пароль WPA), или 64 шестнадцатеричные цифры (сам ключ).
+ */
+bool is_wifi_password(const std::string &password)
+{
+    if (password.empty() || (password.size() >= 8 && password.size() <= 63))
+        return true;
+    return password.size() == 64
+        && std::all_of(password.begin(), password.end(),
+                       [](char c) { return std::isxdigit(static_cast<unsigned char>(c)) != 0; });
+}
+
 }
 
 
@@ -65,7 +93,10 @@ bool is_language(const std::string &code)
  * значение @c video.mode при запуске передаёт терминалу moka::app, а
  * значение @c language — движку ff moka::shell::forth, когда создаёт его;
  * новые значения сразу применяют обработчики изменения, которые задаёт
- * moka::shell::forth.
+ * moka::shell::forth. Сеть и пароль Wi-Fi при запуске передаёт станции
+ * Wi-Fi moka::app, а потом — слово @c wifi-connect: обработчиков изменения
+ * у них нет, имя и пароль меняют по одному, и подключаться с половиной
+ * новых значений было бы рано.
  */
 
 moka::property<int> moka::shell::properties::video_mode{
@@ -103,3 +134,37 @@ moka::property<std::string> moka::shell::properties::language{
                       "язык и запоминает его."),
      .requires_restart = false},
     std::string{"ru"}, &moka::shell::p::is_language};
+
+moka::property<std::string> moka::shell::properties::wifi_network{
+    {.name = "wifi.network",
+     .manual =
+         "( -- p )" FF_SEE_ALSO("wifi.password wifi-connect .wifi pr!") "  "
+         FF_TR_EN("Wi-Fi network\n"
+                  "The name of the Wi-Fi network the board connects to: at start, unless the "
+                  "name is empty, and with *wifi-connect*. *\"Home\" wifi.network pr!* sets it; "
+                  "it is used from the next *wifi-connect* or start, and *wifi.network "
+                  "pr-reset* stops the board connecting at start. The name is up to 32 bytes. "
+                  "*.wifi* lists the networks the board hears.")
+             FF_TR_RU("Сеть Wi-Fi\n"
+                      "Имя сети Wi-Fi, к которой подключается плата: при запуске, если имя не "
+                      "пустое, и словом *wifi-connect*. Задаёт его *\"Home\" wifi.network pr!*; "
+                      "действует оно со следующего *wifi-connect* или запуска, а *wifi.network "
+                      "pr-reset* отменяет подключение при запуске. Имя — до 32 байтов. Сети, "
+                      "которые слышит плата, выводит *.wifi*."),
+     .requires_restart = false},
+    std::string{}, &moka::shell::p::is_wifi_network};
+
+moka::property<std::string> moka::shell::properties::wifi_password{
+    {.name = "wifi.password",
+     .manual =
+         "( -- p )" FF_SEE_ALSO("wifi.network wifi-connect pr!") "  "
+         FF_TR_EN("Wi-Fi password\n"
+                  "The password of network *wifi.network*: 8–63 characters, or empty for an "
+                  "open network. It is kept, and *.pr* shows it, in plain text. It is used "
+                  "from the next *wifi-connect* or start.")
+             FF_TR_RU("Пароль Wi-Fi\n"
+                      "Пароль сети *wifi.network*: 8–63 знака, а у открытой сети — пустой. Он "
+                      "хранится и показывается в *.pr* открытым текстом. Действует он со "
+                      "следующего *wifi-connect* или запуска."),
+     .requires_restart = false},
+    std::string{}, &moka::shell::p::is_wifi_password};

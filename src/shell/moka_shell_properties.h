@@ -27,6 +27,15 @@ public:
      *        (свойство @c language).
      */
     static moka::property<std::string> language;
+
+    /**
+     * @brief Сеть Wi-Fi, к которой подключается плата: при запуске, если
+     *        имя не пустое, и словом @c wifi-connect (свойство @c wifi.network).
+     */
+    static moka::property<std::string> wifi_network;
+
+    /** @brief Пароль сети Wi-Fi, открытым текстом (свойство @c wifi.password). */
+    static moka::property<std::string> wifi_password;
 };
 
 }

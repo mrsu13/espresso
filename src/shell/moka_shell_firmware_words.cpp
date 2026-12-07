@@ -104,8 +104,8 @@ std::array<char, BUILD_DIGITS + 1> firmware_build(const esp_app_desc_t &app)
  * @brief Возвращает текстовое поле описания приложения для вывода.
  *
  * Поле может быть без нулевого байта, а в образе, который ещё не
- * проверен, — с любыми байтами: управляющие знаки заменяются на @c ?,
- * чтобы образ не мог управлять терминалом.
+ * проверен, — с любыми байтами: текст очищается
+ * (moka::vt::utf8::printable()), чтобы образ не мог управлять терминалом.
  *
  * @param field Поле: версия или имя проекта.
  * @return Текст поля.
@@ -113,14 +113,7 @@ std::array<char, BUILD_DIGITS + 1> firmware_build(const esp_app_desc_t &app)
 template<std::size_t SIZE>
 std::string firmware_text(const char (&field)[SIZE])
 {
-    std::string text{field, ::strnlen(field, SIZE)};
-    for (char &byte : text)
-    {
-        const auto code = static_cast<unsigned char>(byte);
-        if (code < 0x20 || code == 0x7f)
-            byte = '?';
-    }
-    return text;
+    return moka::vt::utf8::printable(std::string_view{field, ::strnlen(field, SIZE)});
 }
 
 /**

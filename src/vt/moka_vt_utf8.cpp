@@ -23,9 +23,10 @@
  * Шаг по знакам и их счёт полагаются на то, что текст — правильный UTF-8:
  * знак начинается с любого байта, кроме продолжающего (0x80–0xBF). Такой
  * текст получается из кодов знаков (encode()), проверяется
- * is_printable_line() или читается по знакам (decode()). Один знак
- * занимает одно знакоместо: знаков двойной ширины и комбинируемых знаков
- * в шрифте нет (раздел 6.1 документа об устройстве).
+ * is_printable_line() или читается по знакам (decode()); из любых байтов
+ * его делает printable(). Один знак занимает одно знакоместо: знаков
+ * двойной ширины и комбинируемых знаков в шрифте нет (раздел 6.1
+ * документа об устройстве).
  */
 
 
@@ -228,4 +229,40 @@ bool moka::vt::utf8::is_printable_line(std::string_view text)
         index += count;
     }
     return true;
+}
+
+/**
+ * @brief Делает из любых байтов текст, который можно показать: правильный
+ *        UTF-8 из одних печатных знаков.
+ *
+ * Знак, который не печатный (is_printable()), заменяется на @c ?, и каждый
+ * байт испорченной записи (decode()) — тоже. Так выводят текст, который
+ * пришёл извне и может быть каким угодно, — имя сети Wi-Fi, поля образа
+ * прошивки: управлять терминалом он не может.
+ *
+ * @param bytes Байты.
+ * @return Текст UTF-8 из печатных знаков.
+ */
+std::string moka::vt::utf8::printable(std::string_view bytes)
+{
+    std::string text;
+    text.reserve(bytes.size());
+    std::size_t index = 0;
+    while (index < bytes.size())
+    {
+        std::uint32_t code_point = 0;
+        const std::size_t count = decode(bytes, index, code_point);
+        if (count == 0)
+        {
+            text += '?';
+            ++index;
+            continue;
+        }
+        if (is_printable(code_point))
+            text.append(bytes.substr(index, count));
+        else
+            text += '?';
+        index += count;
+    }
+    return text;
 }

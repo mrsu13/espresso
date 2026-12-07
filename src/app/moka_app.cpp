@@ -116,15 +116,18 @@ constexpr int RESET_CHECK_POLLS = 10;
  * без неё оболочка держит историю строк только в памяти, — из NVS
  * читаются свойства (moka::base_property::load_all()), а если K1 держат,
  * пока плата запускается, свойства получают значения по умолчанию
- * (moka::base_property::reset_all(), is_reset_requested()); запускается
- * терминал — VGA в видеорежиме свойства @c video.mode, PS/2, UART0, — на
- * него выводятся сведения о плате (см. hello(); объём свободной памяти в
- * них учитывает память терминала), и запускается оболочка Форта.
+ * (moka::base_property::reset_all(), is_reset_requested()). Если свойство
+ * @c wifi.network не пустое, станция Wi-Fi начинает подключаться к сети в
+ * фоне. Запускается терминал — VGA в видеорежиме свойства @c video.mode,
+ * PS/2, UART0, — на него выводятся сведения о плате (см. hello(); объём
+ * свободной памяти в них учитывает память терминала и Wi-Fi), и
+ * запускается оболочка Форта.
  */
 moka::app::app()
     : _button{moka::p::BUTTON_GPIO, "K1"}
     , _terminal{}
-    , _shell{_terminal, _sd_card}
+    , _wifi{}
+    , _shell{_terminal, _sd_card, _wifi}
     , _press_start_us{0}
     , _is_press_pending{false}
 {
@@ -145,6 +148,15 @@ moka::app::app()
         != ESP_OK)
         MOKA_LOGW("Properties not loaded; defaults are used.");
 
+    // Wi-Fi: если сеть задана, плата подключается к ней в фоне, а итог
+    // оболочка сообщит перед приглашением. Драйвер запускается до
+    // терминала: его память во внутренней ОЗУ занята раньше, чем буфер
+    // кадра берёт свою, — иначе в больших видеорежимах её могло бы не
+    // остаться (раздел 7.10 документа об устройстве).
+    const std::string &network = moka::shell::properties::wifi_network.value();
+    if (!network.empty())
+        _wifi.connect(network, moka::shell::properties::wifi_password.value());
+
     // Буфер кадра оставляет в куче память Форта и запас, как при смене
     // видеорежима свойством video.mode: иначе видеорежим с большим буфером
     // кадра отнял бы память у Форта ещё до его запуска.
@@ -161,6 +173,9 @@ moka::app::app()
     // Журнал теперь идёт через терминал, и на экран попадают только
     // предупреждения и ошибки (раздел 6.4 документа об устройстве).
     esp_log_level_set("*", ESP_LOG_WARN);
+    // Уровень «*» забыл уровни меток: сообщения драйвера Wi-Fi снова
+    // оставляются только ошибками.
+    moka::wifi::station::quiet_log();
 #ifndef NDEBUG
     // Вызовы ESP_LOGD программы компилируются всегда (LOG_LOCAL_LEVEL в
     // src/CMakeLists.txt), а выводятся только здесь, в сборках с
@@ -372,7 +387,8 @@ R"(          _              Version .... %s, %s
     // показана выше. Буфер статический: стек главной задачи — всего 3,5 КБ.
     static std::array<char, 1024> text;
     std::snprintf(text.data(), text.size(), BANNER_FMT, desc->version, slot, chip,
-                  info.revision / 100, info.revision % 100, info.cores, wireless.c_str(), flash, psram,
+                  info.revision / 100, info.revision % 100, info.cores, wireless.c_str(), flash,
+                  psram,
                   heap_caps_get_total_size(MALLOC_CAP_32BIT | MALLOC_CAP_INTERNAL) / 1024,
                   heap_caps_get_free_size(MALLOC_CAP_32BIT | MALLOC_CAP_INTERNAL) / 1024, sdcard,
                   mac[0], mac[1], mac[2], mac[3], mac[4], mac[5], esp_get_idf_version(),
