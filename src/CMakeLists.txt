@@ -26,6 +26,7 @@ idf_component_register(INCLUDE_DIRS ${moka_inc_dir_list}
                                      esp_driver_spi
                                      esp_driver_uart
                                      esp_event
+                                     esp_http_client
                                      esp_netif
                                      esp_partition
                                      esp_psram

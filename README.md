@@ -26,7 +26,10 @@ keep a backup: a board accepts only updates signed with the key its firmware was
 The flash holds two firmware slots (`partitions.csv`): `"moka.bin" firmware-update` writes a
 signed image from the SD card into the free slot, checks it and restarts into it; the new
 firmware confirms itself once the shell has started, otherwise the next start returns to the
-previous one. `.firmware` lists the slots.
+previous one. `.firmware` lists the slots. Over Wi-Fi, `firmware-update` takes an address instead
+of a file: serve the build directory with `python3 -m http.server 8000` and run
+`"http://<computer>:8000/moka.bin" firmware-update`. Plain HTTP is enough, because the signature
+proves the image.
 
 `.wifi` lists the Wi-Fi networks the board hears (2.4 GHz only). `"Home" wifi.network pr!` and
 `"password" wifi.password pr!` set the network to use; the password is kept and shown in plain
@@ -57,6 +60,7 @@ The whole program is one ESP-IDF component, `src` (see `src/CMakeLists.txt`):
     and `std::string`, on yyjson; host tests in `test/s11n`.
   * `src/firmware`: firmware updates (`moka::firmware`): writing a signed image into the free
     firmware slot and checking it, the slots and their state, and confirming new firmware.
+  * `src/net`: downloads over HTTP (`moka::net`), for firmware updates over the network.
   * `src/wifi`: the Wi-Fi station (`moka::wifi`): connecting, reconnecting and searching for
     networks.
   * `src/property`: properties — settings kept across restarts, each declared once with help in
