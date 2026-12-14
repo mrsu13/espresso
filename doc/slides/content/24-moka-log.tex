@@ -1,0 +1,175 @@
+% Пункт плана <<Журнал и часы>>: журнал Moka во флеш-памяти~--- записи без
+% текста, кольцо секторов, уровни и метки,~--- и часы: серверы времени,
+% часовой пояс, шкала времени журнала. Факты~--- по разделам 7.11 и 7.12
+% документа об устройстве (doc/ref/md/40-design.md), коду src/log,
+% src/clock, src/tools/moka_log.h, src/shell/moka_shell_log_words.cpp и
+% moka_shell_clock_words.cpp. В примере вывода версия~--- настоящий коммит,
+% номер сборки и время~--- для примера.
+
+\subsection{Журнал и часы}
+
+\begin{frame}[fragile]{Журнал во флеш-памяти}
+\begin{minted}[fontsize=\fontsize{6}{7.2}\selectfont]{text}
+> .log
+2026-12-15 09:12:01.204 I log: Boot: Moka 0.1.0-f014547, build a41c7e02; reset: power-on.
+2026-12-15 09:12:01.650 W app: Properties reset to defaults: K1 was held at startup.
+2026-12-15 09:12:09.418 I log: Clock set by SNTP.
++00:00:00.000 I log: Boot: Moka 0.1.0-f014547, build a41c7e02; reset: power-on.
++00:00:00.402 W app: No SD card.
+\end{minted}
+    \small
+    \begin{itemize}
+        \item Свой раздел флеш-памяти на 48~КБ, который появляется после прошивки по USB: журнал переживает перезапуск и пропадание питания~--- видно, что было перед сбоем. Новая прошивка начинает его заново.
+        \item \word{.log} выводит время, уровень, метку модуля и сообщение; \word{\symbol{34}moka.log\symbol{34} log-save} пишет журнал текстом на SD-карту, \word{log-clear} стирает.
+        \item Первые записи плата сделала, ещё не зная времени: его дала запись о часах. Запуск без сети датировать нечем~--- время от запуска.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Запись без текста}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+\begin{minted}[fontsize=\scriptsize]{cpp}
+MOKA_LOGW("No SD card.");
+// Макрос раскрывается примерно так:
+static constexpr moka::log::site site{
+    "No SD card.",        // строка формата
+    MOKA_LOG_TAG,         // метка файла: "app"
+    __FILE__, __LINE__,   // откуда вызов
+    severity::warning};
+moka::log::journal::write(site /*, аргументы */);
+\end{minted}
+        \column{0.42\textwidth}
+        \centering
+        \scriptsize
+        \renewcommand{\arraystretch}{1.05}
+        \begin{tabular}{@{}lrl@{}}
+            \toprule
+            \textbf{Поле} & \textbf{Байты} & \textbf{Что} \\
+            \midrule
+            \fn{size} & 2 & длина записи \\
+            уровень & 1 & и «время известно» \\
+            \fn{n\_values} & 1 & число значений \\
+            \fn{seq} & 4 & номер записи \\
+            \fn{timestamp} & 8 & мкс от 2026-01-01 UTC \\
+            \fn{site} & 4 & адрес описателя \\
+            значения & \ldots & байт длины и байты \\
+            \fn{crc32} & 4 & сумма всего выше \\
+            \bottomrule
+        \end{tabular}
+    \end{columns}
+
+    \vspace{2mm}
+    \small
+    \begin{itemize}
+        \item Описатель вызова~--- постоянный объект во флеш-памяти, запись хранит его адрес: с двумя числами~--- 34 байта, в журнале около 1\,300 таких записей. Текст собирает \word{.log} по строке формата.
+        \item Адрес годится: журнал другой сборки стирается при её первом запуске.
+        \item Аргументы компилятор проверяет по строке формата, как у \fn{printf}: так нашлись две ошибки в загрузчике ULP.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Кольцо секторов}
+    \centering
+    \begin{tikzpicture}[x=1mm, y=1mm,
+            sec/.style={draw=bc, color=tc, font=\sffamily\scriptsize, minimum width=10mm,
+                        minimum height=7mm, inner sep=0.3mm, anchor=west},
+            part/.style={draw=bc, color=tc, font=\sffamily\tiny, minimum height=6mm,
+                         inner sep=0.5mm, anchor=west, align=center}]
+        % Раздел: 12 секторов; номер в заголовке растёт.
+        \foreach \i/\n/\c in {0/13/c8, 1/14/c8, 2/15/c8, 3/16/c8, 4/17/c8, 5/18/c6, 6/7/c3,
+                              7/8/c8, 8/9/c8, 9/10/c8, 10/11/c8, 11/12/c8}
+            \node[sec, fill=\c] (s\i) at (\i*10.5, 0) {№\,\n};
+        \node[note, anchor=south east] at ($(s5.north east)+(0,1)$) {текущий};
+        \node[note, anchor=south west] at ($(s6.north west)+(0,1)$) {самый старый~--- сотрётся следующим};
+        % Текущий сектор крупнее: заголовок, записи, стёртая флеш-память.
+        \node[part, fill=c1, minimum width=26mm] (head) at (6, -14) {заголовок, 20~Б:\\MLOG, сборка, №\,18, CRC};
+        \node[part, fill=c4, minimum width=12mm] (r1) at (head.east) {запись};
+        \node[part, fill=c4, minimum width=12mm] (r2) at (r1.east) {запись};
+        \node[part, fill=c4, minimum width=12mm] (r3) at (r2.east) {запись};
+        \node[part, fill=white, minimum width=46mm] (free) at (r3.east) {0xFF: стёрто~--- конец записей};
+        \draw[wire, densely dashed] (s5.south west) -- (head.north west);
+        \draw[wire, densely dashed] (s5.south east) -- (free.north east);
+    \end{tikzpicture}
+
+    \vspace{2mm}
+    \raggedright\small
+    \begin{itemize}
+        \item 12 секторов по 4~КБ: столько флеш-память стирает за раз. Сектор заполнился~--- стирается самый старый: каждый стирается раз за оборот.
+        \item При запуске: наибольший номер~--- текущий сектор, стёртая флеш-память~--- конец записей. Оборванную запись выдаёт сумма.
+        \item Не LittleFS: она не пишет на место и кольцо в файле копировала бы снова и снова.
+        \item Запись ждёт в очереди в PSRAM, во флеш-память её пишет задача журнала раз в секунду.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Уровни и метки}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \centering
+        \scriptsize
+        \renewcommand{\arraystretch}{1.1}
+        \begin{tabular}{@{}L{23mm}L{21mm}L{21mm}@{}}
+            \toprule
+            \textbf{Сообщение} & \textbf{Флеш-память} & \textbf{Экран и UART0} \\
+            \midrule
+            ошибка, \newline предупреждение & всегда & всегда \\
+            сведения & всегда & выбранные метки \\
+            отладка & выбранные метки & выбранные метки \\
+            \bottomrule
+        \end{tabular}
+        \column{0.42\textwidth}
+\begin{minted}[fontsize=\scriptsize]{text}
+> -1 log.debug.enabled pr!
+> "vt shell" log.debug.tags pr!
+\end{minted}
+    \end{columns}
+
+    \vspace{2mm}
+    \small
+    \begin{itemize}
+        \item Метка~--- \word{MOKA\_LOG\_TAG} файла: \word{\symbol{34}vt\symbol{34}}, \word{\symbol{34}shell\symbol{34}}, \word{\symbol{34}ulp\symbol{34}}… Она выбрана, если \word{log.debug.enabled} включено и метка есть в \word{log.debug.tags} или список пуст.
+        \item Куда попадёт сообщение, решает одна проверка в \fn{moka::log}; \fn{esp\_log\_level\_set()} ESP-IDF не годится: он задаёт уровень метке и не знает о флеш-памяти.
+        \item Для занятия: с пустым списком загрузчик ULP при каждом запуске пишет 20 строк \word{branch offset}; \word{\symbol{34}vt shell\symbol{34}} оставляет терминал и оболочку.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Часы}
+    \centering
+    \begin{tikzpicture}[x=1mm, y=1mm,
+            rec/.style={circle, fill=c4, draw=bc, inner sep=0.8mm},
+            clk/.style={circle, fill=c5, draw=bc, inner sep=0.8mm},
+            moved/.style={wire, -{Stealth}, densely dashed}]
+        \draw[wire, -{Stealth}] (0,0) -- (106,0);
+        \node[note, anchor=west] at (107,0) {время журнала};
+        \draw[wire, -{Stealth}] (0,14) -- (106,14);
+        \node[note, anchor=west] at (107,14) {настоящее время};
+        % Пока время не известно, шкала журнала продолжает прошлые записи.
+        \node[rec] (a) at (8,0) {};
+        \node[rec] (b) at (20,0) {};
+        \node[clk] (l) at (32,0) {};
+        \node[note, anchor=north] at (8,-1.5) {запуск};
+        \node[note, anchor=north] at (32,-1.5) {SNTP: $L$};
+        % Те же записи на шкале настоящего времени: сдвиг на W - L.
+        \node[rec] (a2) at (48,14) {};
+        \node[rec] (b2) at (60,14) {};
+        \node[clk] (w) at (72,14) {};
+        \node[note, anchor=south] at (72,15.5) {$W$};
+        \draw[moved] (a) -- (a2);
+        \draw[moved] (b) -- (b2);
+        \draw[moved] (l) -- node[note, right=1mm, pos=0.45]{$+ (W - L)$} (w);
+        % После постановки часов шкалы совпадают.
+        \node[rec] (c) at (86,0) {};
+        \node[rec] (d) at (98,0) {};
+        \node[rec] (c2) at (86,14) {};
+        \node[rec] (d2) at (98,14) {};
+        \draw[wire, -{Stealth}] (c) -- (c2);
+        \draw[wire, -{Stealth}] (d) -- (d2);
+        \node[note, anchor=north] at (92,-1.5) {время известно};
+    \end{tikzpicture}
+
+    \vspace{2mm}
+    \raggedright\small
+    \begin{itemize}
+        \item Часов с батарейкой нет: время дают серверы времени (SNTP, \word{ntp.server1}…\word{ntp.server3}), когда подключился Wi-Fi, или \word{\symbol{34}2026-12-15 09:30\symbol{34} clock!}. Программный перезапуск часы переживают, пропадание питания и K2~--- нет.
+        \item Время записи~--- микросекунды от 2026-01-01 UTC, 64 бита. Пока время не известно, шкала продолжает последнюю запись, а запись о часах потом сдвигает такие записи на $W - L$.
+        \item Пояс~--- \word{time.zone} в виде POSIX TZ: \word{MSK-3}, знак обратный. \word{.clock} выводит дату, время и откуда они.
+    \end{itemize}
+\end{frame}

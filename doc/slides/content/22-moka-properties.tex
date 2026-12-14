@@ -39,60 +39,59 @@
 \end{frame}
 
 \begin{frame}[fragile]{.pr: все свойства}
-    % Таблица разрезана по черте между свойствами 4 и 5.
+    % Слева~--- начало вывода .pr (libfort, те же вызовы, что у слова),
+    % справа~--- все свойства коротко: на один кадр вывод всех 13 не помещается.
     \begin{columns}[T,onlytextwidth]
-        \column{0.38\textwidth}
-\begin{minted}[fontsize=\fontsize{5.2}{5.7}\selectfont, escapeinside=@@]{text}
-╭───┬────────────────────────────────────────╮
-│ 1 │ @\textbf{Язык}@                                   │
-│   │ Имя ........... language               │
-│   │ Тип ........... string                 │
-│   │ По умолчанию .. "ru"                   │
-├───┼────────────────────────────────────────┤
-│ 2 │ @\textbf{Автоматическое обновление}@              │
-│   │ Имя ........... upgrade.auto.enabled   │
-│   │ Тип ........... bool                   │
-│   │ По умолчанию .. -1                     │
-├───┼────────────────────────────────────────┤
-│ 3 │ @\textbf{Интервал проверки обновлений, часы}@     │
-│   │ Имя ........... upgrade.check.interval │
-│   │ Тип ........... int32                  │
-│   │ По умолчанию .. 24                     │
-├───┼────────────────────────────────────────┤
-│ 4 │ @\textbf{Адрес обновлений}@                       │
-│   │ Имя ........... upgrade.url            │
-│   │ Тип ........... string                 │
-│   │ По умолчанию .. ""                     │
+        \column{0.39\textwidth}
+\begin{minted}[fontsize=\fontsize{5.5}{6}\selectfont, escapeinside=@@]{text}
+╭───┬───────────────────────────────────╮
+│ 1 │ @\textbf{Язык}@                              │
+│   │ Имя ........... language          │
+│   │ Тип ........... string            │
+│   │ По умолчанию .. "ru"              │
+├───┼───────────────────────────────────┤
+│ 2 │ @\textbf{Отладочные сообщения}@              │
+│   │ Имя ........... log.debug.enabled │
+│   │ Тип ........... bool              │
+│   │ Значение ...... -1                │
+│   │ По умолчанию .. 0                 │
+├───┼───────────────────────────────────┤
+│ 3 │ @\textbf{Метки отладки}@                     │
+│   │ Имя ........... log.debug.tags    │
+│   │ Тип ........... string            │
+│   │ Значение ...... "vt shell"        │
+│   │ По умолчанию .. ""                │
+├───┼───────────────────────────────────┤
+  …
 \end{minted}
-        \column{0.38\textwidth}
-\begin{minted}[fontsize=\fontsize{5.2}{5.7}\selectfont, escapeinside=@@]{text}
-├───┼────────────────────────────────────────┤
-│ 5 │ @\textbf{Видеорежим}@                             │
-│   │ Имя ........... video.mode             │
-│   │ Тип ........... int32                  │
-│   │ По умолчанию .. 2                      │
-├───┼────────────────────────────────────────┤
-│ 6 │ @\textbf{Сеть Wi-Fi}@                             │
-│   │ Имя ........... wifi.network           │
-│   │ Тип ........... string                 │
-│   │ Значение ...... "moka-lab"             │
-│   │ По умолчанию .. ""                     │
-├───┼────────────────────────────────────────┤
-│ 7 │ @\textbf{Пароль Wi-Fi}@                           │
-│   │ Имя ........... wifi.password          │
-│   │ Тип ........... string                 │
-│   │ Значение ...... "12345678"             │
-│   │ По умолчанию .. ""                     │
-╰───┴────────────────────────────────────────╯
-\end{minted}
-        \column{0.22\textwidth}
-        \footnotesize
+        \column{0.59\textwidth}
+        \centering
+        \scriptsize
+        \renewcommand{\arraystretch}{0.9}
+        \begin{tabular}{@{}lll@{}}
+            \toprule
+            \textbf{Свойство} & \textbf{Тип} & \textbf{По умолчанию} \\
+            \midrule
+            \word{language} & \word{string} & \word{\symbol{34}ru\symbol{34}} \\
+            \word{log.debug.enabled} & \word{bool} & \word{0} \\
+            \word{log.debug.tags} & \word{string} & \word{\symbol{34}\symbol{34}} \\
+            \word{ntp.server1} & \word{string} & \word{\symbol{34}0.pool.ntp.org\symbol{34}} \\
+            \word{ntp.server2} & \word{string} & \word{\symbol{34}1.pool.ntp.org\symbol{34}} \\
+            \word{ntp.server3} & \word{string} & \word{\symbol{34}time.cloudflare.com\symbol{34}} \\
+            \word{time.zone} & \word{string} & \word{\symbol{34}MSK-3\symbol{34}} \\
+            \word{upgrade.auto.enabled} & \word{bool} & \word{-1} \\
+            \word{upgrade.check.interval} & \word{int32} & \word{24} \\
+            \word{upgrade.url} & \word{string} & \word{\symbol{34}\symbol{34}} \\
+            \word{video.mode} & \word{int32} & \word{2} \\
+            \word{wifi.network} & \word{string} & \word{\symbol{34}\symbol{34}} \\
+            \word{wifi.password} & \word{string} & \word{\symbol{34}\symbol{34}} \\
+            \bottomrule
+        \end{tabular}
+
+        \raggedright\footnotesize
         \begin{itemize}
-            \item Значение~--- только если оно не по умолчанию.
-            \item Логическое свойство~--- флаг Форта: \texttt{-1} или \texttt{0}.
-            \item Пароль Wi-Fi~--- открытым текстом.
-            \item Справка~--- \word{man video.mode}.
-            \item На плате таблица одна, здесь она разбита на два столбца.
+            \item \word{.pr} выводит все 13 свойств по имени; слева~--- начало его вывода. Значение~--- только если оно не по умолчанию.
+            \item Логическое свойство~--- флаг Форта: \texttt{-1} или \texttt{0}. Пароль Wi-Fi~--- открытым текстом; справка~--- \word{man video.mode}.
         \end{itemize}
     \end{columns}
 \end{frame}
@@ -173,7 +172,7 @@ video_mode.set_change_handler(
     \raggedright\small
     \begin{itemize}
         \item ESP-IDF настраивается при сборке (Kconfig, \cmd{idf.py menuconfig}). Все настройки~--- в \fpath{sdkconfig}; первая сборка создаёт его из \fpath{sdkconfig.defaults}.
-        \item В git~--- только \fpath{sdkconfig.defaults}: 41 настройка, которая отличается от умолчаний ESP-IDF, с комментариями, зачем каждая. Поменяли его~--- удалите \fpath{sdkconfig}: прежний хранит старые значения.
+        \item В git~--- только \fpath{sdkconfig.defaults}: 42 настройки, которые отличаются от умолчаний ESP-IDF, с комментариями, зачем каждая. Поменяли его~--- удалите \fpath{sdkconfig}: прежний хранит старые значения.
         \item Настройки сборки меняет только новая прошивка, свойства~--- слово на плате.
     \end{itemize}
 \end{frame}

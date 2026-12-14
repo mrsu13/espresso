@@ -10,13 +10,15 @@
     \begin{tikzpicture}[x=1mm, y=1mm,
             lay/.style={draw=bc, color=tc, align=center, font=\sffamily\scriptsize,
                         inner sep=0.8mm, drop shadow}]
-        \node[lay, fill=c8, minimum width=119mm, minimum height=6mm] at (59.5,0) {ESP-IDF 6.1, FreeRTOS};
+        \node[lay, fill=c8, minimum width=60mm, minimum height=6mm] at (30,0) {ESP-IDF 6.1, FreeRTOS};
+        \node[lay, fill=c7, minimum width=57mm, minimum height=6mm] at (90.5,0) {журнал \fn{moka::log}, часы \fn{moka::clock}};
         \node[lay, fill=c5, minimum width=47mm, minimum height=6mm] at (23.5,7) {\fn{moka::firmware}, \fn{upgrade}, \fn{wifi}, \fn{net}};
         \node[lay, fill=c6, minimum width=70mm, minimum height=6mm] at (84,7) {драйверы \fn{moka::vga}, \fn{gfx}, \fn{ps2}, \fn{sound}, \fn{sd\_card}, \fn{button}};
         \node[lay, fill=c1, minimum width=119mm, minimum height=6mm] at (59.5,14) {терминал \fn{moka::vt}: экран знакомест, поток вывода, ввод, редактор строки};
         \node[lay, fill=c4, minimum width=58.5mm, minimum height=6mm] at (29.25,21) {полноэкранный редактор \fn{moka::editor}};
         \node[lay, fill=c4, minimum width=58.5mm, minimum height=6mm] at (89.75,21) {оболочка \fn{moka::shell}: ff, слова, история};
         \node[lay, fill=c2, minimum width=119mm, minimum height=6mm] at (59.5,28) {приложение \fn{moka::app}: запуск, кнопка K1};
+        \node[note, anchor=west] at (121,0) {4 тыс.};
         \node[note, anchor=west] at (121,7) {32 тыс. строк};
         \node[note, anchor=west] at (121,14) {9 тыс.};
         \node[note, anchor=west] at (121,21) {10 тыс.};
@@ -35,7 +37,7 @@
 \begin{frame}{Задачи и ядра}
     \centering
     \footnotesize
-    \renewcommand{\arraystretch}{1.06}
+    \renewcommand{\arraystretch}{1.0}
     \begin{tabular}{@{}L{34mm}L{10mm}L{86mm}@{}}
         \toprule
         \textbf{Задача} & \textbf{Ядро} & \textbf{Что делает} \\
@@ -45,6 +47,7 @@
         UART0 & 0 & кладёт байты с ПК в ту же очередь ввода \\
         главная, \fn{app\_main} & 0 & запуск, затем опрос кнопки K1 каждые 10~мс \\
         проверка обновлений & 0 & создаётся на время проверки и записи образа; стек 8~КБ \\
+        журнал & 0 & пишет записи во флеш-память раз в секунду; стек 3~КБ \\
         прерывание VGA & 1 & готовит строки развёртки \\
         драйверы PS/2 & любое & скан-коды в клавиши, состояние мыши \\
         таймер курсора & --- & мигание раз в секунду; пропускается, если терминал занят \\
@@ -55,7 +58,7 @@
     \raggedright\small
     \begin{itemize}
         \item На ядре 1~--- только прерывание VGA, задачи Moka~--- на ядре 0.
-        \item Долгий цикл Форта отнял бы ядро 0 у задачи простоя, и сработал бы сторожевой таймер ESP-IDF. Поэтому обратный вызов ff раз в 100~мс отдаёт процессор на 1~мс~--- около 1~\% скорости.
+        \item Долгий цикл Форта отнял бы ядро 0 у задачи простоя, и сработал бы сторожевой таймер ESP-IDF, поэтому ff раз в 100~мс отдаёт процессор на 1~мс~--- около 1~\% скорости.
     \end{itemize}
 \end{frame}
 
