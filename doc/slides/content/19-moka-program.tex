@@ -11,22 +11,24 @@
             lay/.style={draw=bc, color=tc, align=center, font=\sffamily\scriptsize,
                         inner sep=0.8mm, drop shadow}]
         \node[lay, fill=c8, minimum width=110mm, minimum height=6mm] at (55,0) {ESP-IDF 6.1, FreeRTOS};
-        \node[lay, fill=c6, minimum width=110mm, minimum height=6mm] at (55,7) {драйверы \fn{moka::vga}, \fn{gfx}, \fn{ps2}, \fn{sound}, \fn{sd\_card}, \fn{button}~--- переработанный код FabGL};
+        \node[lay, fill=c5, minimum width=38mm, minimum height=6mm] at (19,7) {\fn{moka::firmware}, \fn{wifi}, \fn{net}};
+        \node[lay, fill=c6, minimum width=70mm, minimum height=6mm] at (75,7) {драйверы \fn{moka::vga}, \fn{gfx}, \fn{ps2}, \fn{sound}, \fn{sd\_card}, \fn{button}};
         \node[lay, fill=c1, minimum width=110mm, minimum height=6mm] at (55,14) {терминал \fn{moka::vt}: экран знакомест, поток вывода, ввод, редактор строки};
         \node[lay, fill=c4, minimum width=54mm, minimum height=6mm] at (27,21) {полноэкранный редактор \fn{moka::editor}};
         \node[lay, fill=c4, minimum width=54mm, minimum height=6mm] at (83,21) {оболочка \fn{moka::shell}: ff, слова, история};
         \node[lay, fill=c2, minimum width=110mm, minimum height=6mm] at (55,28) {приложение \fn{moka::app}: запуск, кнопка K1};
         \node[note, anchor=west] at (112,7) {30 тыс. строк};
         \node[note, anchor=west] at (112,14) {9 тыс.};
-        \node[note, anchor=west] at (112,21) {7 тыс.};
+        \node[note, anchor=west] at (112,21) {9 тыс.};
         \node[note, anchor=west] at (112,28) {2 тыс.};
     \end{tikzpicture}
 
-    \vspace{3mm}
+    \vspace{2mm}
     \raggedright\small
     \begin{itemize}
         \item Драйверы взяты из FabGL и переписаны по руководству по стилю: пространства имён, класс на файл, документация на русском. Строки посчитаны вместе с комментариями.
         \item Терминал и оба редактора от ESP-IDF не зависят: их проверки, 5,5 тыс. строк, собираются на ПК с санитайзерами адресов и неопределённого поведения.
+        \item Обновление прошивки \fn{moka::firmware}, Wi-Fi \fn{moka::wifi} и загрузка по HTTP \fn{moka::net}~--- 1,6 тыс. строк; их слова~--- в оболочке.
     \end{itemize}
 \end{frame}
 

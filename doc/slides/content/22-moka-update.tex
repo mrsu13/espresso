@@ -1,0 +1,166 @@
+% Пункт плана <<Отказоустойчивое обновление прошивки>>: два слота и данные
+% OTA, пробный запуск и откат, подпись вместо HTTPS, вызовы ESP-IDF,
+% обновление по Wi-Fi. Факты~--- по разделам 7.9 и 7.10 документа об
+% устройстве (doc/ref/md/40-design.md), partitions.csv, коду src/firmware,
+% src/net и src/shell/moka_shell_firmware_words.cpp и исходникам ESP-IDF 6.1
+% (esp_ota_ops.c, bootloader_utility.c). В примере вывода версии~---
+% настоящие коммиты, номера сборок~--- для примера.
+
+\subsection{Отказоустойчивое обновление прошивки}
+
+\begin{frame}{Два слота прошивки}
+    \begin{columns}[c,onlytextwidth]
+        \column{0.44\textwidth}
+        \centering
+        \begin{tikzpicture}[x=1mm, y=1mm,
+                part/.style={draw=bc, color=tc, align=center, font=\sffamily\scriptsize,
+                             text width=22mm, inner sep=0.5mm, anchor=north},
+                addr/.style={font=\ttfamily\tiny, color=tc, anchor=north east, inner sep=0.6mm},
+                side/.style={note, align=left, anchor=west}]
+            \node[part, fill=c8, minimum height=4mm] (boot) at (0,0) {загрузчик};
+            \node[part, fill=c8, minimum height=4mm] (table) at (boot.south) {таблица разделов};
+            \node[part, fill=c6, minimum height=4mm] (nvs) at (table.south) {NVS: свойства};
+            \node[part, fill=c4, minimum height=15mm] (ota0) at (nvs.south) {\textbf{ota\_0}\\1984~КБ};
+            \node[part, fill=c0, minimum height=15mm] (ota1) at (ota0.south) {\textbf{ota\_1}\\1984~КБ};
+            \node[part, fill=c1, minimum height=4mm] (otadata) at (ota1.south) {otadata, 8~КБ};
+            \node[part, fill=white, minimum height=4mm] (free) at (otadata.south) {свободно, 56~КБ};
+            \foreach \nm/\ad in {boot/0x1000, table/0x8000, nvs/0x9000, ota0/0x10000,
+                                 ota1/0x200000, otadata/0x3F0000, free/0x3F2000}
+                \node[addr] at (\nm.north west) {\ad};
+            \node[addr] at (free.south west) {0x400000};
+            \node[side] (run) at ($(ota0.east)+(5,0)$) {работает};
+            \node[side] (next) at ($(ota1.east)+(5,0)$) {сюда пишет\\\word{firmware-update}};
+            \node[side] (which) at ($(otadata.east)+(5,0)$) {какой слот\\запускать};
+            \foreach \nm/\to in {run/ota0, next/ota1, which/otadata}
+                \draw[wire, -{Stealth}] (\nm.west) -- (\to.east);
+        \end{tikzpicture}
+        \column{0.53\textwidth}
+        \small
+        \begin{itemize}
+            \item Во флеш-памяти на 4~МБ~--- два слота по 1984~КБ; прошивка~--- 1,6~МБ. Она работает из одного слота, а \word{firmware-update} пишет новую в другой; потом слоты меняются ролями.
+            \item Работающую прошивку обновление не трогает: прерванная или испорченная запись ей не вредит.
+            \item otadata~--- два сектора с записью о том, какой слот запускать. Новая запись идёт в другой сектор: пропадёт питание~--- загрузчик возьмёт прежнюю.
+            \item NVS~--- там же, где в прежней таблице разделов: свойства переход не теряют.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Пробный запуск и откат}
+    \begin{columns}[c,onlytextwidth]
+        \column{0.52\textwidth}
+        \centering
+        \begin{tikzpicture}[node distance=6mm and 9mm,
+                nohyph/.style={execute at begin node={\hyphenpenalty=10000\relax}},
+                st/.style={nohyph, text width=25mm, minimum height=7mm},
+                side/.style={nohyph, text width=27mm, minimum height=7mm},
+                arrlbl/.style={note, font=\sffamily\tiny, anchor=west, align=left}]
+            \node[blk=c8, st] (write) {\word{firmware-update}: запись и проверка};
+            \node[blk=c1, st, below=of write] (new) {\textbf{запустится}\\\fn{NEW}};
+            \node[blk=c5, st, below=of new] (trial) {\textbf{на пробу}\\\fn{PENDING\_VERIFY}};
+            \node[blk=c6, st, below=of trial] (valid) {\textbf{работает}\\\fn{VALID}};
+            \node[blk=c8, side, right=of write] (keep) {прервали или образ не прошёл проверку: прошивка прежняя};
+            \node[blk=c3, side, right=of trial] (aborted) {\textbf{не запустилась}, \fn{ABORTED}: загрузчик вернул прежнюю};
+            \draw[wire, -{Stealth}] (write) -- node[arrlbl, right=0.5mm]{образ цел\\и подписан} (new);
+            \draw[wire, -{Stealth}] (new) -- node[arrlbl, right=0.5mm]{перезапуск} (trial);
+            \draw[wire, -{Stealth}] (trial) -- node[arrlbl, right=0.5mm]{оболочка\\запустилась} (valid);
+            \draw[wire, -{Stealth}] (write) -- (keep);
+            \draw[wire, -{Stealth}] (trial) -- node[note, font=\sffamily\tiny, above]{сбой,} node[note, font=\sffamily\tiny, below]{K2} (aborted);
+        \end{tikzpicture}
+        \column{0.45\textwidth}
+        \small
+        \begin{itemize}
+            \item Новую прошивку загрузчик запускает один раз <<на пробу>>. Она подтверждает себя сама, когда оболочка запустилась и загрузила сохранённый словарь.
+            \item Перезапуск до подтверждения~--- сбой, зависание и кнопка K2, пропало питание~--- значит, проба не удалась: загрузчик помечает слот и запускает прежнюю прошивку.
+            \item Состояния слотов показывает \word{.firmware}. Прошивку, записанную по USB, загрузчик запускает без пробы.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Подпись вместо HTTPS}
+    \centering
+    \begin{tikzpicture}[node distance=4mm and 4mm,
+            every node/.append style={execute at begin node={\hyphenpenalty=10000\relax}}]
+        \node[blk=c8, text width=26mm] (build) {сборка:\\\fpath{moka-unsigned.bin}};
+        \node[blk=c5, text width=30mm, right=of build] (sign) {подпись закрытым ключом\\\fpath{moka\_signing\_key.pem}};
+        \node[blk=c1, text width=18mm, right=of sign] (bin) {\fpath{moka.bin}: образ и 68 байт подписи};
+        \node[blk=c4, text width=25mm, right=13mm of bin] (board) {\word{firmware-update}: проверка открытым ключом из прошивки};
+        \draw[wire, -{Stealth}] (build) -- (sign);
+        \draw[wire, -{Stealth}] (sign) -- (bin);
+        \draw[wire, -{Stealth}] (bin) -- node[note, font=\sffamily\tiny, above]{SD-карта} node[note, font=\sffamily\tiny, below]{или HTTP} (board);
+        \begin{scope}[on background layer]
+            \node[draw=bc, dashed, rounded corners, inner sep=2mm, fit=(build) (sign) (bin),
+                  label={[note, anchor=south west]north west:ПК}] {};
+            \node[draw=bc, dashed, rounded corners, inner sep=2mm, fit=(board),
+                  label={[note, anchor=south west]north west:плата}] {};
+        \end{scope}
+    \end{tikzpicture}
+
+    \vspace{3mm}
+    \raggedright\small
+    \begin{itemize}
+        \item Закрытый ключ ECDSA P-256 есть только на ПК и в git не попадает. Открытый ключ сборка встраивает в прошивку.
+        \item \word{firmware-update} проверяет хеш SHA-256 образа и подпись. Чужой, испорченный или недописанный образ отвергается, и прошивка остаётся прежней.
+        \item Каким путём пришёл образ, не важно: подделку выдаст подпись. Поэтому TLS не нужен~--- ни сертификатов, ни десятков килобайтов ОЗУ на сеанс.
+        \item Подпись проверяется при обновлении, а не при запуске: без аппаратной безопасной загрузки по USB можно переписать и сам загрузчик.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Обновление в ESP-IDF}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+\begin{minted}[fontsize=\scriptsize]{cpp}
+const esp_partition_t *slot =
+    esp_ota_get_next_update_partition(nullptr);
+esp_ota_handle_t ota;
+esp_ota_begin(slot, size, &ota);  // стереть
+while (/* есть данные */)
+    esp_ota_write(ota, buf, n);   // записать
+esp_ota_end(ota);                 // проверить
+esp_ota_set_boot_partition(slot); // otadata
+esp_restart();
+
+// Новая прошивка, когда запустилась оболочка:
+esp_ota_mark_app_valid_cancel_rollback();
+\end{minted}
+        \column{0.42\textwidth}
+        \small
+        \begin{itemize}
+            \item Проверки ошибок опущены. В Moka эти шаги~--- класс \fn{moka::firmware::update}.
+            \item Файл и загрузка по HTTP~--- лишь источники кусков: запись, проверка и перезапуск у них общие.
+            \item Буфер~--- 4~КБ внутренней ОЗУ: из PSRAM флеш-память писалась бы по 32 байта.
+            \item Размер не известен~--- слот стирается по ходу записи: \fn{OTA\_WITH\_SEQUENTIAL\_WRITES}.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Обновление по Wi-Fi}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.6\textwidth}
+\begin{minted}[fontsize=\scriptsize]{text}
+> "http://192.168.1.10:8000/moka.bin" firmware-update
+Загрузка http://192.168.1.10:8000/moka.bin…
+Образ: moka 0.1.0-a3ab0db, сборка 7c41e0b2.
+Стирание ota_1…
+Запись в ota_1: 100 %
+Проверка образа и подписи…
+Образ цел и подписан. Перезапуск…
+\end{minted}
+        {\scriptsize После перезапуска и заставки:}
+\begin{minted}[fontsize=\scriptsize]{text}
+Слов загружено из /sdcard/moka.ff: 5.
+Новая прошивка запустилась и подтвердила себя.
+> .firmware
+Слот   Версия         Сборка    Состояние
+ota_0  0.1.0-044ae64  5d2f8a19  прежняя
+ota_1  0.1.0-a3ab0db  7c41e0b2  работает
+\end{minted}
+        \column{0.37\textwidth}
+        \small
+        \begin{itemize}
+            \item Образ отдаёт любой веб-сервер: \cmd{python3 -m http.server 8000} в каталоге сборки.
+            \item Сеть~--- свойства \word{wifi.network} и \word{wifi.password}; \word{wifi-connect} подключает, дальше плата подключается при запуске сама.
+            \item С SD-карты~--- \word{\symbol{34}moka.bin\symbol{34} firmware-update}.
+            \item Ctrl+C или K1 прерывают обновление.
+        \end{itemize}
+    \end{columns}
+\end{frame}
