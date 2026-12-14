@@ -46,34 +46,45 @@
 \end{frame}
 
 \begin{frame}{Пробный запуск и откат}
-    \begin{columns}[c,onlytextwidth]
-        \column{0.52\textwidth}
-        \centering
-        \begin{tikzpicture}[node distance=6mm and 9mm,
-                nohyph/.style={execute at begin node={\hyphenpenalty=10000\relax}},
-                st/.style={nohyph, text width=25mm, minimum height=7mm},
-                side/.style={nohyph, text width=27mm, minimum height=7mm},
-                arrlbl/.style={note, font=\sffamily\tiny, anchor=west, align=left}]
-            \node[blk=c8, st] (write) {\word{firmware-update}: запись и проверка};
-            \node[blk=c1, st, below=of write] (new) {\textbf{запустится}\\\fn{NEW}};
-            \node[blk=c5, st, below=of new] (trial) {\textbf{на пробу}\\\fn{PENDING\_VERIFY}};
-            \node[blk=c6, st, below=of trial] (valid) {\textbf{работает}\\\fn{VALID}};
-            \node[blk=c8, side, right=of write] (keep) {прервали или образ не прошёл проверку: прошивка прежняя};
-            \node[blk=c3, side, right=of trial] (aborted) {\textbf{не запустилась}, \fn{ABORTED}: загрузчик вернул прежнюю};
-            \draw[wire, -{Stealth}] (write) -- node[arrlbl, right=0.5mm]{образ цел\\и подписан} (new);
-            \draw[wire, -{Stealth}] (new) -- node[arrlbl, right=0.5mm]{перезапуск} (trial);
-            \draw[wire, -{Stealth}] (trial) -- node[arrlbl, right=0.5mm]{оболочка\\запустилась} (valid);
-            \draw[wire, -{Stealth}] (write) -- (keep);
-            \draw[wire, -{Stealth}] (trial) -- node[note, font=\sffamily\tiny, above]{сбой,} node[note, font=\sffamily\tiny, below]{K2} (aborted);
-        \end{tikzpicture}
-        \column{0.45\textwidth}
-        \small
-        \begin{itemize}
-            \item Новую прошивку загрузчик запускает один раз <<на пробу>>. Она подтверждает себя сама, когда оболочка запустилась и загрузила сохранённый словарь.
-            \item Перезапуск до подтверждения~--- сбой, зависание и кнопка K2, пропало питание~--- значит, проба не удалась: загрузчик помечает слот и запускает прежнюю прошивку.
-            \item Состояния слотов показывает \word{.firmware}. Прошивку, записанную по USB, загрузчик запускает без пробы.
-        \end{itemize}
-    \end{columns}
+    \centering
+    \begin{tikzpicture}[x=1mm, y=1mm,
+            nohyph/.style={execute at begin node={\hyphenpenalty=10000\relax}},
+            who/.style={nohyph, text width=29mm, minimum height=12mm, anchor=north},
+            rec/.style={color=tc, draw=bc, fill=white, font=\ttfamily\scriptsize,
+                        minimum width=25mm, minimum height=5mm, inner sep=0.6mm},
+            arrlbl/.style={note, font=\sffamily\tiny, anchor=west}]
+        % Кто пишет в otadata: шаги слева направо, последние два~--- или-или.
+        % Цвета прошивок~--- как у слотов на прошлом кадре.
+        \node[blk=c4, who] (w1) at (17.5,0) {\textbf{прежняя прошивка}\\\word{firmware-update}:\\образ проверен};
+        \node[blk=c8, who] (w2) at (52.5,0) {\textbf{загрузчик}\\при перезапуске:\\ota\_1~--- на пробу};
+        \node[blk=c0, who] (w3) at (87.5,0) {\textbf{новая прошивка}\\оболочка запустилась\\и загрузила словарь};
+        \node[blk=c8, who] (w4) at (122.5,0) {\textbf{загрузчик}\\перезапуск\\до подтверждения};
+        % Что пишет: состояние записи о новой прошивке.
+        \node[rec] (s1) at (17.5,-23) {NEW};
+        \node[rec] (s2) at (52.5,-23) {PENDING\_VERIFY};
+        \node[rec, fill=c6] (s3) at (87.5,-23) {VALID};
+        \node[rec, fill=c3] (s4) at (122.5,-23) {ABORTED};
+        \draw[wire, -{Stealth}] (s1) -- (s2);
+        \draw[wire, -{Stealth}] (s2) -- (s3);
+        \node[note] at ($(s3.east)!0.5!(s4.west)$) {или};
+        \node[note, anchor=north west] (old) at ($(s1.south west)+(0,-1.5)$)
+            {В другом секторе~--- запись о прежней прошивке, ota\_0: её никто не трогает.};
+        \begin{scope}[on background layer]
+            \node[fit=(s1)(s4)(old), draw=bc, fill=c1, inner sep=2mm] (otadata) {};
+        \end{scope}
+        \node[color=tc, draw=bc, fill=c1, font=\sffamily\scriptsize\bfseries, inner sep=0.8mm,
+              anchor=south west] at (otadata.north west) {otadata};
+        \foreach \wr/\rc in {w1/s1, w2/s2, w3/s3, w4/s4}
+            \draw[wire, -{Stealth}] (\wr) -- node[arrlbl]{пишет} (\rc);
+    \end{tikzpicture}
+
+    \vspace{3mm}
+    \raggedright\small
+    \begin{itemize}
+        \item Перезапуск до подтверждения~--- сбой, зависание и кнопка K2, пропало питание~--- значит, проба не удалась: загрузчик запускает прежнюю прошивку.
+        \item Прервали обновление или образ не прошёл проверку~--- в otadata ничего не пишется: работает прежняя прошивка.
+        \item Состояния слотов показывает \word{.firmware}. Прошивку, записанную по USB, загрузчик запускает без пробы: otadata пуста.
+    \end{itemize}
 \end{frame}
 
 \begin{frame}{Подпись вместо HTTPS}
