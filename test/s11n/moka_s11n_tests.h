@@ -24,6 +24,7 @@ namespace moka::test
 
 void s11n_integer_tests(moka::test::context &context);
 void s11n_float_tests(moka::test::context &context);
+void s11n_bool_tests(moka::test::context &context);
 void s11n_string_tests(moka::test::context &context);
 
 /** @brief Ошибка «число вне диапазона типа» — для сравнения с результатом разбора. */

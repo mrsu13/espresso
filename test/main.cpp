@@ -4,9 +4,12 @@
  */
 
 #include "moka_editor_tests.h"
+#include "moka_firmware_tests.h"
+#include "moka_property_tests.h"
 #include "moka_s11n_tests.h"
 #include "moka_shell_tests.h"
 #include "moka_test.h"
+#include "moka_upgrade_tests.h"
 #include "moka_vt_tests.h"
 
 #include <cstdio>
@@ -35,7 +38,11 @@ int main()
     moka::shell::test::line_highlighter_tests(context);
     moka::test::s11n_integer_tests(context);
     moka::test::s11n_float_tests(context);
+    moka::test::s11n_bool_tests(context);
     moka::test::s11n_string_tests(context);
+    moka::test::property_key_tests(context);
+    moka::firmware::test::version_tests(context);
+    moka::upgrade::test::board_versions_tests(context);
     std::printf("%d checks, %d failed.\n", context.checks(), context.failures());
     return context.failures() == 0 ? 0 : 1;
 }

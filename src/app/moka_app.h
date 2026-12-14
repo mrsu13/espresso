@@ -3,6 +3,7 @@
 #include "moka_button.h"
 #include "moka_sdcard.h"
 #include "moka_shell_forth.h"
+#include "moka_upgrade_service.h"
 #include "moka_vt_terminal.h"
 #include "moka_wifi_station.h"
 
@@ -39,6 +40,9 @@ private:
 
     /** @brief Станция Wi-Fi: при запуске подключается к сети из свойств, если она задана. */
     moka::wifi::station _wifi;
+
+    /** @brief Фоновая проверка обновлений прошивки: пока Wi-Fi подключён. */
+    moka::upgrade::service _upgrade;
 
     /** @brief Оболочка Форта на терминале. */
     moka::shell::forth _shell;

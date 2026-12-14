@@ -29,7 +29,16 @@ firmware confirms itself once the shell has started, otherwise the next start re
 previous one. `.firmware` lists the slots. Over Wi-Fi, `firmware-update` takes an address instead
 of a file: serve the build directory with `python3 -m http.server 8000` and run
 `"http://<computer>:8000/moka.bin" firmware-update`. Plain HTTP is enough, because the signature
-proves the image.
+proves the image. The write shows a progress bar.
+
+The board can also look for upgrades by itself: `"http://<computer>:8000/moka.bin" upgrade.url pr!`
+sets the address, and while Wi-Fi is connected the board checks it about a minute after
+connecting and then every `upgrade.check.interval` hours (24 by default); `upgrade-check` checks
+at once. Only Moka with a higher version number than the running firmware is taken, so a release
+needs a new number in `VERSION`. With `upgrade.auto.enabled` on (the default), a scheduled check
+downloads and checks the new firmware in the background, and it starts at the next restart;
+`upgrade-check` installs it and restarts at once. With `0 upgrade.auto.enabled pr!` the board only
+says that new firmware is available.
 
 `.wifi` lists the Wi-Fi networks the board hears (2.4 GHz only). `"Home" wifi.network pr!` and
 `"password" wifi.password pr!` set the network to use; the password is kept and shown in plain
@@ -56,13 +65,17 @@ The whole program is one ESP-IDF component, `src` (see `src/CMakeLists.txt`):
   * `src/shell`: the Forth shell and its words (`moka::shell`).
   * `src/config`: settings kept across restarts in the ESP32's non-volatile storage, NVS
     (`moka::config`).
-  * `src/s11n`: conversion of setting values to JSON and back (`moka::s11n`): integers, `float`
-    and `std::string`, on yyjson; host tests in `test/s11n`.
+  * `src/s11n`: conversion of setting values to JSON and back (`moka::s11n`): integers, `float`,
+    `bool` and `std::string`, on yyjson; host tests in `test/s11n`.
   * `src/firmware`: firmware updates (`moka::firmware`): writing a signed image into the free
-    firmware slot and checking it, the slots and their state, and confirming new firmware.
+    firmware slot and checking it, the slots and their state, confirming new firmware, and
+    version numbers (host tests in `test/firmware`).
   * `src/net`: downloads over HTTP (`moka::net`), for firmware updates over the network.
   * `src/wifi`: the Wi-Fi station (`moka::wifi`): connecting, reconnecting and searching for
     networks.
+  * `src/upgrade`: upgrade checks (`moka::upgrade`): the `upgrade.*` properties and the
+    background service that checks `upgrade.url` and installs newer firmware; the decision
+    whether to take an image has host tests in `test/upgrade`.
   * `src/property`: properties — settings kept across restarts, each declared once with help in
     English and Russian (`moka::property`). Each is a Forth word that leaves its handle:
     `3 video.mode pr!` sets one, `pr@` and `pr-reset` read and reset it, `.pr` lists them all,

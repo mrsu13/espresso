@@ -416,12 +416,14 @@ std::size_t char_offset(std::string_view text, int chars)
  * @param terminal Терминал; должен быть запущен и жить дольше оболочки.
  * @param sd_card Карта памяти для файла истории и файлов Форта; должна жить дольше оболочки.
  * @param wifi Станция Wi-Fi для слов Wi-Fi; должна жить дольше оболочки.
+ * @param upgrade Фоновая проверка обновлений; должна жить дольше оболочки.
  */
 moka::shell::forth::forth(moka::vt::terminal &terminal, const moka::sd_card &sd_card,
-                          moka::wifi::station &wifi)
+                          moka::wifi::station &wifi, moka::upgrade::service &upgrade)
     : _terminal{terminal}
     , _sd_card{sd_card}
     , _wifi{wifi}
+    , _upgrade{upgrade}
     , _task{nullptr}
     , _ff{nullptr, &ff_free}
     , _history{moka::vt::HISTORY_BYTES, moka::vt::HISTORY_LINES}
@@ -1142,9 +1144,11 @@ void moka::shell::forth::run()
     while (true)
     {
         start_line();
-        // Подключение к Wi-Fi идёт в фоне: что с ним стало, оболочка
-        // сообщает здесь, а не посреди набираемой строки.
+        // Подключение к Wi-Fi и проверка обновлений идут в фоне: что с
+        // ними стало, оболочка сообщает здесь, а не посреди набираемой
+        // строки.
         moka::shell::wifi_words::report_change(_ff.get());
+        moka::shell::firmware_words::report_upgrade(_ff.get());
         update_prompt();
         // Подсветка — видом полноэкранного редактора для этого видеорежима,
         // поверх вида текста, который оставила программа.

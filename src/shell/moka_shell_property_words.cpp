@@ -79,10 +79,12 @@ int table_text_width(const void *begin, const void *end, std::size_t *width)
  *
  * Значение — того вида, что у свойства: целое — на стеке данных,
  * вещественное число — на стеке вещественных чисел, строка — адресом, как
- * у строкового литерала. Число, которое не описатель свойства, и
- * недопустимое значение — ошибка −24, неверный числовой аргумент, как в
- * стандарте. Значение, которое не удалось сохранить в NVS, всё равно
- * действует — до перезапуска, — и оболочка предупреждает об этом.
+ * у строкового литерала, а логическое значение — флагом на стеке данных:
+ * −1 или 0, задаёт же его любое число, 0 — ложь. Число, которое не
+ * описатель свойства, и недопустимое значение — ошибка −24, неверный
+ * числовой аргумент, как в стандарте. Значение, которое не удалось
+ * сохранить в NVS, всё равно действует — до перезапуска, — и оболочка
+ * предупреждает об этом.
  */
 
 
@@ -104,20 +106,24 @@ const ff_native_word_t moka::shell::property_words::WORDS[] = {
               "( p -- x )" FF_SEE_ALSO("pr! pr-reset .pr") "  "
               FF_TR_EN("Fetch a property\n"
                        "Leaves the value of property *p*: a number, a real or a string, as the "
-                       "property's type is — *video.mode pr@*."),
+                       "property's type is, and for a `bool` property a flag, `-1` or `0` — "
+                       "*video.mode pr@*."),
               FF_TR_RU("Значение свойства\n"
                        "Кладёт значение свойства *p*: число, вещественное число или строку — по "
-                       "типу свойства: *video.mode pr@*.")),
+                       "типу свойства, а у свойства `bool` — флаг, `-1` или `0`: *video.mode "
+                       "pr@*.")),
     FF_NATIVE("pr!", &moka::shell::property_words::pr_store,
               "( x p -- )" FF_SEE_ALSO("pr@ pr-reset .pr") "  "
               FF_TR_EN("Set a property\n"
                        "Makes *x* the value of property *p* and saves it, so that it is kept "
-                       "across restarts — *3 video.mode pr!*. It takes effect at once, unless "
+                       "across restarts — *3 video.mode pr!*. A `bool` property takes a flag: "
+                       "`0` is false, any other number true. It takes effect at once, unless "
                        "*.pr* says the property needs a restart."),
               FF_TR_RU("Задать свойство\n"
                        "Делает *x* значением свойства *p* и сохраняет его, так что оно помнится "
-                       "после перезапуска: *3 video.mode pr!*. Оно действует сразу, если *.pr* "
-                       "не говорит, что свойству нужен перезапуск.")),
+                       "после перезапуска: *3 video.mode pr!*. Свойству `bool` нужен флаг: `0` — "
+                       "ложь, любое другое число — истина. Оно действует сразу, если *.pr* не "
+                       "говорит, что свойству нужен перезапуск.")),
     FF_NATIVE("pr-reset", &moka::shell::property_words::pr_reset,
               "( p -- )" FF_SEE_ALSO("pr@ pr! .pr") "  "
               FF_TR_EN("Reset a property\n"

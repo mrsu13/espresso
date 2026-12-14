@@ -5,6 +5,7 @@
 #include "moka_sdcard.h"
 #include "moka_shell_history_file.h"
 #include "moka_shell_line_highlighter.h"
+#include "moka_upgrade_service.h"
 #include "moka_vt_config.h"
 #include "moka_vt_interrupt_handler.h"
 #include "moka_vt_key_event.h"
@@ -54,7 +55,7 @@ class forth : moka::non_copyable,
 public:
 
     forth(moka::vt::terminal &terminal, const moka::sd_card &sd_card,
-          moka::wifi::station &wifi);
+          moka::wifi::station &wifi, moka::upgrade::service &upgrade);
 
     void start();
     bool button_pressed();
@@ -64,6 +65,7 @@ public:
 
     inline moka::vt::terminal &terminal();
     inline moka::wifi::station &wifi();
+    inline moka::upgrade::service &upgrade();
     inline bool is_interrupted() const;
     void throw_interrupt();
     void write(std::string_view text);
@@ -119,6 +121,12 @@ private:
 
     /** @brief Станция Wi-Fi: её слова — moka::shell::wifi_words. */
     moka::wifi::station &_wifi;
+
+    /**
+     * @brief Фоновая проверка обновлений: о её итогах оболочка сообщает перед
+     *        приглашением, а слова прошивки занимают через неё свободный слот.
+     */
+    moka::upgrade::service &_upgrade;
 
     /** @brief Задача оболочки; @c nullptr, пока start() её не создал. */
     TaskHandle_t _task;
@@ -237,6 +245,15 @@ moka::vt::terminal &moka::shell::forth::terminal()
 moka::wifi::station &moka::shell::forth::wifi()
 {
     return _wifi;
+}
+
+/**
+ * @brief Возвращает фоновую проверку обновлений — для слов прошивки.
+ * @return Служба обновлений.
+ */
+moka::upgrade::service &moka::shell::forth::upgrade()
+{
+    return _upgrade;
 }
 
 /**

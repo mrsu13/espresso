@@ -3,9 +3,11 @@
 #include "moka_config.h"
 #include "moka_non_copyable.h"
 #include "moka_property_info.h"
+#include "moka_property_key.h"
 
 #include <esp_err.h>
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -31,6 +33,7 @@ public:
 
     inline moka::base_property *next() const;
     inline const char *name() const;
+    inline std::array<char, moka::PROPERTY_KEY_SIZE> key() const;
     inline const char *manual() const;
     inline bool requires_restart() const;
 
@@ -78,11 +81,21 @@ moka::base_property *moka::base_property::next() const
 
 /**
  * @brief Возвращает имя свойства.
- * @return Имя его слова — оно же ключ в NVS.
+ * @return Имя его слова.
  */
 const char *moka::base_property::name() const
 {
     return _info.name;
+}
+
+/**
+ * @brief Возвращает ключ, под которым значение свойства лежит в NVS.
+ * @return Имя, если оно не длиннее 15 знаков, иначе его начало и хеш
+ *         (moka::property_key()).
+ */
+std::array<char, moka::PROPERTY_KEY_SIZE> moka::base_property::key() const
+{
+    return moka::property_key(_info.name);
 }
 
 /**

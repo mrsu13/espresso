@@ -11,9 +11,10 @@
 #include <string>
 
 
-// Целые от 8 до 64 разрядов со знаком и без сериализуются. bool и
-// символьные типы — нет: у них нет однозначной записи в JSON, и шаблоны
-// moka::config для них не компилируются.
+// Целые от 8 до 64 разрядов со знаком и без сериализуются числом.
+// Символьные типы — нет: у них нет однозначной записи в JSON, и шаблоны
+// moka::config для них не компилируются. bool — не целое: у него своя
+// сериализация, true и false JSON (moka_s11n_bool_test.cpp).
 static_assert(moka::serializable<int>);
 static_assert(moka::serializable<long>);
 static_assert(moka::serializable<long long>);
@@ -26,7 +27,7 @@ static_assert(moka::serializable<std::uint32_t>);
 static_assert(moka::serializable<std::int64_t>);
 static_assert(moka::serializable<std::uint64_t>);
 static_assert(moka::serializable<std::size_t>);
-static_assert(!moka::serializable<bool>);
+static_assert(!moka::s11n_integer<bool>);
 static_assert(!moka::serializable<char>);
 static_assert(!moka::serializable<char8_t>);
 static_assert(!moka::serializable<char16_t>);

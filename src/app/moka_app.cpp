@@ -120,14 +120,15 @@ constexpr int RESET_CHECK_POLLS = 10;
  * @c wifi.network не пустое, станция Wi-Fi начинает подключаться к сети в
  * фоне. Запускается терминал — VGA в видеорежиме свойства @c video.mode,
  * PS/2, UART0, — на него выводятся сведения о плате (см. hello(); объём
- * свободной памяти в них учитывает память терминала и Wi-Fi), и
- * запускается оболочка Форта.
+ * свободной памяти в них учитывает память терминала и Wi-Fi), затем
+ * фоновая проверка обновлений (moka::upgrade::service) и оболочка Форта.
  */
 moka::app::app()
     : _button{moka::p::BUTTON_GPIO, "K1"}
     , _terminal{}
     , _wifi{}
-    , _shell{_terminal, _sd_card, _wifi}
+    , _upgrade{_wifi}
+    , _shell{_terminal, _sd_card, _wifi, _upgrade}
     , _press_start_us{0}
     , _is_press_pending{false}
 {
@@ -186,6 +187,9 @@ moka::app::app()
 
     MOKA_LOGD("Pins: button K1 GPIO%d.", static_cast<int>(moka::p::BUTTON_GPIO));
     MOKA_LOGD("Application initialized.");
+    // Проверка обновлений берёт значения свойств до того, как их может
+    // поменять оболочка, а дальше получает новые от обработчиков изменения.
+    _upgrade.start();
     _shell.start();
 }
 

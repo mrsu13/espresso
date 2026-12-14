@@ -24,7 +24,8 @@ namespace moka
  * не получает молча негодную замену. Специализация состоит из статических
  * функций:
  *
- * - @c type() — имя типа для сообщений: @c int32, @c float, @c string;
+ * - @c type() — имя типа для сообщений: @c int32, @c float, @c bool,
+ *   @c string;
  * - @c json_type_spec(doc) — схема значения по JSON Schema 2020-12;
  * - @c to_json(doc, value) — значение JSON в документе yyjson @p doc;
  * - @c from_json(json) — значение из JSON или ошибка @c moka::s11n_error.

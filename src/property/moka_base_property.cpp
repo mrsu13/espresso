@@ -36,6 +36,11 @@ constexpr const char *PROPERTY_NAMESPACE = "properties";
 }
 
 
+// Ключ свойства (moka::property_key()) — ключ NVS: не длиннее, чем она
+// допускает.
+static_assert(moka::PROPERTY_KEY_SIZE == NVS_KEY_NAME_MAX_SIZE);
+
+
 /**
  * @class moka::base_property
  * @brief Свойство — настройка программы, которая помнится после
@@ -49,9 +54,11 @@ constexpr const char *PROPERTY_NAMESPACE = "properties";
  * каждое свойство словом Форта, которое кладёт описатель свойства, и
  * выводит все свойства (@c .pr).
  *
- * Значения хранятся в NVS через moka::config: каждое — под своим именем,
- * текстом JSON (moka::s11n). При запуске их читает load_all(), до тех пор у
- * свойств значения по умолчанию. Новое значение сохраняется сразу, а
+ * Значения хранятся в NVS через moka::config: каждое — под своим ключом
+ * (key()), текстом JSON (moka::s11n). Ключ — имя свойства, а длинное имя,
+ * которое в ключ NVS не помещается, заменяют его начало и хеш
+ * (moka::property_key()). При запуске значения читает load_all(), до тех
+ * пор у свойств значения по умолчанию. Новое значение сохраняется сразу, а
  * действует — сразу, если у свойства есть обработчик изменения
  * (moka::property::set_change_handler()), или после перезапуска
  * (requires_restart()).
@@ -69,18 +76,21 @@ constexpr const char *PROPERTY_NAMESPACE = "properties";
  *
  * Так значение передают коду, который не знает типа свойства, — словам
  * оболочки: у Форта тоже только целые, вещественные числа и строки.
+ * Логическое значение здесь — флаг Форта, целое: −1 — истина, 0 — ложь.
  */
 
 /**
  * @fn std::string_view moka::base_property::type() const
- * @brief Возвращает имя типа значения: @c int32, @c float, @c string.
+ * @brief Возвращает имя типа значения: @c int32, @c float, @c bool,
+ *        @c string.
  * @return Имя из moka::s11n.
  */
 
 /**
  * @fn moka::property_variant moka::base_property::variant() const
  * @brief Возвращает значение свойства.
- * @return Целое, вещественное число или строка — по типу свойства.
+ * @return Целое, вещественное число или строка — по типу свойства;
+ *         логическое значение — флаг Форта, −1 или 0.
  */
 
 /**
@@ -231,8 +241,9 @@ esp_err_t moka::base_property::reset_all()
 /**
  * @brief Добавляет свойство в список всех свойств, на место по имени.
  *
- * Имя — ключ NVS, поэтому оно не длиннее 15 знаков; у двух свойств имена
- * разные. И то и другое проверяет @c assert.
+ * У двух свойств имена разные, и ключи NVS (key()) — тоже: ключ длинного
+ * имени — его начало и хеш, и у двух имён он мог бы совпасть. И то и
+ * другое проверяет @c assert.
  *
  * @param info Имя, справка и когда действует новое значение; имя и
  *        справка — литералы, они живут всё время работы программы.
@@ -241,8 +252,11 @@ moka::base_property::base_property(const moka::property_info &info)
     : _info{info}
     , _next{nullptr}
 {
-    assert(std::strlen(info.name) < NVS_KEY_NAME_MAX_SIZE);
     assert(!find(info.name));
+#ifndef NDEBUG
+    for (const moka::base_property *property = _first; property; property = property->_next)
+        assert(std::strcmp(property->key().data(), key().data()) != 0);
+#endif
 
     moka::base_property **link = &_first;
     while (*link && std::strcmp((*link)->name(), info.name) < 0)

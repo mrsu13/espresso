@@ -20,10 +20,14 @@ add_executable(moka_tests
                editor/moka_editor_editor_test.cpp
                editor/moka_editor_highlighter_test.cpp
                editor/moka_editor_text_test.cpp
+               firmware/moka_firmware_version_test.cpp
+               property/moka_property_key_test.cpp
+               s11n/moka_s11n_bool_test.cpp
                s11n/moka_s11n_float_test.cpp
                s11n/moka_s11n_integer_test.cpp
                s11n/moka_s11n_string_test.cpp
                shell/moka_shell_line_highlighter_test.cpp
+               upgrade/moka_upgrade_board_versions_test.cpp
                vt/moka_vt_input_parser_test.cpp
                vt/moka_vt_keys_test.cpp
                vt/moka_vt_layout_switch_test.cpp
@@ -37,9 +41,13 @@ add_executable(moka_tests
                "${moka_src_dir}/editor/moka_editor_text.cpp"
                "${moka_src_dir}/editor/moka_editor_undo_history.cpp"
                "${moka_src_dir}/editor/moka_editor_view.cpp"
+               "${moka_src_dir}/firmware/moka_firmware_version.cpp"
+               "${moka_src_dir}/property/moka_property_key.cpp"
+               "${moka_src_dir}/s11n/moka_s11n_bool.cpp"
                "${moka_src_dir}/s11n/moka_s11n_float.cpp"
                "${moka_src_dir}/s11n/moka_s11n_string.cpp"
                "${moka_src_dir}/shell/moka_shell_line_highlighter.cpp"
+               "${moka_src_dir}/upgrade/moka_upgrade_board_versions.cpp"
                "${moka_src_dir}/vt/moka_vt_command.cpp"
                "${moka_src_dir}/vt/moka_vt_input_parser.cpp"
                "${moka_src_dir}/vt/moka_vt_keys.cpp"
@@ -55,13 +63,19 @@ add_executable(moka_tests
 target_include_directories(moka_tests PRIVATE
                            "${CMAKE_CURRENT_LIST_DIR}"
                            "${CMAKE_CURRENT_LIST_DIR}/editor"
+                           "${CMAKE_CURRENT_LIST_DIR}/firmware"
+                           "${CMAKE_CURRENT_LIST_DIR}/property"
                            "${CMAKE_CURRENT_LIST_DIR}/s11n"
                            "${CMAKE_CURRENT_LIST_DIR}/shell"
+                           "${CMAKE_CURRENT_LIST_DIR}/upgrade"
                            "${CMAKE_CURRENT_LIST_DIR}/vt"
                            "${moka_src_dir}/3rdparty"
                            "${moka_src_dir}/editor"
+                           "${moka_src_dir}/firmware"
+                           "${moka_src_dir}/property"
                            "${moka_src_dir}/s11n"
                            "${moka_src_dir}/shell"
+                           "${moka_src_dir}/upgrade"
                            "${moka_src_dir}/vt"
                            "${moka_src_dir}/ps2"
                            "${moka_src_dir}/tools")
