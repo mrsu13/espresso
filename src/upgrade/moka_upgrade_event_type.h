@@ -5,7 +5,7 @@ namespace moka::upgrade
 {
 
 /** @brief О чём сообщает фоновая проверка обновлений — moka::upgrade::event. */
-enum class event_kind
+enum class event_type
 {
     /**
      * @brief Нашлась прошивка новее работающей, а автоматическое обновление

@@ -441,12 +441,12 @@ void moka::upgrade::service::work()
     _progress = -1;
     if (result == moka::firmware::install_result::done)
     {
-        post({.kind = moka::upgrade::event_kind::installed, .version = version});
+        post({.type = moka::upgrade::event_type::installed, .version = version});
         return;
     }
     if (is_installing)
     {
-        post({.kind = moka::upgrade::event_kind::failed,
+        post({.type = moka::upgrade::event_type::failed,
               .version = version,
               .result = result,
               .error = result == moka::firmware::install_result::read_failed ? read_error
@@ -466,7 +466,7 @@ void moka::upgrade::service::announce(const std::string &version)
     if (version == _announced)
         return;
     _announced = version;
-    post({.kind = moka::upgrade::event_kind::available, .version = version});
+    post({.type = moka::upgrade::event_type::available, .version = version});
 }
 
 /**

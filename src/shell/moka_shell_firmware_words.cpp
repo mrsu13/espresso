@@ -465,9 +465,9 @@ void moka::shell::firmware_words::report_upgrade(ff_t *ff)
     // замены в три байта.
     const std::string version = moka::vt::utf8::printable(event->version);
     std::array<char, 384> text{};
-    switch (event->kind)
+    switch (event->type)
     {
-    case moka::upgrade::event_kind::available:
+    case moka::upgrade::event_type::available:
         std::snprintf(text.data(), text.size(),
                       FF_TR(ff,
                             FF_TR_EN("Firmware %s is available at upgrade.url; %s is running. To "
@@ -477,7 +477,7 @@ void moka::shell::firmware_words::report_upgrade(ff_t *ff)
                       version.c_str(),
                       moka::shell::p::firmware_text(esp_app_get_description()->version).c_str());
         break;
-    case moka::upgrade::event_kind::installed:
+    case moka::upgrade::event_type::installed:
         std::snprintf(text.data(), text.size(),
                       FF_TR(ff,
                             FF_TR_EN("New firmware %s is downloaded and checked; it starts after "
@@ -486,7 +486,7 @@ void moka::shell::firmware_words::report_upgrade(ff_t *ff)
                                      "после перезапуска (K2).\n")),
                       version.c_str());
         break;
-    case moka::upgrade::event_kind::failed:
+    case moka::upgrade::event_type::failed:
         std::snprintf(text.data(), text.size(),
                       FF_TR(ff,
                             FF_TR_EN("Couldn't install new firmware %s: %s. The firmware stays "

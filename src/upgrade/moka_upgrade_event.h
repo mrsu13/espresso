@@ -1,7 +1,7 @@
 #pragma once
 
 #include "moka_firmware_install_result.h"
-#include "moka_upgrade_event_kind.h"
+#include "moka_upgrade_event_type.h"
 
 #include <esp_err.h>
 
@@ -21,7 +21,7 @@ namespace moka::upgrade
 struct event
 {
     /** @brief Что случилось. */
-    moka::upgrade::event_kind kind = moka::upgrade::event_kind::available;
+    moka::upgrade::event_type type = moka::upgrade::event_type::available;
 
     /** @brief Версия найденной прошивки — в том виде, в каком она в образе. */
     std::string version;
