@@ -21,7 +21,7 @@
 namespace
 {
 
-/** @brief Метка журнала файла: её берут макросы MOKA_LOGE … MOKA_LOGV (moka_log.h). */
+/** @brief Метка журнала файла: её берут макросы MOKA_LOGE … MOKA_LOGD (moka_log.h). */
 constexpr const char *MOKA_LOG_TAG = "property";
 
 }

@@ -3,8 +3,10 @@
  * @brief Точка входа проверок на ПК: запускает все наборы и сообщает итог.
  */
 
+#include "moka_clock_tests.h"
 #include "moka_editor_tests.h"
 #include "moka_firmware_tests.h"
+#include "moka_log_tests.h"
 #include "moka_property_tests.h"
 #include "moka_s11n_tests.h"
 #include "moka_shell_tests.h"
@@ -43,6 +45,13 @@ int main()
     moka::test::property_key_tests(context);
     moka::firmware::test::version_tests(context);
     moka::upgrade::test::board_versions_tests(context);
+    moka::log::test::record_tests(context);
+    moka::log::test::render_tests(context);
+    moka::log::test::ring_tests(context);
+    moka::log::test::tags_tests(context);
+    moka::log::test::timeline_tests(context);
+    moka::log::test::printer_tests(context);
+    moka::clock::test::local_time_tests(context);
     std::printf("%d checks, %d failed.\n", context.checks(), context.failures());
     return context.failures() == 0 ? 0 : 1;
 }

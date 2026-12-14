@@ -90,6 +90,11 @@ CONFIG_LWIP_IPV6=n
 # без него в прошивке нет ни разбора сертификатов, ни буферов TLS.
 CONFIG_ESP_HTTP_CLIENT_ENABLE_HTTPS=n
 
+# Часы (раздел 7.12 документа об устройстве): время спрашивается у трёх
+# серверов времени — свойства ntp.server1 … ntp.server3; по умолчанию
+# клиент SNTP берёт один.
+CONFIG_LWIP_SNTP_MAX_SERVERS=3
+
 # Дальше — настройки, которых требует код, полученный из FabGL (src/gfx,
 # src/vga, src/ps2, src/sound). Они взяты из файла idf/sdkconfig.fabgl
 # порта FabGL на ESP-IDF 6.

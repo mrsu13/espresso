@@ -46,6 +46,16 @@ text. `wifi-connect` connects, and from then on the board connects at every star
 background; `wifi-disconnect` switches the radio off. Wi-Fi keeps its buffers in the board's
 PSRAM, so the firmware no longer starts on a board without PSRAM.
 
+Moka keeps its own log in the last 48 KB of the flash (the `log` partition), so the messages that
+led to a crash survive the restart. `.log` shows it, `"moka.log" log-save` writes it as text to
+the SD card, and `log-clear` erases it; new firmware starts a new log. Warnings and errors always
+reach the screen; `-1 log.debug.enabled pr!` adds the debug messages, and `"vt shell"
+log.debug.tags pr!` keeps only the modules you name. The board has no battery clock: once Wi-Fi
+connects, it asks the time servers in `ntp.server1` … `ntp.server3`, and `"2026-12-14 15:30"
+clock!` sets the clock by hand. `.clock` shows the time in `time.zone` (POSIX TZ, `MSK-3` by
+default). The log partition arrives with a USB flash (`./install.sh`): firmware updates don't
+change the partition table, and without the partition the log is only shown, not kept.
+
 The build creates `sdkconfig` from `sdkconfig.defaults` only when `sdkconfig` is missing: after
 `sdkconfig.defaults` changes, delete `sdkconfig` before building.
 
@@ -76,6 +86,11 @@ The whole program is one ESP-IDF component, `src` (see `src/CMakeLists.txt`):
   * `src/upgrade`: upgrade checks (`moka::upgrade`): the `upgrade.*` properties and the
     background service that checks `upgrade.url` and installs newer firmware; the decision
     whether to take an image has host tests in `test/upgrade`.
+  * `src/log`: Moka's log (`moka::log`): choosing messages by level and tag, showing them, and
+    keeping them as records without text in a ring of flash sectors; host tests in `test/log`.
+    The `MOKA_LOGE` … `MOKA_LOGD` macros are in `src/tools/moka_log.h`.
+  * `src/clock`: the clock (`moka::clock`): time servers (SNTP), the time zone and local time;
+    host tests in `test/clock`.
   * `src/property`: properties — settings kept across restarts, each declared once with help in
     English and Russian (`moka::property`). Each is a Forth word that leaves its handle:
     `3 video.mode pr!` sets one, `pr@` and `pr-reset` read and reset it, `.pr` lists them all,

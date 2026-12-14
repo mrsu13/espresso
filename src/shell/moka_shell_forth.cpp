@@ -19,7 +19,9 @@
 #include "moka_editor_theme.h"
 #include "moka_firmware_slot.h"
 #include "moka_log.h"
+#include "moka_shell_clock_words.h"
 #include "moka_shell_firmware_words.h"
+#include "moka_shell_log_words.h"
 #include "moka_shell_properties.h"
 #include "moka_shell_property_words.h"
 #include "moka_shell_terminal_words.h"
@@ -115,7 +117,7 @@
 namespace
 {
 
-/** @brief Метка журнала файла: её берут макросы MOKA_LOGE … MOKA_LOGV (moka_log.h). */
+/** @brief Метка журнала файла: её берут макросы MOKA_LOGE … MOKA_LOGD (moka_log.h). */
 constexpr const char *MOKA_LOG_TAG = "shell";
 
 }
@@ -417,13 +419,16 @@ std::size_t char_offset(std::string_view text, int chars)
  * @param sd_card Карта памяти для файла истории и файлов Форта; должна жить дольше оболочки.
  * @param wifi Станция Wi-Fi для слов Wi-Fi; должна жить дольше оболочки.
  * @param upgrade Фоновая проверка обновлений; должна жить дольше оболочки.
+ * @param clock Служба часов для слов часов; должна жить дольше оболочки.
  */
 moka::shell::forth::forth(moka::vt::terminal &terminal, const moka::sd_card &sd_card,
-                          moka::wifi::station &wifi, moka::upgrade::service &upgrade)
+                          moka::wifi::station &wifi, moka::upgrade::service &upgrade,
+                          moka::clock::service &clock)
     : _terminal{terminal}
     , _sd_card{sd_card}
     , _wifi{wifi}
     , _upgrade{upgrade}
+    , _clock{clock}
     , _task{nullptr}
     , _ff{nullptr, &ff_free}
     , _history{moka::vt::HISTORY_BYTES, moka::vt::HISTORY_LINES}
@@ -1208,6 +1213,10 @@ bool moka::shell::forth::create_engine()
         MOKA_LOGW("Firmware words not registered: %s.", ff_strerror(_ff.get()));
     if (moka::shell::wifi_words::register_words(_ff.get()) != FF_OK)
         MOKA_LOGW("Wi-Fi words not registered: %s.", ff_strerror(_ff.get()));
+    if (moka::shell::log_words::register_words(_ff.get()) != FF_OK)
+        MOKA_LOGW("Log words not registered: %s.", ff_strerror(_ff.get()));
+    if (moka::shell::clock_words::register_words(_ff.get()) != FF_OK)
+        MOKA_LOGW("Clock words not registered: %s.", ff_strerror(_ff.get()));
     MOKA_LOGD("Forth engine created; free memory %zu kB.",
               heap_caps_get_free_size(moka::shell::p::MALLOC_CAPS) / 1024);
     return true;

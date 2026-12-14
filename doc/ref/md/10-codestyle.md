@@ -1389,13 +1389,15 @@ With assertions disabled (`NDEBUG`, which `CONFIG_COMPILER_OPTIMIZATION_ASSERTIO
 
 ### Logging
 
-Diagnostics go to the serial console and the terminal through `MOKA_LOGE` / `MOKA_LOGW` / `MOKA_LOGI` / `MOKA_LOGD` / `MOKA_LOGV` from `src/tools/moka_log.h`.  They call `ESP_LOGE` … `ESP_LOGV` with the tag of the file: each `.cpp` that logs defines `MOKA_LOG_TAG` in an anonymous namespace (`"ps2"` in the PS/2 controller, `"vt"` in the terminal's files), the one thing that goes in one (see *Namespaces*).  The macros are for `.cpp` files only: an inline function in a header would log with the tag of whichever file included it.  Messages are English sentences ending with a period; an ESP-IDF error code is shown with `esp_err_to_name()`:
+Diagnostics go through `MOKA_LOGE` / `MOKA_LOGW` / `MOKA_LOGI` / `MOKA_LOGD` from `src/tools/moka_log.h` to Moka's log, `moka::log::journal` (design document, 7.11).  It shows a message on the terminal and the serial console and records it in the log partition of the flash, choosing by the level and by the properties `log.debug.enabled` and `log.debug.tags`: warnings and errors always reach the screen, info and debug messages only for the tags the properties select.  Each `.cpp` that logs defines `MOKA_LOG_TAG` in an anonymous namespace (`"ps2"` in the PS/2 controller, `"vt"` in the terminal's files), the one thing that goes in one (see *Namespaces*).  The macros are for `.cpp` files only: an inline function in a header would log with the tag of whichever file included it.
+
+Each call creates a constant call descriptor in flash — format string, tag, file, line and level — and a log record stores the descriptor's address instead of the text, so the format must be a string literal.  The compiler checks the arguments against it, as for `printf` (`MOKA_PRINTF_FORMAT_ATTR`).  A string argument is copied into the record, up to the record's room.  Messages are English sentences ending with a period; an ESP-IDF error code is shown with `esp_err_to_name()`:
 
 ```cpp
 namespace
 {
 
-/** @brief Метка журнала файла: её берут макросы MOKA_LOGE … MOKA_LOGV (moka_log.h). */
+/** @brief Метка журнала файла: её берут макросы MOKA_LOGE … MOKA_LOGD (moka_log.h). */
 constexpr const char *MOKA_LOG_TAG = "sdcard";
 
 }
@@ -1403,7 +1405,7 @@ constexpr const char *MOKA_LOG_TAG = "sdcard";
 MOKA_LOGE("Failed to mount filesystem: %s.", esp_err_to_name(ret));
 ```
 
-`LOG_LOCAL_LEVEL` is `ESP_LOG_DEBUG` for the whole program (`src/CMakeLists.txt`), so `MOKA_LOGD` lines are compiled in; `moka::app` turns them on at run time for its list of tags in builds with assertions, so a tag there must match the files' `MOKA_LOG_TAG`.  Interrupt handlers do not log (see *Embedded specifics*).
+`MOKA_LOGD` lines are always compiled in, and a debug message costs little while debugging is off: the call returns before it encodes its arguments.  Messages of ESP-IDF itself keep going through its own log.  Interrupt handlers do not log (see *Embedded specifics*).
 
 ### `noexcept`
 
@@ -1697,5 +1699,5 @@ The firmware runs on an ESP32 under ESP-IDF: two cores, about 300 KB of heap, sm
   * **`#pragma GCC optimize` applies only to functions defined after it.**  Inline functions from headers included above the pragma keep the file's command-line level, and GCC does not inline a function with different optimisation options into the faster code.  Helpers that the hot code must inline are therefore `FORCE_INLINE_ATTR` or `MOKA_ALWAYS_INLINE_ATTR`.
   * **The drivers derived from FabGL build with `-Os` even in a debug build**, so that the interrupt handlers keep up; their files are listed in `moka_size_optimized_sources` in `src/CMakeLists.txt`, and a new file of these modules (or of their helpers in `src/tools`) goes on the list.
   * **Data an interrupt handler reads while the flash cache may be disabled is in RAM**: `DRAM_ATTR` on constants, which the compiler would otherwise place in flash.
-  * **No logging, allocation or blocking calls in interrupt handlers.**  `MOKA_LOGx` (and the `ESP_LOGx` under them), `printf`, `malloc`, `new`, mutexes and FreeRTOS calls without the `FromISR` suffix are not used there; `ESP_DRAM_LOGx` serves rare diagnostics.
+  * **No logging, allocation or blocking calls in interrupt handlers.**  `MOKA_LOGx` (they take a mutex and may allocate), `ESP_LOGx`, `printf`, `malloc`, `new`, mutexes and FreeRTOS calls without the `FromISR` suffix are not used there; `ESP_DRAM_LOGx` serves rare diagnostics.
   * **Data shared with interrupt handlers is `volatile` or `std::atomic`**, and updates of several related fields happen inside `portENTER_CRITICAL` / `portEXIT_CRITICAL` (the `_ISR` variants in the handlers themselves).

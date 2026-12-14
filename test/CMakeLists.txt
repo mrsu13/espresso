@@ -1,8 +1,9 @@
-# Проверки на ПК. Части терминала moka::vt, полноэкранный редактор
-# moka::editor, подсветка строки оболочки moka::shell::line_highlighter и
-# сериализация moka::s11n, которые не зависят от ESP-IDF, собираются
-# обычным компилятором вместе с наборами проверок из этого каталога;
-# запуск — test/run.sh.
+# Проверки на ПК. Части программы, которые не зависят от ESP-IDF, —
+# терминал moka::vt, полноэкранный редактор moka::editor, подсветка строки
+# оболочки moka::shell::line_highlighter, сериализация moka::s11n, номера
+# версий и решение об обновлении, ключи свойств, журнал moka::log без
+# флеш-памяти, местное время часов, — собираются обычным компилятором вместе с наборами
+# проверок из этого каталога; запуск — test/run.sh.
 cmake_minimum_required(VERSION 3.20)
 project(moka_tests LANGUAGES C CXX)
 
@@ -17,10 +18,17 @@ set(moka_src_dir "${CMAKE_CURRENT_LIST_DIR}/../src")
 # Из программы берутся только файлы, не зависящие от ESP-IDF.
 add_executable(moka_tests
                main.cpp
+               clock/moka_clock_local_time_test.cpp
                editor/moka_editor_editor_test.cpp
                editor/moka_editor_highlighter_test.cpp
                editor/moka_editor_text_test.cpp
                firmware/moka_firmware_version_test.cpp
+               log/moka_log_printer_test.cpp
+               log/moka_log_record_test.cpp
+               log/moka_log_render_test.cpp
+               log/moka_log_ring_test.cpp
+               log/moka_log_tags_test.cpp
+               log/moka_log_timeline_test.cpp
                property/moka_property_key_test.cpp
                s11n/moka_s11n_bool_test.cpp
                s11n/moka_s11n_float_test.cpp
@@ -36,12 +44,22 @@ add_executable(moka_tests
                vt/moka_vt_parser_test.cpp
                vt/moka_vt_scrollback_test.cpp
                vt/moka_vt_screen_test.cpp
+               "${moka_src_dir}/clock/moka_clock_local_time.cpp"
                "${moka_src_dir}/editor/moka_editor_editor.cpp"
                "${moka_src_dir}/editor/moka_editor_highlighter.cpp"
                "${moka_src_dir}/editor/moka_editor_text.cpp"
                "${moka_src_dir}/editor/moka_editor_undo_history.cpp"
                "${moka_src_dir}/editor/moka_editor_view.cpp"
                "${moka_src_dir}/firmware/moka_firmware_version.cpp"
+               "${moka_src_dir}/log/moka_log_crc32.cpp"
+               "${moka_src_dir}/log/moka_log_printer.cpp"
+               "${moka_src_dir}/log/moka_log_record.cpp"
+               "${moka_src_dir}/log/moka_log_render_message.cpp"
+               "${moka_src_dir}/log/moka_log_ring.cpp"
+               "${moka_src_dir}/log/moka_log_sector_header.cpp"
+               "${moka_src_dir}/log/moka_log_tags.cpp"
+               "${moka_src_dir}/log/moka_log_timeline.cpp"
+               "${moka_src_dir}/log/moka_log_value_writer.cpp"
                "${moka_src_dir}/property/moka_property_key.cpp"
                "${moka_src_dir}/s11n/moka_s11n_bool.cpp"
                "${moka_src_dir}/s11n/moka_s11n_float.cpp"
@@ -62,16 +80,20 @@ add_executable(moka_tests
 
 target_include_directories(moka_tests PRIVATE
                            "${CMAKE_CURRENT_LIST_DIR}"
+                           "${CMAKE_CURRENT_LIST_DIR}/clock"
                            "${CMAKE_CURRENT_LIST_DIR}/editor"
                            "${CMAKE_CURRENT_LIST_DIR}/firmware"
+                           "${CMAKE_CURRENT_LIST_DIR}/log"
                            "${CMAKE_CURRENT_LIST_DIR}/property"
                            "${CMAKE_CURRENT_LIST_DIR}/s11n"
                            "${CMAKE_CURRENT_LIST_DIR}/shell"
                            "${CMAKE_CURRENT_LIST_DIR}/upgrade"
                            "${CMAKE_CURRENT_LIST_DIR}/vt"
                            "${moka_src_dir}/3rdparty"
+                           "${moka_src_dir}/clock"
                            "${moka_src_dir}/editor"
                            "${moka_src_dir}/firmware"
+                           "${moka_src_dir}/log"
                            "${moka_src_dir}/property"
                            "${moka_src_dir}/s11n"
                            "${moka_src_dir}/shell"

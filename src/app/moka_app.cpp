@@ -12,7 +12,9 @@
 
 #include "moka_base_property.h"
 #include "moka_esp32.h"
+#include "moka_firmware_slot.h"
 #include "moka_log.h"
+#include "moka_log_journal.h"
 #include "moka_shell_properties.h"
 
 // ff.h есть и у FatFs из ESP-IDF, поэтому главный заголовок ff — по пути
@@ -56,7 +58,7 @@
 namespace
 {
 
-/** @brief Метка журнала файла: её берут макросы MOKA_LOGE … MOKA_LOGV (moka_log.h). */
+/** @brief Метка журнала файла: её берут макросы MOKA_LOGE … MOKA_LOGD (moka_log.h). */
 constexpr const char *MOKA_LOG_TAG = "app";
 
 }
@@ -64,13 +66,6 @@ constexpr const char *MOKA_LOG_TAG = "app";
 
 namespace moka::p
 {
-
-
-/**
- * @brief Модули, отладочные сообщения которых выводятся в сборках
- *        с включёнными проверками (без NDEBUG).
- */
-const char *const DEBUG_TAGS[] = {"app", "button", "sdcard", "test", "vt", "shell"};
 
 /**
  * @brief Кнопка K1 платы TTGO VGA32 v1.4.
@@ -112,11 +107,15 @@ constexpr int RESET_CHECK_POLLS = 10;
 /**
  * @brief Создаёт приложение.
  *
- * Конструктор кнопки настраивает её вывод. Затем монтируется SD-карта —
+ * Конструктор кнопки настраивает её вывод. Первым запускается журнал во
+ * флеш-памяти (moka::log::journal): он делает запись о запуске, а журнал
+ * другой сборки прошивки стирает. Затем монтируется SD-карта —
  * без неё оболочка держит историю строк только в памяти, — из NVS
  * читаются свойства (moka::base_property::load_all()), а если K1 держат,
  * пока плата запускается, свойства получают значения по умолчанию
- * (moka::base_property::reset_all(), is_reset_requested()). Если свойство
+ * (moka::base_property::reset_all(), is_reset_requested()); их берут журнал
+ * и часы (moka::clock::service), которые ждут подключения Wi-Fi, чтобы
+ * спросить время у серверов времени. Если свойство
  * @c wifi.network не пустое, станция Wi-Fi начинает подключаться к сети в
  * фоне. Запускается терминал — VGA в видеорежиме свойства @c video.mode,
  * PS/2, UART0, — на него выводятся сведения о плате (см. hello(); объём
@@ -128,10 +127,17 @@ moka::app::app()
     , _terminal{}
     , _wifi{}
     , _upgrade{_wifi}
-    , _shell{_terminal, _sd_card, _wifi, _upgrade}
+    , _clock{}
+    , _shell{_terminal, _sd_card, _wifi, _upgrade, _clock}
     , _press_start_us{0}
     , _is_press_pending{false}
 {
+    // Журнал во флеш-памяти — первым: так в нём и сообщения запуска.
+    moka::log::journal &journal = moka::log::journal::instance();
+    journal.start();
+    if (journal.was_cleared())
+        report_rollback();
+
     // K1 держат, пока плата запускается (нажали K2 — сброс — или включили
     // питание): свойства получат значения по умолчанию. Кнопка
     // проверяется первой, чтобы её не нужно было держать долго.
@@ -148,6 +154,10 @@ moka::app::app()
     if ((is_reset ? moka::base_property::reset_all() : moka::base_property::load_all())
         != ESP_OK)
         MOKA_LOGW("Properties not loaded; defaults are used.");
+    journal.use_properties();
+    // Часы ждут подключения Wi-Fi, чтобы спросить время у серверов, — их
+    // обработчик событий должен появиться раньше подключения.
+    _clock.start();
 
     // Wi-Fi: если сеть задана, плата подключается к ней в фоне, а итог
     // оболочка сообщит перед приглашением. Драйвер запускается до
@@ -171,19 +181,13 @@ moka::app::app()
         MOKA_LOGW("Not enough memory for the whole image of video mode %d: %d rows of %d.",
                   mode, _terminal.rows(), _terminal.full_rows());
 
-    // Журнал теперь идёт через терминал, и на экран попадают только
-    // предупреждения и ошибки (раздел 6.4 документа об устройстве).
+    // Журнал ESP-IDF теперь идёт через терминал, и на экран из него
+    // попадают только предупреждения и ошибки (раздел 6.4 документа об
+    // устройстве); сообщения Moka отбирает журнал moka::log (раздел 7.11).
     esp_log_level_set("*", ESP_LOG_WARN);
     // Уровень «*» забыл уровни меток: сообщения драйвера Wi-Fi снова
     // оставляются только ошибками.
     moka::wifi::station::quiet_log();
-#ifndef NDEBUG
-    // Вызовы ESP_LOGD программы компилируются всегда (LOG_LOCAL_LEVEL в
-    // src/CMakeLists.txt), а выводятся только здесь, в сборках с
-    // проверками, для модулей из moka::p::DEBUG_TAGS.
-    for (const char *tag : moka::p::DEBUG_TAGS)
-        esp_log_level_set(tag, ESP_LOG_DEBUG);
-#endif
 
     MOKA_LOGD("Pins: button K1 GPIO%d.", static_cast<int>(moka::p::BUTTON_GPIO));
     MOKA_LOGD("Application initialized.");
@@ -402,6 +406,21 @@ R"(          _              Version .... %s, %s
     MOKA_LOGD("Package %s, features 0x%08" PRIx32 ", largest free block %zu bytes.",
               moka::chip_package_name(package), info.features,
               heap_caps_get_largest_free_block(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL));
+}
+
+/**
+ * @brief Пишет в журнал о прошивке, которая не запустилась.
+ *
+ * Зовётся, когда журнал другой сборки стёрт при запуске: после отката
+ * прежняя прошивка стирает и записи той, что не запустилась, и что
+ * случилось, видно только по слоту, в котором она осталась.
+ */
+void moka::app::report_rollback()
+{
+    for (const moka::firmware::slot &slot : moka::firmware::slot::all())
+        if (slot.state() == moka::firmware::slot_state::failed)
+            MOKA_LOGW("Firmware %.32s in %s failed to start; the previous firmware runs.",
+                      slot.app().version, slot.label());
 }
 
 /**

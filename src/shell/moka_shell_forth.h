@@ -1,5 +1,6 @@
 #pragma once
 
+#include "moka_clock_service.h"
 #include "moka_editor_dictionary.h"
 #include "moka_non_copyable.h"
 #include "moka_sdcard.h"
@@ -55,7 +56,8 @@ class forth : moka::non_copyable,
 public:
 
     forth(moka::vt::terminal &terminal, const moka::sd_card &sd_card,
-          moka::wifi::station &wifi, moka::upgrade::service &upgrade);
+          moka::wifi::station &wifi, moka::upgrade::service &upgrade,
+          moka::clock::service &clock);
 
     void start();
     bool button_pressed();
@@ -66,6 +68,7 @@ public:
     inline moka::vt::terminal &terminal();
     inline moka::wifi::station &wifi();
     inline moka::upgrade::service &upgrade();
+    inline moka::clock::service &clock();
     inline bool is_interrupted() const;
     void throw_interrupt();
     void write(std::string_view text);
@@ -127,6 +130,9 @@ private:
      *        приглашением, а слова прошивки занимают через неё свободный слот.
      */
     moka::upgrade::service &_upgrade;
+
+    /** @brief Служба часов: её слова — moka::shell::clock_words. */
+    moka::clock::service &_clock;
 
     /** @brief Задача оболочки; @c nullptr, пока start() её не создал. */
     TaskHandle_t _task;
@@ -254,6 +260,15 @@ moka::wifi::station &moka::shell::forth::wifi()
 moka::upgrade::service &moka::shell::forth::upgrade()
 {
     return _upgrade;
+}
+
+/**
+ * @brief Возвращает службу часов — для слов часов.
+ * @return Служба часов.
+ */
+moka::clock::service &moka::shell::forth::clock()
+{
+    return _clock;
 }
 
 /**

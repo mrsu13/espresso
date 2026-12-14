@@ -38,11 +38,6 @@ idf_component_register(INCLUDE_DIRS ${moka_inc_dir_list}
                                      spi_flash
                                      ulp)
 
-# Отладочный вывод: вызовы ESP_LOGD компилируются при любом значении
-# CONFIG_LOG_MAXIMUM_LEVEL, а включает их во время работы app/moka_app.cpp —
-# в сборках с проверками (без NDEBUG).
-target_compile_definitions(${COMPONENT_LIB} PRIVATE LOG_LOCAL_LEVEL=ESP_LOG_DEBUG)
-
 # Движок ff — подмодуль git; собирается своим CMakeLists.txt как
 # подпроект, статической библиотекой ff::ff (раздел 7.1 документа об
 # устройстве). Параметры ff задаются через кэш до add_subdirectory(): ff

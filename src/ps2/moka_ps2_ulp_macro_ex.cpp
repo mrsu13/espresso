@@ -38,6 +38,7 @@
 #include <soc/sens_reg.h>
 #include <soc/soc.h>
 
+#include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -59,7 +60,7 @@ namespace moka::ps2
 namespace
 {
 
-/** @brief Метка журнала файла: её берут макросы MOKA_LOGE … MOKA_LOGV (moka_log.h). */
+/** @brief Метка журнала файла: её берут макросы MOKA_LOGE … MOKA_LOGD (moka_log.h). */
 constexpr const char *MOKA_LOG_TAG = "ulp";
 
 }
@@ -258,12 +259,12 @@ esp_err_t ulp_process_macros_and_load_ex(std::uint32_t load_addr, const ulp_insn
     const size_t ulp_mem_end = CONFIG_ULP_COPROC_RESERVE_MEM / sizeof(ulp_insn_t);
     if (load_addr > ulp_mem_end)
     {
-        MOKA_LOGE("invalid load address %x, max is %x", load_addr, ulp_mem_end);
+        MOKA_LOGE("invalid load address %" PRIx32 ", max is %zx", load_addr, ulp_mem_end);
         return ESP_ERR_ULP_INVALID_LOAD_ADDR;
     }
     if (real_program_size + load_addr > ulp_mem_end)
     {
-        MOKA_LOGE("program too big: %d words, max is %d words", real_program_size, ulp_mem_end);
+        MOKA_LOGE("program too big: %zu words, max is %zu words", real_program_size, ulp_mem_end);
         return ESP_ERR_ULP_SIZE_TOO_BIG;
     }
     // If no macros found, copy the program and return.

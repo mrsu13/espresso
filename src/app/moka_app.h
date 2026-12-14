@@ -1,6 +1,7 @@
 #pragma once
 
 #include "moka_button.h"
+#include "moka_clock_service.h"
 #include "moka_sdcard.h"
 #include "moka_shell_forth.h"
 #include "moka_upgrade_service.h"
@@ -27,6 +28,7 @@ public:
 private:
 
     void hello();
+    void report_rollback();
     bool is_reset_requested();
 
     /** @brief Карта памяти: монтируется при запуске, если вставлена; на ней лежит файл истории строк. */
@@ -43,6 +45,9 @@ private:
 
     /** @brief Фоновая проверка обновлений прошивки: пока Wi-Fi подключён. */
     moka::upgrade::service _upgrade;
+
+    /** @brief Часы: время от серверов времени, когда Wi-Fi подключён, и часовой пояс. */
+    moka::clock::service _clock;
 
     /** @brief Оболочка Форта на терминале. */
     moka::shell::forth _shell;
