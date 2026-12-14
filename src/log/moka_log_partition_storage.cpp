@@ -15,7 +15,7 @@
 /**
  * @class moka::log::partition_storage
  * @brief Место журнала — раздел @c log таблицы разделов (partitions.csv):
- *        48 КБ в конце флеш-памяти, данные своего подтипа.
+ *        48 КБ в конце флеш-памяти, раздел своего типа.
  *
  * Таблицу разделов пишет только прошивка по USB, поэтому раздела может и
  * не быть — на плате, которую с ним ещё не прошивали. Тогда место пустое
@@ -30,7 +30,7 @@
  * @brief Находит раздел журнала.
  */
 moka::log::partition_storage::partition_storage()
-    : _partition{esp_partition_find_first(ESP_PARTITION_TYPE_DATA, moka::log::PARTITION_SUBTYPE,
+    : _partition{esp_partition_find_first(moka::log::PARTITION_TYPE, moka::log::PARTITION_SUBTYPE,
                                           moka::log::PARTITION_LABEL)}
 {
 }

@@ -13,8 +13,14 @@
 namespace moka::log
 {
 
-/** @brief Подтип раздела журнала в таблице разделов: свой, данные. */
-constexpr esp_partition_subtype_t PARTITION_SUBTYPE = static_cast<esp_partition_subtype_t>(0x40);
+/**
+ * @brief Тип раздела журнала в таблице разделов — свой: типы 0x40–0xFE ESP-IDF оставляет
+ *        программам, а незанятые подтипы данных — себе.
+ */
+constexpr esp_partition_type_t PARTITION_TYPE = static_cast<esp_partition_type_t>(0x40);
+
+/** @brief Подтип раздела журнала: в своём типе подтип выбирает сама программа. */
+constexpr esp_partition_subtype_t PARTITION_SUBTYPE = static_cast<esp_partition_subtype_t>(0x00);
 
 /** @brief Имя раздела журнала в таблице разделов. */
 constexpr const char *PARTITION_LABEL = "log";
