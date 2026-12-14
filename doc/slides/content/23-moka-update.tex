@@ -1,6 +1,7 @@
 % Пункт плана <<Отказоустойчивое обновление прошивки>>: два слота и данные
-% OTA, пробный запуск и откат, подпись вместо HTTPS, вызовы ESP-IDF,
-% обновление по Wi-Fi, проверка обновлений и решение по началу образа.
+% OTA, таблица разделов и её записи, пробный запуск и откат, подпись вместо
+% HTTPS, вызовы ESP-IDF, обновление по Wi-Fi, проверка обновлений и решение
+% по началу образа.
 % Факты~--- по разделам 7.9 и 7.10 документа об устройстве
 % (doc/ref/md/40-design.md), partitions.csv, коду src/firmware,
 % src/upgrade, src/net и src/shell/moka_shell_firmware_words.cpp и
@@ -8,7 +9,12 @@
 % esp_app_desc.h). В примерах вывода версии 0.1.0~--- настоящие коммиты;
 % версия 0.1.1 с её коммитом и номера сборок~--- для примера. Длинные
 % строки вывода здесь перенесены по словам, а терминал платы переносит
-% их по ширине экрана.
+% их по ширине экрана. Таблица разделов~--- по esp_flash_partitions.h,
+% flash_partitions.c, bootloader_utility.c, esp_partition/partition.c,
+% gen_esp32part.py и partition-tables.rst из ESP-IDF 6.1.1 и по собранной
+% build/partition_table/partition-table.bin. Вывод загрузчика собран по
+% строкам формата bootloader_utility.c; в начале каждой строки на плате ещё
+% <<I (время) boot:>>.
 
 \subsection{Отказоустойчивое обновление прошивки}
 
@@ -49,6 +55,106 @@
             \item Таблицу разделов пишет только прошивка по USB: так появился и раздел журнала. NVS~--- на прежнем месте: свойства целы.
         \end{itemize}
     \end{columns}
+\end{frame}
+
+\begin{frame}{Таблица разделов}
+    \begin{columns}[c,onlytextwidth]
+        \column{0.40\textwidth}
+        \centering
+        \begin{tikzpicture}[x=1mm, y=1mm,
+                row/.style={draw=bc, color=tc, align=center, font=\sffamily\scriptsize,
+                            text width=25mm, minimum height=4mm, inner sep=0.5mm, anchor=north},
+                addr/.style={font=\ttfamily\tiny, color=tc, anchor=north east, inner sep=0.6mm}]
+            % Сектор 0x8000--0x9000 не в масштабе. Цвета записей~--- как у
+            % разделов на прошлом кадре.
+            \node[row, fill=c6] (nvs) at (0,0) {nvs};
+            \node[row, fill=c4] (ota0) at (nvs.south) {ota\_0};
+            \node[row, fill=c0] (ota1) at (ota0.south) {ota\_1};
+            \node[row, fill=c1] (otadata) at (ota1.south) {otadata};
+            \node[row, fill=c7] (log) at (otadata.south) {log};
+            \node[row, fill=c8] (md5) at (log.south) {MD5 записей выше};
+            \node[row, fill=white, minimum height=13mm] (erased) at (md5.south) {0xFF: конец таблицы};
+            \node[row, fill=c5] (sig) at (erased.south) {подпись, 68~байт};
+            \node[row, fill=white] (tail) at (sig.south) {0xFF};
+            \foreach \nm/\ad in {nvs/0x8000, ota0/0x8020, ota1/0x8040, otadata/0x8060, log/0x8080,
+                                 md5/0x80A0, erased/0x80C0, sig/0x8C00, tail/0x8C44}
+                \node[addr] at (\nm.north west) {\ad};
+            \node[addr] at (tail.south west) {0x9000};
+            \draw[wire, decorate, decoration={brace, amplitude=1.2mm}]
+                ($(nvs.north east)+(1,0)$) -- ($(log.south east)+(1,0)$)
+                node[note, midway, anchor=west, xshift=2mm, align=left] {записи\\по 32~байта};
+        \end{tikzpicture}
+        \column{0.57\textwidth}
+        \small
+        \begin{itemize}
+            \item Сектор 4~КБ по адресу 0x8000, сразу за загрузчиком. Записи по 32~байта, за ними сумма MD5; запись из байтов 0xFF~--- конец таблицы.
+            \item Её делает сборка: \fpath{gen\_esp32part.py} переводит \fpath{partitions.csv} в \fpath{partition-table.bin}. Во флеш-память её пишет только прошивка по USB.
+            \item Загрузчик при каждом запуске сверяет MD5, проверяет, что разделы умещаются во флеш-памяти, и берёт из таблицы otadata и слоты прошивки.
+            \item Подпись сборка дописывает, раз подписывает образы, но её никто не проверяет. MD5 ловит порчу, а не подделку.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Запись таблицы}
+    \small
+    Строка \fpath{partitions.csv} \texttt{log, 0x40, 0x00, 0x3F4000, 0xC000,}~--- это 32~байта по адресу 0x8080:
+
+    \vspace{2mm}
+    \centering
+    \begin{tikzpicture}[x=1mm, y=1mm,
+            fld/.style={draw=bc, color=tc, font=\ttfamily\scriptsize, minimum height=6mm,
+                        inner sep=0.3mm, anchor=west},
+            off/.style={font=\ttfamily\tiny, color=tc, anchor=south, inner sep=0.5mm},
+            lbl/.style={note, anchor=north}]
+        % Поля записи по порядку; ширина не в масштабе. Над полями~--- смещения
+        % в байтах, под ними~--- что значат байты.
+        \node[fld, fill=c8, minimum width=14mm] (magic) at (0,0) {aa 50};
+        \node[fld, fill=c4, minimum width=9mm] (type) at (magic.east) {40};
+        \node[fld, fill=c0, minimum width=11mm] (subtype) at (type.east) {00};
+        \node[fld, fill=c1, minimum width=21mm] (offset) at (subtype.east) {00 40 3f 00};
+        \node[fld, fill=c6, minimum width=21mm] (size) at (offset.east) {00 c0 00 00};
+        \node[fld, fill=c7, minimum width=36mm] (label) at (size.east) {6c 6f 67 00 \ldots{} 00};
+        \node[fld, fill=c5, minimum width=21mm] (flags) at (label.east) {00 00 00 00};
+        \foreach \nm/\o in {magic/0, type/2, subtype/3, offset/4, size/8, label/12, flags/28}
+            \node[off] at (\nm.north west) {\o};
+        \node[off] at (flags.north east) {32};
+        \node[lbl] at (magic.south) {сигнатура\\0x50AA};
+        \node[lbl] at (type.south) {тип\\0x40};
+        \node[lbl] at (subtype.south) {подтип\\0x00};
+        \node[lbl] at (offset.south) {адрес\\0x3F4000};
+        \node[lbl] at (size.south) {размер\\0xC000};
+        \node[lbl] at (label.south) {имя, 16~байт:\\log и нули};
+        \node[lbl] at (flags.south) {флаги\\нет};
+    \end{tikzpicture}
+
+    \vspace{2mm}
+    \raggedright
+    \begin{itemize}
+        \item Числа~--- младшим байтом вперёд: адрес 0x3F4000 лежит как \texttt{00 40 3f 00}.
+        \item Тип: 0x00~--- прошивка (app), 0x01~--- данные (data), 0x40--0xFE~--- свои типы программ. Подтип уточняет тип: у прошивки это слот (ota\_0~--- 0x10, ota\_1~--- 0x11), у данных~--- что в разделе (otadata~--- 0x00, NVS~--- 0x02).
+        \item Незанятые подтипы данных ESP-IDF оставляет себе, поэтому у журнала свой тип 0x40, а подтип выбирает сама Moka. Разделы чужих типов загрузчик не трогает.
+        \item Флаги: 1~--- шифровать раздел, 2~--- только чтение.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Кто читает таблицу}
+    \small
+    Загрузчик печатает таблицу при каждом запуске:
+\begin{minted}[fontsize=\fontsize{7}{8.4}\selectfont]{text}
+Partition Table:
+## Label            Usage          Type ST Offset   Length
+ 0 nvs              WiFi data        01 02 00009000 00006000
+ 1 ota_0            OTA app          00 10 00010000 001f0000
+ 2 ota_1            OTA app          00 11 00200000 001f0000
+ 3 otadata          OTA data         01 00 003f0000 00002000
+ 4 log              unknown          40 00 003f4000 0000c000
+\end{minted}
+    \vspace{-5mm}
+    \begin{itemize}
+        \item Загрузчик ищет в таблице otadata и слоты прошивки, остальное только печатает: NVS у него~--- WiFi data, а журнал~--- unknown.
+        \item Программа читает таблицу при первом поиске раздела, сверяет MD5 и дальше ищет в копии в ОЗУ: \fn{esp\_partition\_find\_first(тип, подтип, имя)}.
+        \item Так свои разделы находят NVS (data, nvs, имя nvs), обновление (следующий слот app и otadata) и журнал (0x40, 0x00, имя log).
+    \end{itemize}
 \end{frame}
 
 \begin{frame}{Пробный запуск и откат}
