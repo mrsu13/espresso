@@ -1,0 +1,161 @@
+% Пункт плана <<Свойства и настройки>>: свойства~--- настройки, которые
+% помнятся после перезапуска, их слова, таблица .pr, объявление свойства в
+% C++, хранение в NVS текстом JSON и настройки сборки sdkconfig.defaults.
+% Факты~--- по разделу 7.8 документа об устройстве
+% (doc/ref/md/40-design.md), коду src/property, src/config, src/s11n,
+% src/shell/moka_shell_properties.cpp, moka_shell_property_words.cpp и
+% файлу sdkconfig.defaults. Таблицу .pr нарисовала на ПК libfort из ff
+% теми же вызовами, что и слово .pr; значения свойств в примерах~--- для
+% примера.
+
+\subsection{Свойства и настройки}
+
+\begin{frame}[fragile]{Свойства: настройки, которые помнятся}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+\begin{minted}[fontsize=\scriptsize]{text}
+> video.mode pr@ .
+2
+> 0 video.mode pr!
+> 9 video.mode pr!
+               ^
+Ошибка: Свойство «video.mode» не может быть 9.
+> : bump ( p -- )  dup pr@ 1+ swap pr! ;
+> video.mode bump
+> video.mode pr@ .
+1
+> video.mode pr-reset
+> "en" language pr!
+\end{minted}
+        \column{0.45\textwidth}
+        \small
+        \begin{itemize}
+            \item Свойство~--- настройка, которая помнится после перезапуска. Все свойства выводит \word{.pr}.
+            \item Слово свойства кладёт описатель, а \word{pr@}, \word{pr!} и \word{pr-reset} берут его со стека, как \word{@} и \word{!} у переменной. Поэтому свойство можно передать слову: \word{bump}.
+            \item Значение проверяется и сразу сохраняется. Видеорежим и язык меняются тут же, сеть Wi-Fi~--- при \word{wifi-connect}.
+            \item K1, которую держат при запуске, сбрасывает все свойства.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{.pr: все свойства}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+\begin{minted}[fontsize=\fontsize{5.5}{6}\selectfont, escapeinside=@@]{text}
+╭───┬───────────────────────────────╮
+│ 1 │ @\textbf{Язык}@                          │
+│   │ Имя ........... language      │
+│   │ Тип ........... string        │
+│   │ По умолчанию .. "ru"          │
+├───┼───────────────────────────────┤
+│ 2 │ @\textbf{Видеорежим}@                    │
+│   │ Имя ........... video.mode    │
+│   │ Тип ........... int32         │
+│   │ Значение ...... 0             │
+│   │ По умолчанию .. 2             │
+├───┼───────────────────────────────┤
+│ 3 │ @\textbf{Сеть Wi-Fi}@                    │
+│   │ Имя ........... wifi.network  │
+│   │ Тип ........... string        │
+│   │ Значение ...... "moka-lab"    │
+│   │ По умолчанию .. ""            │
+├───┼───────────────────────────────┤
+│ 4 │ @\textbf{Пароль Wi-Fi}@                  │
+│   │ Имя ........... wifi.password │
+│   │ Тип ........... string        │
+│   │ Значение ...... "12345678"    │
+│   │ По умолчанию .. ""            │
+╰───┴───────────────────────────────╯
+\end{minted}
+        \column{0.57\textwidth}
+        \small
+        \begin{itemize}
+            \item \word{.pr} выводит свойства по имени: номер, название на языке оболочки, а под ним имя, тип, значение~--- только если оно не по умолчанию~--- и значение по умолчанию.
+            \item Подписи дополнены точками, как в сведениях о плате, и значения стоят столбцом. Таблица узкая: помещается в 64 знакоместа.
+            \item Таблицу рисует libfort, как ff рисует свои.
+            \item Справку свойства выводит \word{man video.mode}, как у любого слова.
+            \item Пароль Wi-Fi выводится открытым текстом.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Объявление свойства}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.57\textwidth}
+\begin{minted}[fontsize=\scriptsize]{cpp}
+// Пространства имён опущены, справка сокращена.
+property<int> video_mode{
+    {.name = "video.mode",      // ключ NVS
+     .manual = "( -- p )"
+         FF_SEE_ALSO("pr! pr-reset .pr") "  "
+         FF_TR_EN("Video mode\n…")
+         FF_TR_RU("Видеорежим\n…"),
+     .requires_restart = false},
+    2,                          // по умолчанию
+    &is_video_mode};            // проверка
+
+// Новое значение сразу включает видеорежим:
+video_mode.set_change_handler(
+    [this](const int &m) { set_video_mode(m); });
+\end{minted}
+        \column{0.4\textwidth}
+        \small
+        \begin{itemize}
+            \item Свойство~--- статический объект \fn{moka::property<T>}; \fn{T}~--- целое, \fn{float} или \fn{std::string}.
+            \item Имя~--- имя слова и ключ NVS, до 15 знаков. Справка~--- как у слова ff, на двух языках.
+            \item Обработчик изменения применяет значение сразу; свойство с \fn{requires\_restart} ждёт перезапуска.
+            \item Список свойств~--- в них самих, по имени и без кучи. Движку каждое достаётся постоянной хоста ff.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Где хранятся свойства}
+    \centering
+    \begin{tikzpicture}[node distance=4mm and 7mm,
+            every node/.append style={execute at begin node={\hyphenpenalty=10000\relax}}]
+        \node[blk=c8, text width=17mm] (word) {\word{pr!}, \word{pr-reset}};
+        \node[blk=c4, text width=27mm, right=of word] (prop) {\fn{moka::property<T>}: проверка, обработчик изменения};
+        \node[blk=c1, text width=25mm, right=of prop] (config) {\fn{moka::config}: текст JSON (\fn{moka::s11n}, yyjson)};
+        \node[blk=c6, text width=28mm, right=of config] (nvs) {NVS, пространство имён \texttt{properties}: \texttt{video.mode} = \texttt{0}};
+        \draw[wire, -{Stealth}] (word) -- (prop);
+        \draw[wire, -{Stealth}] (prop) -- (config);
+        \draw[wire, -{Stealth}] (config) -- (nvs);
+    \end{tikzpicture}
+
+    \vspace{3mm}
+    \raggedright\small
+    \begin{itemize}
+        \item NVS~--- хранилище ключей и значений ESP-IDF в своём разделе флеш-памяти. Значение свойства лежит там под его именем текстом JSON: \texttt{0}, \texttt{"ru"}.
+        \item JSON строит и разбирает \fn{moka::s11n} на yyjson: целые от 8 до 64 разрядов, \fn{float}, \fn{std::string}. Тип без перевода в JSON~--- ошибка компиляции.
+        \item При запуске свойства читаются ещё до терминала; значение, которое не прошло проверку, заменяется значением по умолчанию.
+        \item Раздел NVS не трогают ни прошивка по USB, ни обновление: свойства их переживают.
+        \item Цена: yyjson и NVS~--- 68~КБ флеш-памяти; свойство~--- 48 байтов ОЗУ, его слово~--- около 130 байтов кучи.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Настройки сборки: sdkconfig.defaults}
+    \centering
+    \scriptsize
+    \renewcommand{\arraystretch}{1.1}
+    \begin{tabular}{@{}L{64mm}L{64mm}@{}}
+        \toprule
+        \textbf{Настройка} & \textbf{Зачем} \\
+        \midrule
+        \texttt{CONFIG\_ESP\_DEFAULT\_CPU\_FREQ\_MHZ\_240=y} & 240~МГц вместо 160: на них отлажена FabGL \\
+        \texttt{CONFIG\_FREERTOS\_HZ=1000} & такт FreeRTOS 1~мс вместо 10, как в ядре Arduino \\
+        \texttt{CONFIG\_ULP\_COPROC\_TYPE\_FSM=y} & порты PS/2 обслуживает сопроцессор ULP \\
+        \texttt{CONFIG\_PARTITION\_TABLE\_CUSTOM=y} & своя таблица разделов: два слота прошивки \\
+        \texttt{CONFIG\_SECURE\_SIGNED\_APPS\_NO\_SECURE\_BOOT=y} & прошивка подписана, подпись проверяет обновление \\
+        \texttt{CONFIG\_SPIRAM\_USE\_CAPS\_ALLOC=y} & PSRAM выдаёт память только по запросу \\
+        \texttt{CONFIG\_ESP\_HTTP\_CLIENT\_ENABLE\_HTTPS=n} & без TLS: подлинность доказывает подпись \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{3mm}
+    \raggedright\small
+    \begin{itemize}
+        \item ESP-IDF настраивается при сборке (Kconfig, \cmd{idf.py menuconfig}). Все настройки~--- в \fpath{sdkconfig}; первая сборка создаёт его из \fpath{sdkconfig.defaults}.
+        \item В git~--- только \fpath{sdkconfig.defaults}: 41 настройка, которая отличается от умолчаний ESP-IDF, с комментариями, зачем каждая. Поменяли его~--- удалите \fpath{sdkconfig}: прежний хранит старые значения.
+        \item Настройки сборки меняет только новая прошивка, свойства~--- слово на плате.
+    \end{itemize}
+\end{frame}
