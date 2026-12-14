@@ -27,15 +27,17 @@
             \node[part, fill=c4, minimum height=15mm] (ota0) at (nvs.south) {\textbf{ota\_0}\\1984~КБ};
             \node[part, fill=c0, minimum height=15mm] (ota1) at (ota0.south) {\textbf{ota\_1}\\1984~КБ};
             \node[part, fill=c1, minimum height=4mm] (otadata) at (ota1.south) {otadata, 8~КБ};
-            \node[part, fill=white, minimum height=4mm] (free) at (otadata.south) {свободно, 56~КБ};
+            \node[part, fill=white, minimum height=4mm] (free) at (otadata.south) {свободно, 8~КБ};
+            \node[part, fill=c7, minimum height=5mm] (log) at (free.south) {журнал, 48~КБ};
             \foreach \nm/\ad in {boot/0x1000, table/0x8000, nvs/0x9000, ota0/0x10000,
-                                 ota1/0x200000, otadata/0x3F0000, free/0x3F2000}
+                                 ota1/0x200000, otadata/0x3F0000, free/0x3F2000, log/0x3F4000}
                 \node[addr] at (\nm.north west) {\ad};
-            \node[addr] at (free.south west) {0x400000};
+            \node[addr] at (log.south west) {0x400000};
             \node[side] (run) at ($(ota0.east)+(5,0)$) {работает};
             \node[side] (next) at ($(ota1.east)+(5,0)$) {сюда пишет\\обновление};
             \node[side] (which) at ($(otadata.east)+(5,0)$) {какой слот\\запускать};
-            \foreach \nm/\to in {run/ota0, next/ota1, which/otadata}
+            \node[side] (journal) at ($(log.east)+(5,0)$) {новая прошивка\\начинает заново};
+            \foreach \nm/\to in {run/ota0, next/ota1, which/otadata, journal/log}
                 \draw[wire, -{Stealth}] (\nm.west) -- (\to.east);
         \end{tikzpicture}
         \column{0.53\textwidth}
@@ -44,7 +46,7 @@
             \item Во флеш-памяти на 4~МБ~--- два слота по 1984~КБ; прошивка~--- 1,6~МБ. Она работает из одного слота, а обновление пишет новую в другой; потом слоты меняются ролями.
             \item Работающую прошивку обновление не трогает: прерванная или испорченная запись ей не вредит.
             \item otadata~--- два сектора с записью о том, какой слот запускать. Новая запись идёт в другой сектор: пропадёт питание~--- загрузчик возьмёт прежнюю.
-            \item NVS~--- там же, где в прежней таблице разделов: свойства переход не теряют.
+            \item Таблицу разделов пишет только прошивка по USB: так появился и раздел журнала. NVS~--- на прежнем месте: свойства целы.
         \end{itemize}
     \end{columns}
 \end{frame}
