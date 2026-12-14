@@ -10,17 +10,17 @@
     \begin{tikzpicture}[x=1mm, y=1mm,
             lay/.style={draw=bc, color=tc, align=center, font=\sffamily\scriptsize,
                         inner sep=0.8mm, drop shadow}]
-        \node[lay, fill=c8, minimum width=110mm, minimum height=6mm] at (55,0) {ESP-IDF 6.1, FreeRTOS};
-        \node[lay, fill=c5, minimum width=38mm, minimum height=6mm] at (19,7) {\fn{moka::firmware}, \fn{wifi}, \fn{net}};
-        \node[lay, fill=c6, minimum width=70mm, minimum height=6mm] at (75,7) {драйверы \fn{moka::vga}, \fn{gfx}, \fn{ps2}, \fn{sound}, \fn{sd\_card}, \fn{button}};
-        \node[lay, fill=c1, minimum width=110mm, minimum height=6mm] at (55,14) {терминал \fn{moka::vt}: экран знакомест, поток вывода, ввод, редактор строки};
-        \node[lay, fill=c4, minimum width=54mm, minimum height=6mm] at (27,21) {полноэкранный редактор \fn{moka::editor}};
-        \node[lay, fill=c4, minimum width=54mm, minimum height=6mm] at (83,21) {оболочка \fn{moka::shell}: ff, слова, история};
-        \node[lay, fill=c2, minimum width=110mm, minimum height=6mm] at (55,28) {приложение \fn{moka::app}: запуск, кнопка K1};
-        \node[note, anchor=west] at (112,7) {30 тыс. строк};
-        \node[note, anchor=west] at (112,14) {9 тыс.};
-        \node[note, anchor=west] at (112,21) {9 тыс.};
-        \node[note, anchor=west] at (112,28) {2 тыс.};
+        \node[lay, fill=c8, minimum width=119mm, minimum height=6mm] at (59.5,0) {ESP-IDF 6.1, FreeRTOS};
+        \node[lay, fill=c5, minimum width=47mm, minimum height=6mm] at (23.5,7) {\fn{moka::firmware}, \fn{upgrade}, \fn{wifi}, \fn{net}};
+        \node[lay, fill=c6, minimum width=70mm, minimum height=6mm] at (84,7) {драйверы \fn{moka::vga}, \fn{gfx}, \fn{ps2}, \fn{sound}, \fn{sd\_card}, \fn{button}};
+        \node[lay, fill=c1, minimum width=119mm, minimum height=6mm] at (59.5,14) {терминал \fn{moka::vt}: экран знакомест, поток вывода, ввод, редактор строки};
+        \node[lay, fill=c4, minimum width=58.5mm, minimum height=6mm] at (29.25,21) {полноэкранный редактор \fn{moka::editor}};
+        \node[lay, fill=c4, minimum width=58.5mm, minimum height=6mm] at (89.75,21) {оболочка \fn{moka::shell}: ff, слова, история};
+        \node[lay, fill=c2, minimum width=119mm, minimum height=6mm] at (59.5,28) {приложение \fn{moka::app}: запуск, кнопка K1};
+        \node[note, anchor=west] at (121,7) {32 тыс. строк};
+        \node[note, anchor=west] at (121,14) {9 тыс.};
+        \node[note, anchor=west] at (121,21) {10 тыс.};
+        \node[note, anchor=west] at (121,28) {2 тыс.};
     \end{tikzpicture}
 
     \vspace{2mm}
@@ -28,14 +28,14 @@
     \begin{itemize}
         \item Драйверы взяты из FabGL и переписаны по руководству по стилю: пространства имён, класс на файл, документация на русском. Строки посчитаны вместе с комментариями.
         \item Терминал и оба редактора от ESP-IDF не зависят: их проверки, 5,5 тыс. строк, собираются на ПК с санитайзерами адресов и неопределённого поведения.
-        \item Обновление прошивки \fn{moka::firmware}, Wi-Fi \fn{moka::wifi} и загрузка по HTTP \fn{moka::net}~--- 1,6 тыс. строк; их слова~--- в оболочке.
+        \item Обновление прошивки \fn{moka::firmware}, проверка обновлений \fn{moka::upgrade}, Wi-Fi \fn{moka::wifi} и загрузка по HTTP \fn{moka::net}~--- 3,1 тыс. строк; их слова~--- в оболочке.
     \end{itemize}
 \end{frame}
 
 \begin{frame}{Задачи и ядра}
     \centering
     \footnotesize
-    \renewcommand{\arraystretch}{1.15}
+    \renewcommand{\arraystretch}{1.06}
     \begin{tabular}{@{}L{34mm}L{10mm}L{86mm}@{}}
         \toprule
         \textbf{Задача} & \textbf{Ядро} & \textbf{Что делает} \\
@@ -44,6 +44,7 @@
         клавиатура & 0 & переводит нажатия PS/2 в байты VT220; Shift+PgUp и Shift+PgDn листают историю экрана; Ctrl+C прерывает Форт \\
         UART0 & 0 & кладёт байты с ПК в ту же очередь ввода \\
         главная, \fn{app\_main} & 0 & запуск, затем опрос кнопки K1 каждые 10~мс \\
+        проверка обновлений & 0 & создаётся на время проверки и записи образа; стек 8~КБ \\
         прерывание VGA & 1 & готовит строки развёртки \\
         драйверы PS/2 & любое & скан-коды в клавиши, состояние мыши \\
         таймер курсора & --- & мигание раз в секунду; пропускается, если терминал занят \\
