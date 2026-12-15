@@ -33,6 +33,8 @@
 #include "moka_vt_mouse_event.h"
 #include "moka_vt_utf8.h"
 
+#include <ff/src/3rdparty/fort/fort.h>
+
 #include <esp_heap_caps.h>
 #include <esp_timer.h>
 #include <sys/stat.h>
@@ -334,6 +336,25 @@ bool file_exists(const char *path)
 {
     struct stat status{};
     return ::stat(path, &status) == 0;
+}
+
+/**
+ * @brief Выделяет память таблицам libfort: в PSRAM, а если там нет места, —
+ *        во внутренней ОЗУ.
+ *
+ * Готовую таблицу libfort рисует в один буфер, и он во много раз больше
+ * её текста: у @c .pr с 13 свойствами — 70 КБ одним куском на 7 КБ текста
+ * (замер на ПК). Столько внутренняя ОЗУ не даёт, а PSRAM даёт. Память
+ * возвращает @c heap_caps_free(): она освобождает память любой кучи. Нет
+ * памяти нигде — @c nullptr, и слово отвечает ошибкой −59.
+ *
+ * @param size Байты.
+ * @return Память или @c nullptr.
+ */
+void *table_malloc(std::size_t size)
+{
+    return heap_caps_malloc_prefer(size, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT,
+                                   moka::shell::p::MALLOC_CAPS);
 }
 
 /**
@@ -1202,6 +1223,9 @@ bool moka::shell::forth::create_engine()
     platform.columns = &moka::shell::forth::columns_callback;
     // Язык текстов ff — свойство language; ff_new() читает его один раз.
     platform.lang = moka::shell::properties::language.value().c_str();
+    // Таблицы libfort — и ff, и .pr — рисуются в PSRAM: libfort одна на
+    // всех, и память ей задают для всей программы.
+    ft_set_memory_funcs(&moka::shell::p::table_malloc, &heap_caps_free);
     _ff.reset(ff_new(&platform));
     if (!_ff)
         return false;
