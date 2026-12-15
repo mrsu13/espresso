@@ -53,8 +53,8 @@
 │ 2 │ @\textbf{Отладочные сообщения}@              │
 │   │ Имя ........... log.debug.enabled │
 │   │ Тип ........... bool              │
-│   │ Значение ...... -1                │
-│   │ По умолчанию .. 0                 │
+│   │ Значение ...... true              │
+│   │ По умолчанию .. false             │
 ├───┼───────────────────────────────────┤
 │ 3 │ @\textbf{Метки отладки}@                     │
 │   │ Имя ........... log.debug.tags    │
@@ -73,13 +73,13 @@
             \textbf{Свойство} & \textbf{Тип} & \textbf{По умолчанию} \\
             \midrule
             \word{language} & \word{string} & \word{\symbol{34}ru\symbol{34}} \\
-            \word{log.debug.enabled} & \word{bool} & \word{0} \\
+            \word{log.debug.enabled} & \word{bool} & \word{false} \\
             \word{log.debug.tags} & \word{string} & \word{\symbol{34}\symbol{34}} \\
             \word{ntp.server1} & \word{string} & \word{\symbol{34}0.pool.ntp.org\symbol{34}} \\
             \word{ntp.server2} & \word{string} & \word{\symbol{34}1.pool.ntp.org\symbol{34}} \\
             \word{ntp.server3} & \word{string} & \word{\symbol{34}time.cloudflare.com\symbol{34}} \\
             \word{time.zone} & \word{string} & \word{\symbol{34}MSK-3\symbol{34}} \\
-            \word{upgrade.auto.enabled} & \word{bool} & \word{-1} \\
+            \word{upgrade.auto.enabled} & \word{bool} & \word{true} \\
             \word{upgrade.check.interval} & \word{int32} & \word{24} \\
             \word{upgrade.url} & \word{string} & \word{\symbol{34}\symbol{34}} \\
             \word{video.mode} & \word{int32} & \word{2} \\
@@ -91,7 +91,7 @@
         \raggedright\footnotesize
         \begin{itemize}
             \item \word{.pr} выводит все 13 свойств по имени; слева~--- начало его вывода. Значение~--- только если оно не по умолчанию.
-            \item Логическое свойство~--- флаг Форта: \texttt{-1} или \texttt{0}. Пароль Wi-Fi~--- открытым текстом; справка~--- \word{man video.mode}.
+            \item Логическое свойство~--- флаг: \word{true} или \word{false}. Пароль Wi-Fi~--- открытым текстом; справка~--- \word{man video.mode}.
         \end{itemize}
     \end{columns}
 \end{frame}

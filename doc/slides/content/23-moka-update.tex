@@ -294,13 +294,13 @@ ota_1  0.1.0-a3ab0db  7c41e0b2  работает
         \column{0.55\textwidth}
 \begin{minted}[fontsize=\fontsize{6}{7.2}\selectfont]{text}
 > "http://192.168.1.10:8000/moka.bin" upgrade.url pr!
-> 0 upgrade.auto.enabled pr!
+> false upgrade.auto.enabled pr!
 > upgrade-check
 Проверка http://192.168.1.10:8000/moka.bin…
 На сервере: moka 0.1.1-5e0c2b7, сборка 3f9a1c22;
 работает 0.1.0-a3ab0db.
 Она новее. Поставить её: upgrade.url pr@
-firmware-update — или -1 upgrade.auto.enabled pr!
+firmware-update — или true upgrade.auto.enabled pr!
 и upgrade-check.
 \end{minted}
         \column{0.42\textwidth}
