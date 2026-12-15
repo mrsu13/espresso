@@ -9,7 +9,6 @@
 #include <esp_err.h>
 
 #include <string>
-#include <string_view>
 
 
 namespace moka::shell
@@ -39,7 +38,6 @@ private:
     static void report_change(ff_t *ff, const moka::base_property &property, esp_err_t err);
     static std::string title(ff_t *ff, const moka::base_property &property);
     static std::string format(const moka::property_variant &value);
-    static std::string labelled(std::string_view label, int width, std::string_view value);
     static moka::shell::forth &shell(ff_t *ff);
 };
 

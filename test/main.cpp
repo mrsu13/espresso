@@ -38,6 +38,7 @@ int main()
     moka::editor::test::highlighter_tests(context);
     moka::editor::test::editor_tests(context);
     moka::shell::test::line_highlighter_tests(context);
+    moka::shell::test::labelled_tests(context);
     moka::test::s11n_integer_tests(context);
     moka::test::s11n_float_tests(context);
     moka::test::s11n_bool_tests(context);

@@ -345,15 +345,17 @@ const ff_native_word_t moka::shell::terminal_words::WORDS[] = {
                        "*Esc* возвращает в оболочку.")),
     FF_NATIVE("memstat", &moka::shell::terminal_words::memstat,
               FF_TR_EN("( -- )  Memory status\n"
-                       "Prints the free heap in internal RAM, its largest free block and the "
-                       "lowest it has been since start; the free PSRAM; how much of its memory "
-                       "Forth holds (*unused* leaves what is left); and the most the shell's "
-                       "stack has used."),
+                       "Prints a line per value, its label padded with dots: the free heap in "
+                       "internal RAM, its largest free block and the lowest it has been since "
+                       "start; the free and the total PSRAM; how much of its memory Forth holds "
+                       "(*unused* leaves what is left) and its limit; and the most the shell's "
+                       "stack has used, and its size."),
               FF_TR_RU("( -- )  Состояние памяти\n"
-                       "Печатает, сколько свободно в куче во внутренней ОЗУ, наибольший свободный "
-                       "её кусок и меньше всего свободного с запуска; сколько свободно в PSRAM; "
-                       "сколько своей памяти занял Форт (остаток кладёт *unused*); и сколько самое "
-                       "большее занимал стек оболочки.")),
+                       "Печатает по строке на значение, подпись дополнена точками: сколько "
+                       "свободно в куче во внутренней ОЗУ, наибольший свободный её кусок и меньше "
+                       "всего свободного с запуска; сколько свободно в PSRAM и сколько её всего; "
+                       "сколько своей памяти занял Форт (остаток кладёт *unused*) и его предел; "
+                       "сколько самое большее занимал стек оболочки и его размер.")),
 
     // Словарь.
     FF_NATIVE("save", &moka::shell::terminal_words::save,

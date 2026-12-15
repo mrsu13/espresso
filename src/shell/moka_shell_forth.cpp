@@ -21,6 +21,7 @@
 #include "moka_log.h"
 #include "moka_shell_clock_words.h"
 #include "moka_shell_firmware_words.h"
+#include "moka_shell_labelled.h"
 #include "moka_shell_log_words.h"
 #include "moka_shell_properties.h"
 #include "moka_shell_property_words.h"
@@ -820,16 +821,19 @@ void moka::shell::forth::board_test()
 /**
  * @brief Выводит сводку памяти — для слова @c memstat.
  *
+ * Каждое значение — своя строка: подпись, точки до общей ширины и число
+ * байтов (moka::shell::labelled), как в сведениях @c .pr.
+ *
  * Куча — та, из которой берёт @c malloc, во внутренней ОЗУ
  * (@c moka::shell::p::MALLOC_CAPS): сколько в ней свободно, наибольший
- * свободный кусок и меньше всего свободного с запуска. PSRAM — сколько свободно в её куче и
- * сколько в ней всего; эту память дают только по запросу
- * (moka::external_allocator), и строки PSRAM нет, если кучи PSRAM нет.
- * Форт — сколько из предела @c moka::shell::p::MEMORY_LIMIT держит ff
- * (ff_unused()); память под слова и строки ff берёт кусками, поэтому число
- * растёт ступенями. Стек оболочки — сколько его самое большее занимали с
- * запуска. Числа собираются до вывода, чтобы вывод сводки сам в них не
- * попал.
+ * свободный кусок и меньше всего свободного с запуска. PSRAM — сколько
+ * свободно в её куче и сколько в ней всего; эту память дают только по
+ * запросу (moka::external_allocator), и строк PSRAM нет, если кучи PSRAM
+ * нет. Форт — сколько из предела @c moka::shell::p::MEMORY_LIMIT держит ff
+ * (ff_unused()), и сам предел; память под слова и строки ff берёт
+ * кусками, поэтому число растёт ступенями. Стек оболочки — сколько его
+ * самое большее занимали с запуска, и его размер. Числа собираются до
+ * вывода, чтобы вывод сводки сам в них не попал.
  */
 void moka::shell::forth::memstat()
 {
@@ -843,31 +847,48 @@ void moka::shell::forth::memstat()
     const std::size_t stack = static_cast<std::size_t>(moka::shell::p::TASK_STACK);
     const std::size_t stack_used = stack - uxTaskGetStackHighWaterMark(nullptr);
 
-    std::array<char, 512> text{};
-    std::snprintf(text.data(), text.size(),
-                  FF_TR(_ff.get(),
-                        FF_TR_EN("Heap: %zu bytes free, the largest block %zu, the lowest since "
-                                 "start %zu.\n"),
-                        FF_TR_RU("Куча: свободно %zu байт, наибольший кусок — %zu, меньше всего "
-                                 "было %zu.\n")),
-                  heap_free, heap_largest, heap_lowest);
-    write(text.data());
-    if (psram_total)
+    ff_t *const ff = _ff.get();
+    const struct
     {
-        std::snprintf(text.data(), text.size(),
-                      FF_TR(_ff.get(), FF_TR_EN("PSRAM: %zu of %zu bytes free.\n"),
-                            FF_TR_RU("PSRAM: свободно %zu из %zu байт.\n")),
-                      psram_free, psram_total);
-        write(text.data());
+        const char *label;
+        std::size_t bytes;
+        bool is_shown;
+    } rows[] = {
+        {FF_TR(ff, FF_TR_EN("Heap free"), FF_TR_RU("Куча, свободно")), heap_free, true},
+        {FF_TR(ff, FF_TR_EN("Heap largest block"), FF_TR_RU("Куча, наибольший кусок")),
+         heap_largest, true},
+        {FF_TR(ff, FF_TR_EN("Heap lowest free"), FF_TR_RU("Куча, меньше всего свободно")),
+         heap_lowest, true},
+        {FF_TR(ff, FF_TR_EN("PSRAM free"), FF_TR_RU("PSRAM, свободно")), psram_free,
+         psram_total != 0},
+        {FF_TR(ff, FF_TR_EN("PSRAM total"), FF_TR_RU("PSRAM, всего")), psram_total,
+         psram_total != 0},
+        {FF_TR(ff, FF_TR_EN("Forth used"), FF_TR_RU("Форт, занято")), forth_used, true},
+        {FF_TR(ff, FF_TR_EN("Forth limit"), FF_TR_RU("Форт, предел")),
+         moka::shell::p::MEMORY_LIMIT, true},
+        {FF_TR(ff, FF_TR_EN("Shell stack peak"), FF_TR_RU("Стек оболочки, пик")), stack_used,
+         true},
+        {FF_TR(ff, FF_TR_EN("Shell stack size"), FF_TR_RU("Стек оболочки, размер")), stack,
+         true},
+    };
+
+    // Столбец — по всем подписям, и строк PSRAM тоже: без PSRAM он не
+    // сдвигается.
+    int column = 0;
+    for (const auto &row : rows)
+        column = std::max(column, moka::shell::labelled::width({row.label}));
+
+    std::string text;
+    for (const auto &row : rows)
+    {
+        if (!row.is_shown)
+            continue;
+        std::array<char, 32> bytes{};
+        std::snprintf(bytes.data(), bytes.size(),
+                      FF_TR(ff, FF_TR_EN("%zu bytes"), FF_TR_RU("%zu байт")), row.bytes);
+        text += moka::shell::labelled::line(row.label, column, bytes.data());
     }
-    std::snprintf(text.data(), text.size(),
-                  FF_TR(_ff.get(),
-                        FF_TR_EN("Forth: %zu of %zu bytes used.\n"
-                                 "Shell stack: at most %zu of %zu bytes used.\n"),
-                        FF_TR_RU("Форт: занято %zu из %zu байт.\n"
-                                 "Стек оболочки: занято не больше %zu из %zu байт.\n")),
-                  forth_used, moka::shell::p::MEMORY_LIMIT, stack_used, stack);
-    write(text.data());
+    write(text);
 }
 
 /**

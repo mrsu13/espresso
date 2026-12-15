@@ -1,6 +1,7 @@
 # Проверки на ПК. Части программы, которые не зависят от ESP-IDF, —
 # терминал moka::vt, полноэкранный редактор moka::editor, подсветка строки
-# оболочки moka::shell::line_highlighter, сериализация moka::s11n, номера
+# оболочки moka::shell::line_highlighter, строки сведений оболочки
+# moka::shell::labelled, сериализация moka::s11n, номера
 # версий и решение об обновлении, ключи свойств, журнал moka::log без
 # флеш-памяти, местное время часов, — собираются обычным компилятором вместе с наборами
 # проверок из этого каталога; запуск — test/run.sh.
@@ -34,6 +35,7 @@ add_executable(moka_tests
                s11n/moka_s11n_float_test.cpp
                s11n/moka_s11n_integer_test.cpp
                s11n/moka_s11n_string_test.cpp
+               shell/moka_shell_labelled_test.cpp
                shell/moka_shell_line_highlighter_test.cpp
                upgrade/moka_upgrade_board_versions_test.cpp
                vt/moka_vt_input_parser_test.cpp
@@ -64,6 +66,7 @@ add_executable(moka_tests
                "${moka_src_dir}/s11n/moka_s11n_bool.cpp"
                "${moka_src_dir}/s11n/moka_s11n_float.cpp"
                "${moka_src_dir}/s11n/moka_s11n_string.cpp"
+               "${moka_src_dir}/shell/moka_shell_labelled.cpp"
                "${moka_src_dir}/shell/moka_shell_line_highlighter.cpp"
                "${moka_src_dir}/upgrade/moka_upgrade_board_versions.cpp"
                "${moka_src_dir}/vt/moka_vt_command.cpp"

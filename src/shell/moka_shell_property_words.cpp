@@ -11,6 +11,7 @@
 #include "moka_shell_property_words.h"
 
 #include "moka_shell_forth.h"
+#include "moka_shell_labelled.h"
 #include "moka_vt_utf8.h"
 
 // Таблицы ff рисует libfort; её заголовок — по пути от src/3rdparty, как
@@ -267,7 +268,8 @@ void moka::shell::property_words::pr_store(ff_t *ff)
  * его рисовала libfort и не сбивала ширину столбца; черты между ним и
  * сведениями нет. Подписи, как в сведениях о плате
  * (moka::app::hello()), дополнены точками до одной ширины — самой
- * длинной подписи языка оболочки, — так что значения стоят столбцом.
+ * длинной подписи языка оболочки, — так что значения стоят столбцом
+ * (moka::shell::labelled).
  * Свойства идут по имени — в таком порядке их держит список — и
  * разделены чертой. Так таблица узкая и помещается на экран в 64
  * знакоместа на любом языке. Таблица собирается и рисуется в PSRAM, как
@@ -294,11 +296,10 @@ void moka::shell::property_words::dot_pr(ff_t *ff)
     const char *const type_label = FF_TR(ff, FF_TR_EN("Type"), FF_TR_RU("Тип"));
     const char *const value_label = FF_TR(ff, FF_TR_EN("Value"), FF_TR_RU("Значение"));
     const char *const default_label = FF_TR(ff, FF_TR_EN("Default"), FF_TR_RU("По умолчанию"));
-    // Ширина подписи с точками: самая длинная подпись, пробел и две точки.
+    // Столбец подписей — по всем четырём: сведения всех свойств стоят
+    // одним столбцом, и у тех, где строки значения нет.
     const int label_width =
-        std::max({moka::vt::utf8::length(name_label), moka::vt::utf8::length(type_label),
-                  moka::vt::utf8::length(value_label), moka::vt::utf8::length(default_label)})
-        + 3;
+        moka::shell::labelled::width({name_label, type_label, value_label, default_label});
 
     bool is_written = true;
     int number = 0;
@@ -315,11 +316,12 @@ void moka::shell::property_words::dot_pr(ff_t *ff)
             title_text +=
                 FF_TR(ff, FF_TR_EN(" (needs a restart)"), FF_TR_RU(" (нужен перезапуск)"));
 
-        std::string details = labelled(name_label, label_width, property->name());
-        details += labelled(type_label, label_width, property->type());
+        std::string details =
+            moka::shell::labelled::line(name_label, label_width, property->name());
+        details += moka::shell::labelled::line(type_label, label_width, property->type());
         if (value != default_value)
-            details += labelled(value_label, label_width, format(value));
-        details += labelled(default_label, label_width, format(default_value));
+            details += moka::shell::labelled::line(value_label, label_width, format(value));
+        details += moka::shell::labelled::line(default_label, label_width, format(default_value));
         details.pop_back(); // Перевод строки последней строки дал бы пустую строку.
 
         const std::string number_text = std::to_string(++number);
@@ -502,31 +504,6 @@ std::string moka::shell::property_words::format(const moka::property_variant &va
 
     const std::string *const text = std::get_if<std::string>(&value);
     return '"' + *text + '"';
-}
-
-/**
- * @brief Строка сведений о свойстве: подпись, точки до общей ширины и
- *        значение, как в сведениях о плате (moka::app::hello()).
- *
- * Ширина — в знаках UTF-8: подписи на русском тоже встают столбцом.
- *
- * @param label Подпись.
- * @param width Ширина подписи с точками, знакоместа; точек — не меньше
- *        одной.
- * @param value Значение.
- * @return Строка с переводом строки: <tt>Имя ....... language</tt>.
- */
-std::string moka::shell::property_words::labelled(std::string_view label, int width,
-                                                  std::string_view value)
-{
-    const int dots = std::max(width - moka::vt::utf8::length(label) - 1, 1);
-    std::string line{label};
-    line += ' ';
-    line.append(static_cast<std::size_t>(dots), '.');
-    line += ' ';
-    line += value;
-    line += '\n';
-    return line;
 }
 
 /**
