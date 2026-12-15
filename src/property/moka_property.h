@@ -44,8 +44,8 @@ namespace moka
  * @endcode
  * value() читается без блокировок и из любой задачи; set_value() и reset()
  * вызывает только задача оболочки. Логическое свойство (@c bool) слова
- * оболочки видят флагом Форта: значение — −1 или 0, а задать его можно
- * любым числом, 0 — ложь.
+ * оболочки видят флагом Форта: кладут @c true или @c false, а задать его
+ * можно любым числом, 0 — ложь.
  *
  * @tparam T Тип значения; у него должна быть сериализация moka::s11n.
  */
@@ -204,8 +204,8 @@ std::string_view moka::property<T>::type() const
 
 /**
  * @brief Возвращает значение свойства для кода, который не знает его типа.
- * @return Целое, вещественное число или строка — по типу свойства;
- *         логическое значение — флаг Форта, −1 или 0.
+ * @return Логическое значение, целое, вещественное число или строка — по
+ *         типу свойства.
  */
 template<moka::serializable T>
 moka::property_variant moka::property<T>::variant() const
@@ -215,8 +215,8 @@ moka::property_variant moka::property<T>::variant() const
 
 /**
  * @brief Возвращает значение по умолчанию для кода, который не знает типа свойства.
- * @return Целое, вещественное число или строка — по типу свойства;
- *         логическое значение — флаг Форта, −1 или 0.
+ * @return Логическое значение, целое, вещественное число или строка — по
+ *         типу свойства.
  */
 template<moka::serializable T>
 moka::property_variant moka::property<T>::default_variant() const
@@ -230,7 +230,7 @@ moka::property_variant moka::property<T>::default_variant() const
  *
  * Целое должно помещаться в тип свойства, а вещественное число — в
  * @c float: иначе это ошибка, а не усечение. Логическому свойству нужно
- * целое — флаг Форта: 0 — ложь, любое другое число — истина.
+ * логическое значение.
  *
  * @param value Значение того же вида, что variant().
  * @return Как у set_value(); @c ESP_ERR_INVALID_ARG и тогда, когда значение
@@ -246,8 +246,8 @@ esp_err_t moka::property<T>::set_variant(const moka::property_variant &value)
     }
     else if constexpr (std::same_as<T, bool>)
     {
-        const std::int64_t *const flag = std::get_if<std::int64_t>(&value);
-        return flag ? set_value(*flag != 0) : ESP_ERR_INVALID_ARG;
+        const bool *const flag = std::get_if<bool>(&value);
+        return flag ? set_value(*flag) : ESP_ERR_INVALID_ARG;
     }
     else if constexpr (std::floating_point<T>)
     {
@@ -334,10 +334,10 @@ bool moka::property<T>::is_valid(const T &value) const
  *
  * Целое становится @c std::int64_t: беззнаковое 64-разрядное больше
  * @c INT64_MAX — отрицательным, но таких свойств нет. Логическое
- * значение — флаг Форта: истина — −1, ложь — 0.
+ * значение остаётся @c bool.
  *
  * @param value Значение.
- * @return Целое, вещественное число или строка.
+ * @return Логическое значение, целое, вещественное число или строка.
  */
 template<moka::serializable T>
 moka::property_variant moka::property<T>::to_variant(const T &value)
@@ -345,7 +345,7 @@ moka::property_variant moka::property<T>::to_variant(const T &value)
     if constexpr (std::same_as<T, std::string>)
         return value;
     else if constexpr (std::same_as<T, bool>)
-        return std::int64_t{value ? -1 : 0};
+        return value;
     else if constexpr (std::floating_point<T>)
         return static_cast<double>(value);
     else

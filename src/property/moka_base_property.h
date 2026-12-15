@@ -17,7 +17,7 @@
 namespace moka
 {
 
-using property_variant = std::variant<std::int64_t, double, std::string>;
+using property_variant = std::variant<bool, std::int64_t, double, std::string>;
 
 class base_property : moka::non_copyable
 {

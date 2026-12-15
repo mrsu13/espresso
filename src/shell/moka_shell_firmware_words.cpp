@@ -623,9 +623,9 @@ void moka::shell::firmware_words::upgrade_check(ff_t *ff)
     case moka::upgrade::verdict::newer:
         forth.write(FF_TR(ff,
                           FF_TR_EN("It is newer. To install it: upgrade.url pr@ firmware-update, "
-                                   "or -1 upgrade.auto.enabled pr! and upgrade-check.\n"),
+                                   "or true upgrade.auto.enabled pr! and upgrade-check.\n"),
                           FF_TR_RU("Она новее. Поставить её: upgrade.url pr@ firmware-update — "
-                                   "или -1 upgrade.auto.enabled pr! и upgrade-check.\n")));
+                                   "или true upgrade.auto.enabled pr! и upgrade-check.\n")));
         break;
     case moka::upgrade::verdict::not_newer:
         forth.write(FF_TR(ff, FF_TR_EN("Nothing newer than the running firmware.\n"),

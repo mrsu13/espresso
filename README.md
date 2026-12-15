@@ -37,8 +37,8 @@ connecting and then every `upgrade.check.interval` hours (24 by default); `upgra
 at once. Only Moka with a higher version number than the running firmware is taken, so a release
 needs a new number in `VERSION`. With `upgrade.auto.enabled` on (the default), a scheduled check
 downloads and checks the new firmware in the background, and it starts at the next restart;
-`upgrade-check` installs it and restarts at once. With `0 upgrade.auto.enabled pr!` the board only
-says that new firmware is available.
+`upgrade-check` installs it and restarts at once. With `false upgrade.auto.enabled pr!` the board
+only says that new firmware is available.
 
 `.wifi` lists the Wi-Fi networks the board hears (2.4 GHz only). `"Home" wifi.network pr!` and
 `"password" wifi.password pr!` set the network to use; the password is kept and shown in plain
@@ -49,7 +49,7 @@ PSRAM, so the firmware no longer starts on a board without PSRAM.
 Moka keeps its own log in the last 48 KB of the flash (the `log` partition), so the messages that
 led to a crash survive the restart. `.log` shows it, `"moka.log" log-save` writes it as text to
 the SD card, and `log-clear` erases it; new firmware starts a new log. Warnings and errors always
-reach the screen; `-1 log.debug.enabled pr!` adds the debug messages, and `"vt shell"
+reach the screen; `true log.debug.enabled pr!` adds the debug messages, and `"vt shell"
 log.debug.tags pr!` keeps only the modules you name. The board has no battery clock: once Wi-Fi
 connects, it asks the time servers in `ntp.server1` … `ntp.server3`, and `"2026-12-14 15:30"
 clock!` sets the clock by hand. `.clock` shows the time in `time.zone` (POSIX TZ, `MSK-3` by

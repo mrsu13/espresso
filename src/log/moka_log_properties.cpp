@@ -63,15 +63,15 @@ moka::property<bool> moka::log::properties::debug_enabled{
      .manual =
          "( -- p )" FF_SEE_ALSO("log.debug.tags .log pr!") "  "
          FF_TR_EN("Debug messages\n"
-                  "With `-1` the modules of *log.debug.tags* write their debug messages to the "
+                  "With `true` the modules of *log.debug.tags* write their debug messages to the "
                   "log and show them on the screen and the serial console, together with their "
-                  "info messages. *-1 log.debug.enabled pr!* turns it on; `0`, the default, "
-                  "turns it off.")
+                  "info messages. *true log.debug.enabled pr!* turns it on; `false`, the "
+                  "default, turns it off.")
              FF_TR_RU("Отладочные сообщения\n"
-                      "При `-1` модули *log.debug.tags* пишут в журнал свои отладочные "
+                      "При `true` модули *log.debug.tags* пишут в журнал свои отладочные "
                       "сообщения и выводят их на экран и в последовательный порт вместе со "
-                      "сведениями. Включает *-1 log.debug.enabled pr!*; `0`, по умолчанию, — "
-                      "выключает."),
+                      "сведениями. Включает *true log.debug.enabled pr!*; `false`, по "
+                      "умолчанию, — выключает."),
      .requires_restart = false},
     false};
 

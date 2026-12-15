@@ -117,18 +117,18 @@ moka::property<bool> moka::upgrade::properties::auto_enabled{
      .manual =
          "( -- p )" FF_SEE_ALSO("upgrade.url upgrade-check .firmware pr!") "  "
          FF_TR_EN("Automatic upgrades\n"
-                  "What the board does when it finds newer firmware at *upgrade.url*: with `-1` "
-                  "it downloads it into the free slot of the flash and checks it, and the new "
-                  "firmware starts at the next restart; with `0` it only says that the firmware "
-                  "is available. A scheduled check never restarts the board, while "
-                  "*upgrade-check* restarts it into the new firmware at once. *0 "
+                  "What the board does when it finds newer firmware at *upgrade.url*: with "
+                  "`true` it downloads it into the free slot of the flash and checks it, and the "
+                  "new firmware starts at the next restart; with `false` it only says that the "
+                  "firmware is available. A scheduled check never restarts the board, while "
+                  "*upgrade-check* restarts it into the new firmware at once. *false "
                   "upgrade.auto.enabled pr!* turns it off.")
              FF_TR_RU("Автоматическое обновление\n"
                       "Что делает плата, когда нашла по адресу *upgrade.url* новую прошивку: "
-                      "при `-1` загружает её в свободный слот флеш-памяти и проверяет, а "
-                      "запустится новая прошивка при следующем перезапуске; при `0` только "
+                      "при `true` загружает её в свободный слот флеш-памяти и проверяет, а "
+                      "запустится новая прошивка при следующем перезапуске; при `false` только "
                       "сообщает, что прошивка есть. Проверка по расписанию плату не "
                       "перезапускает, а *upgrade-check* перезапускает её в новую прошивку сразу. "
-                      "Выключает *0 upgrade.auto.enabled pr!*."),
+                      "Выключает *false upgrade.auto.enabled pr!*."),
      .requires_restart = false},
     true};

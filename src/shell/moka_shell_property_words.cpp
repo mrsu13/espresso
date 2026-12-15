@@ -106,24 +106,26 @@ const ff_native_word_t moka::shell::property_words::WORDS[] = {
               "( p -- x )" FF_SEE_ALSO("pr! pr-reset .pr") "  "
               FF_TR_EN("Fetch a property\n"
                        "Leaves the value of property *p*: a number, a real or a string, as the "
-                       "property's type is, and for a `bool` property a flag, `-1` or `0` — "
+                       "property's type is, and for a `bool` property a flag, `true` or `false` — "
                        "*video.mode pr@*."),
               FF_TR_RU("Значение свойства\n"
                        "Кладёт значение свойства *p*: число, вещественное число или строку — по "
-                       "типу свойства, а у свойства `bool` — флаг, `-1` или `0`: *video.mode "
-                       "pr@*.")),
+                       "типу свойства, а у свойства `bool` — флаг, `true` или `false`: "
+                       "*video.mode pr@*.")),
     FF_NATIVE("pr!", &moka::shell::property_words::pr_store,
               "( x p -- )" FF_SEE_ALSO("pr@ pr-reset .pr") "  "
               FF_TR_EN("Set a property\n"
                        "Makes *x* the value of property *p* and saves it, so that it is kept "
-                       "across restarts — *3 video.mode pr!*. A `bool` property takes a flag: "
-                       "`0` is false, any other number true. It takes effect at once, unless "
-                       "*.pr* says the property needs a restart."),
+                       "across restarts — *3 video.mode pr!*. A `bool` property takes a flag, "
+                       "`true` or `false` — *true log.debug.enabled pr!*; any number but `0` is "
+                       "true as well. It takes effect at once, unless *.pr* says the property "
+                       "needs a restart."),
               FF_TR_RU("Задать свойство\n"
                        "Делает *x* значением свойства *p* и сохраняет его, так что оно помнится "
-                       "после перезапуска: *3 video.mode pr!*. Свойству `bool` нужен флаг: `0` — "
-                       "ложь, любое другое число — истина. Оно действует сразу, если *.pr* не "
-                       "говорит, что свойству нужен перезапуск.")),
+                       "после перезапуска: *3 video.mode pr!*. Свойству `bool` нужен флаг, `true` "
+                       "или `false`: *true log.debug.enabled pr!*; истина и любое число, кроме "
+                       "`0`. Оно действует сразу, если *.pr* не говорит, что свойству нужен "
+                       "перезапуск.")),
     FF_NATIVE("pr-reset", &moka::shell::property_words::pr_reset,
               "( p -- )" FF_SEE_ALSO("pr@ pr! .pr") "  "
               FF_TR_EN("Reset a property\n"
@@ -186,7 +188,9 @@ void moka::shell::property_words::pr_fetch(ff_t *ff)
         return;
 
     const moka::property_variant value = property->variant();
-    if (const std::int64_t *const number = std::get_if<std::int64_t>(&value))
+    if (const bool *const flag = std::get_if<bool>(&value))
+        ff_push_bool(ff, *flag);
+    else if (const std::int64_t *const number = std::get_if<std::int64_t>(&value))
         ff_push_int(ff, *number);
     else if (const double *const real = std::get_if<double>(&value))
         ff_push_real(ff, *real);
@@ -198,7 +202,8 @@ void moka::shell::property_words::pr_fetch(ff_t *ff)
  * @brief Слово @c pr! ( x p -- ): задаёт значение свойства и сохраняет его.
  *
  * Под описателем со стека берётся значение того вида, что у свойства:
- * целое, вещественное число или строка.
+ * флаг, целое, вещественное число или строка. Флаг — любое число: 0 —
+ * ложь, другое — истина (ff_pop_bool()).
  *
  * @param ff Движок.
  */
@@ -209,7 +214,14 @@ void moka::shell::property_words::pr_store(ff_t *ff)
         return;
 
     moka::property_variant value = property->default_variant();
-    if (std::holds_alternative<std::int64_t>(value))
+    if (std::holds_alternative<bool>(value))
+    {
+        bool flag = false;
+        if (!ff_pop_bool(ff, &flag))
+            return;
+        value = flag;
+    }
+    else if (std::holds_alternative<std::int64_t>(value))
     {
         std::int64_t number = 0;
         if (!ff_pop_int(ff, &number))
@@ -469,11 +481,15 @@ std::string moka::shell::property_words::title(ff_t *ff, const moka::base_proper
 /**
  * @brief Записывает значение свойства так, как его набирают в Форте.
  * @param value Значение.
- * @return Целое — как @c ., вещественное число — с шестью значащими
- *         цифрами, строка — в кавычках.
+ * @return Логическое значение — @c true или @c false, целое — как @c .,
+ *         вещественное число — с шестью значащими цифрами, строка — в
+ *         кавычках.
  */
 std::string moka::shell::property_words::format(const moka::property_variant &value)
 {
+    if (const bool *const flag = std::get_if<bool>(&value))
+        return *flag ? "true" : "false";
+
     if (const std::int64_t *const number = std::get_if<std::int64_t>(&value))
         return std::to_string(*number);
 
