@@ -172,7 +172,7 @@ video_mode.set_change_handler(
     \raggedright\small
     \begin{itemize}
         \item ESP-IDF настраивается при сборке (Kconfig, \cmd{idf.py menuconfig}). Все настройки~--- в \fpath{sdkconfig}; первая сборка создаёт его из \fpath{sdkconfig.defaults}.
-        \item В git~--- только \fpath{sdkconfig.defaults}: 42 настройки, которые отличаются от умолчаний ESP-IDF, с комментариями, зачем каждая. Поменяли его~--- удалите \fpath{sdkconfig}: прежний хранит старые значения.
+        \item В git~--- только \fpath{sdkconfig.defaults}: 42 настройки, которые отличаются от умолчаний ESP-IDF, с комментариями, зачем каждая. Поменяли его~--- уберите \fpath{sdkconfig}: прежний хранит старые значения, и сборка с ним остановится.
         \item Настройки сборки меняет только новая прошивка, свойства~--- слово на плате.
     \end{itemize}
 \end{frame}
