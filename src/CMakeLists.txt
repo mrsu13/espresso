@@ -38,6 +38,10 @@ idf_component_register(INCLUDE_DIRS ${moka_inc_dir_list}
                                      spi_flash
                                      ulp)
 
+# Сборка идёт только с настройками sdkconfig.defaults: sdkconfig, который
+# появился раньше их изменения, их бы не получил (cmake/tools.cmake).
+moka_check_sdkconfig()
+
 # Движок ff — подмодуль git; собирается своим CMakeLists.txt как
 # подпроект, статической библиотекой ff::ff (раздел 7.1 документа об
 # устройстве). Параметры ff задаются через кэш до add_subdirectory(): ff

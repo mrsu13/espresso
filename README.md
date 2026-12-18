@@ -56,8 +56,9 @@ clock!` sets the clock by hand. `.clock` shows the time in `time.zone` (POSIX TZ
 default). The log partition arrives with a USB flash (`./install.sh`): firmware updates don't
 change the partition table, and without the partition the log is only shown, not kept.
 
-The build creates `sdkconfig` from `sdkconfig.defaults` only when `sdkconfig` is missing: after
-`sdkconfig.defaults` changes, delete `sdkconfig` before building.
+The build makes `sdkconfig` from `sdkconfig.defaults`, but an existing `sdkconfig` keeps the values
+it has. So after `sdkconfig.defaults` changes, the build stops and names the settings that differ:
+move `sdkconfig` away and build again.
 
 ## Source layout
 
